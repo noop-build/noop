@@ -4,7 +4,6 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { createAppServer } from '@noop-build/app-server'
-import { validateRuntimeProtocolMethodParams } from '@noop-build/runtime-protocol'
 import {
   cwdFromWorkspaceRef,
   EXECUTION_PROFILE_VERSION,
@@ -75,18 +74,6 @@ test('thread/start with an absolute cwd starts a session whose workspaceRef reso
   assert.equal(started.length, 1)
   assert.equal(cwdFromWorkspaceRef(started[0]!.workspaceRef), cwd)
   assert.equal(started[0]!.driver.driverId, 'claude')
-  // The worker validates session.start profiles against the runtime protocol schema.
-  assert.deepEqual(
-    validateRuntimeProtocolMethodParams('command/dispatch', {
-      runtimeId: 'r1',
-      generation: 1,
-      commandId: 'c1',
-      commandSequence: 1,
-      requiredCapability: 'session.start',
-      command: { kind: 'session.start', sessionId: 's1', executionProfile: started[0] },
-    }),
-    { ok: true }
-  )
 
   const relative = await call('thread/start', { cwd: 'relative/dir', idempotencyKey: 'k2' })
   assert.equal(relative.error?.message, 'cwd must be an absolute path.')

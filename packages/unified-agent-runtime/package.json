@@ -48,14 +48,12 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/*.test.ts"
+    "test": "tsx --test 'src/**/*.test.ts'"
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "1.3.0",
-    "@noop-build/agent-runtime-contracts": "workspace:*",
-    "@noop-build/claude-agent-driver": "workspace:*",
-    "@noop-build/codex-agent-driver": "workspace:*",
-    "@noop-build/opencode-agent-driver": "workspace:*"
+    "@anthropic-ai/claude-agent-sdk": "^0.3.272",
+    "@noop-build/agent-runtime-contracts": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.12.2",

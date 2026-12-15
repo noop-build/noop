@@ -1,7 +1,7 @@
 import type {
   CodexAgentInputResolver,
   CodexNativeUserInput,
-} from '@noop-build/codex-agent-driver'
+} from '@noop-build/unified-agent-runtime'
 
 export function createCodexAgentInputResolver(): CodexAgentInputResolver {
   return {

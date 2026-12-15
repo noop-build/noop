@@ -15,6 +15,8 @@ import { GROK_ACP_PROFILE } from "./grok-acp-profile.js";
 
 const fixtures = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
   "__fixtures__",
 );
 

@@ -65,7 +65,7 @@ import {
   type StructuredOutputMode,
 } from '@noop-build/agent-runtime-contracts/structured-output'
 import { isLunaOrBelowAgentModel } from '@noop-build/agent-runtime-contracts/harness-catalog'
-import { runtimeProtocolError } from '@noop-build/runtime-protocol'
+import { runtimeProtocolError } from '@noop-build/agent-runtime-contracts'
 import { successResponse } from './jsonrpc-processing.js'
 import {
   AppServerProjectionStore,

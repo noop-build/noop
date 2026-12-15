@@ -28,8 +28,8 @@ import type {
   SDKMessage,
 } from '@anthropic-ai/claude-agent-sdk'
 import { EXECUTION_PROFILE_VERSION, type ExecutionProfile } from '@noop-build/agent-runtime-contracts'
-import { ClaudeAgentDriver, type ClaudeSDKQueryFn } from '../src/index.js'
-import { verifyClaudeBinary } from '../src/binary.js'
+import { ClaudeAgentDriver, type ClaudeSDKQueryFn } from '../src/drivers/claude/index.js'
+import { verifyClaudeBinary } from '../src/drivers/claude/binary.js'
 
 const execFileAsync = promisify(execFile)
 const here = path.dirname(fileURLToPath(import.meta.url))

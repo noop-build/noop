@@ -10,11 +10,13 @@ import {
   EXECUTION_PROFILE_VERSION,
   type AgentEvent,
 } from "@noop-build/agent-runtime-contracts";
-import { OpenCodeAgentDriver } from "@noop-build/opencode-agent-driver";
+import { OpenCodeAgentDriver } from "./index.js";
 
 // The OpenCode driver speaks ACP, so the ACP replay CLI stands in for `opencode acp`.
 const replayCli = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
   "__fixtures__",
   "acp-replay-cli.mjs",
 );

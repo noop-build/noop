@@ -9,8 +9,7 @@
     "forceConsistentCasingInFileNames": true,
     "baseUrl": ".",
     "paths": {
-      "@noop-build/agent-protocol": ["../agent-protocol/src/index.ts"],
-      "@noop-build/runtime-protocol": ["../runtime-protocol/src/index.ts"]
+      "@noop-build/agent-protocol": ["../agent-protocol/src/index.ts"]
     },
     "types": ["node"]
   },

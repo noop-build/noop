@@ -9,10 +9,11 @@ import type {
   RuntimeEventEnvelope,
 } from '@noop-build/agent-runtime-contracts'
 import {
-  DEFAULT_RUNTIME_PROTOCOL_LIMITS,
   RuntimeProtocolError,
   runtimeProtocolError,
-} from '@noop-build/runtime-protocol'
+} from '@noop-build/agent-runtime-contracts'
+
+const MAX_UNACKNOWLEDGED_EVENTS = 2_048
 
 const STORE_SCHEMA_VERSION = 1
 const WRITER_BUSY_TIMEOUT_MS = 5_000
@@ -422,8 +423,7 @@ export class SQLiteRuntimeStore implements RuntimeStore {
     if (!options.runtimeId.trim()) invalidParams('runtimeId is required.')
     if (!options.bootId.trim()) invalidParams('bootId is required.')
     const maxUnacknowledgedEvents =
-      options.maxUnacknowledgedEvents ??
-      DEFAULT_RUNTIME_PROTOCOL_LIMITS.maxUnacknowledgedEvents
+      options.maxUnacknowledgedEvents ?? MAX_UNACKNOWLEDGED_EVENTS
     assertPositiveInteger(maxUnacknowledgedEvents, 'maxUnacknowledgedEvents')
     const commandHistoryCapacity = options.commandHistoryCapacity ?? 256
     assertPositiveInteger(commandHistoryCapacity, 'commandHistoryCapacity')

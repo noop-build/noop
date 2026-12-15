@@ -11,12 +11,9 @@ const outputPath = path.join(desktopRoot, 'build', 'release-manifest.json')
 const runtimeDist = path.join(desktopRoot, 'dist', 'app-server')
 const packageNames = [
   'agent-protocol',
-  'runtime-protocol',
   'agent-runtime-contracts',
   'app-server',
   'orchestration-worker',
-  'codex-agent-driver',
-  'opencode-agent-driver',
   'unified-agent-runtime',
   'unified-chat-ui',
   'local-runtime-host',

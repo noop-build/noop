@@ -2,7 +2,7 @@ import {
   createAcpDriverDescriptor,
   type AcpAgentProfile,
 } from './acp-agent-driver.js'
-import { COPILOT_ACP_ARGS, COPILOT_SCRUBBED_ENVIRONMENT } from './harness-environment.js'
+import { COPILOT_ACP_ARGS, COPILOT_SCRUBBED_ENVIRONMENT } from '../../harness-environment.js'
 
 export const COPILOT_DRIVER_DESCRIPTOR = createAcpDriverDescriptor('copilot')
 

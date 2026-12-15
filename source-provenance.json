@@ -5545,7 +5545,7 @@
     {
       "sourcePath": "codex-rs/app-server-protocol/src/protocol/v2/item.rs",
       "sha256": "eb40a448ddfd31dc7c08478290684c039548d01cb399612d3d70abb2bec57588",
-      "destination": "packages/agent-protocol; packages/codex-agent-driver",
+      "destination": "packages/agent-protocol; packages/unified-agent-runtime/src/drivers/codex",
       "classification": "adapted"
     },
     {
@@ -5623,7 +5623,7 @@
     {
       "sourcePath": "codex-rs/app-server-protocol/src/protocol/v2/thread.rs",
       "sha256": "6abc5592f914be6711b9adf8f3e83843ddff0cf072d4a26db1487ecfb71a4d29",
-      "destination": "packages/agent-protocol; packages/codex-agent-driver",
+      "destination": "packages/agent-protocol; packages/unified-agent-runtime/src/drivers/codex",
       "classification": "adapted"
     },
     {
@@ -5635,7 +5635,7 @@
     {
       "sourcePath": "codex-rs/app-server-protocol/src/protocol/v2/turn.rs",
       "sha256": "b4f18d8f2014adcb3e562f925d76229d7e506c12834c62784f76e06dafbcf467",
-      "destination": "packages/agent-protocol; packages/codex-agent-driver",
+      "destination": "packages/agent-protocol; packages/unified-agent-runtime/src/drivers/codex",
       "classification": "adapted"
     },
     {
@@ -5689,7 +5689,7 @@
     {
       "sourcePath": "codex-rs/app-server/src/bespoke_event_handling.rs",
       "sha256": "195249cd1bc1bf9c08e1b77e1facee531b8e14e7508852f5c230591f97b1ce2e",
-      "destination": "packages/codex-agent-driver",
+      "destination": "packages/unified-agent-runtime/src/drivers/codex",
       "classification": "adapted"
     },
     {
@@ -6055,7 +6055,7 @@
     {
       "sourcePath": "codex-rs/app-server/src/request_processors/thread_processor.rs",
       "sha256": "891de41e467c888f441a5d7e0a5cb0e5da26f07a66726ba14f5d2aa74aebe952",
-      "destination": "packages/app-server; packages/codex-agent-driver",
+      "destination": "packages/app-server; packages/unified-agent-runtime/src/drivers/codex",
       "classification": "adapted"
     },
     {
@@ -6079,7 +6079,7 @@
     {
       "sourcePath": "codex-rs/app-server/src/request_processors/turn_processor.rs",
       "sha256": "d7d0e0516a703e4e094e6f80bfb64da272822678a0e4c22e4611a85c8e9bbaab",
-      "destination": "packages/app-server; packages/codex-agent-driver",
+      "destination": "packages/app-server; packages/unified-agent-runtime/src/drivers/codex",
       "classification": "adapted"
     },
     {
@@ -6193,13 +6193,13 @@
     {
       "sourcePath": "codex-rs/core/src/event_mapping.rs",
       "sha256": "23186df856bcdbfc2774a57bb064a2e82b336a9acad8174200da25bdca0b4832",
-      "destination": "packages/codex-agent-driver",
+      "destination": "packages/unified-agent-runtime/src/drivers/codex",
       "classification": "adapted"
     },
     {
       "sourcePath": "codex-rs/core/src/rollout.rs",
       "sha256": "1aa136709f80968ee68f4430efcffd6442a2837c34c7c7c78cc43bd83e738bf3",
-      "destination": "packages/codex-agent-driver",
+      "destination": "packages/unified-agent-runtime/src/drivers/codex",
       "classification": "adapted"
     },
     {
@@ -6331,13 +6331,13 @@
     {
       "sourcePath": "codex-rs/core/src/tools/approvals.rs",
       "sha256": "7aff18fca3eb94b701380817fc79ae0d08d1ba930fcf3f6d111d5b6034313635",
-      "destination": "packages/codex-agent-driver",
+      "destination": "packages/unified-agent-runtime/src/drivers/codex",
       "classification": "adapted"
     },
     {
       "sourcePath": "codex-rs/core/src/tools/events.rs",
       "sha256": "d0742ea4c7f3de2ead2701c8c5fdaf0963fed30cbb77b6c7673f19a9dd42ea6a",
-      "destination": "packages/codex-agent-driver",
+      "destination": "packages/unified-agent-runtime/src/drivers/codex",
       "classification": "adapted"
     },
     {

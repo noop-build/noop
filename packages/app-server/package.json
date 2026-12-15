@@ -12,8 +12,7 @@
   },
   "dependencies": {
     "@noop-build/agent-protocol": "workspace:*",
-    "@noop-build/agent-runtime-contracts": "workspace:*",
-    "@noop-build/runtime-protocol": "workspace:*"
+    "@noop-build/agent-runtime-contracts": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.12.2",

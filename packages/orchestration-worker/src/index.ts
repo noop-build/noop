@@ -21,13 +21,16 @@ import type {
   ExecutionProfile,
   TurnExecutionOptions,
 } from '@noop-build/agent-runtime-contracts'
-import { createRuntimeGeneration, truncateMiddle } from '@noop-build/agent-runtime-contracts'
 import {
   RuntimeProtocolError,
+  createRuntimeGeneration,
+  runtimeProtocolError,
+  truncateMiddle,
+} from '@noop-build/agent-runtime-contracts'
+import {
   canonicalRuntimeJsonDigest,
   canonicalRuntimeCommandPayloadDigest,
-  runtimeProtocolError,
-} from '@noop-build/runtime-protocol'
+} from './command-digest.js'
 import { AgentSessionRegistry } from './session-registry.js'
 import type { RuntimeStore, RuntimeStoreSnapshot } from './runtime-store.js'
 
@@ -2216,7 +2219,10 @@ export {
   type RuntimeStore,
   type RuntimeStoreSnapshot,
 } from './runtime-store.js'
-export { createNodeRuntimeWebSocket } from './node-runtime-websocket.js'
+export {
+  canonicalRuntimeCommandPayloadDigest,
+  canonicalRuntimeJsonDigest,
+} from './command-digest.js'
 
 function commandTargetSessionId(command: RuntimeCommand): string | undefined {
   if ('sessionId' in command && typeof command.sessionId === 'string') {

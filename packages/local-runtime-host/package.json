@@ -16,11 +16,7 @@
     "@noop-build/agent-protocol": "workspace:*",
     "@noop-build/agent-runtime-contracts": "workspace:*",
     "@noop-build/app-server": "workspace:*",
-    "@noop-build/claude-agent-driver": "workspace:*",
-    "@noop-build/codex-agent-driver": "workspace:*",
-    "@noop-build/opencode-agent-driver": "workspace:*",
     "@noop-build/orchestration-worker": "workspace:*",
-    "@noop-build/runtime-protocol": "workspace:*",
     "@noop-build/unified-agent-runtime": "workspace:*"
   },
   "devDependencies": {

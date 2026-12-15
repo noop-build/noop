@@ -9,10 +9,7 @@
     "forceConsistentCasingInFileNames": true,
     "baseUrl": ".",
     "paths": {
-      "@noop-build/agent-runtime-contracts": ["../agent-runtime-contracts/src/index.ts"],
-      "@noop-build/claude-agent-driver": ["../claude-agent-driver/src/index.ts"],
-      "@noop-build/codex-agent-driver": ["../codex-agent-driver/src/index.ts"],
-      "@noop-build/opencode-agent-driver": ["../opencode-agent-driver/src/index.ts"]
+      "@noop-build/agent-runtime-contracts": ["../agent-runtime-contracts/src/index.ts"]
     },
     "types": ["node"]
   },

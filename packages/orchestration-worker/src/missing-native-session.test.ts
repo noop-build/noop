@@ -12,7 +12,7 @@ import {
   type AgentDriver,
   type ExecutionProfile,
 } from '@noop-build/agent-runtime-contracts'
-import { canonicalRuntimeJsonDigest } from '@noop-build/runtime-protocol'
+import { canonicalRuntimeJsonDigest } from './command-digest.js'
 import { createOrchestrationWorker } from './index.js'
 import { openSQLiteRuntimeStore } from './runtime-store.js'
 

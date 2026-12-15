@@ -11,10 +11,12 @@ import {
 } from '@noop-build/agent-runtime-contracts'
 import { AcpAgentDriver } from './acp-agent-driver.js'
 import { createHermesAcpProfile, normalizeHermesModelId } from './hermes-acp-profile.js'
-import { hermesRoutesToCopilot, isHermesCopilotModelRef, stripHermesProviderPrefix } from './harness-environment.js'
+import { hermesRoutesToCopilot, isHermesCopilotModelRef, stripHermesProviderPrefix } from '../../harness-environment.js'
 
 const fixtures = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..',
   '__fixtures__'
 )
 

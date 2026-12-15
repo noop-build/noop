@@ -19,17 +19,11 @@ import { createAppServer } from '@noop-build/app-server'
 import {
   CODEX_DRIVER_DESCRIPTOR,
   verifyCodexBinary,
-} from '@noop-build/codex-agent-driver'
-import {
   CLAUDE_DRIVER_DESCRIPTOR,
   verifyClaudeBinary,
   type ClaudeMcpServers,
-} from '@noop-build/claude-agent-driver'
-import {
   OPENCODE_DRIVER_DESCRIPTOR,
   verifyOpenCodeBinary,
-} from '@noop-build/opencode-agent-driver'
-import {
   HERMES_DRIVER_DESCRIPTOR,
   PI_DRIVER_DESCRIPTOR,
   parseClaudeAccountLanes,
@@ -303,8 +297,4 @@ function localExecutionProfile(
   }
 }
 
-export {
-  createPrivateRuntimeEndpoint,
-  removePrivateRuntimeEndpoint,
-} from './private-runtime-endpoint.js'
 export { AgentDriverRegistry } from './driver-registry.js'

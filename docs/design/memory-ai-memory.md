@@ -183,7 +183,7 @@ harness process, so a process must serve exactly one bot.
   the app-server's environment taken at start (`codex-rs/hooks/src/registry.rs:84`
   in the Codex repository), not a per-thread one, and Noop starts one
   `codex app-server` per account and runs many threads in it
-  (`packages/codex-agent-driver/src/index.ts:925`). Two bots on one account
+  (`packages/unified-agent-runtime/src/drivers/codex/index.ts`). Two bots on one account
   would share one scope: the second bot's events would be recorded
   under the first, and it would start with the first bot's brief. Noop
   therefore starts one app-server per bot (and per account, when a bot uses

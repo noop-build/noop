@@ -7,10 +7,6 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
-    "baseUrl": ".",
-    "paths": {
-      "@noop-build/runtime-protocol": ["../runtime-protocol/src/index.ts"]
-    },
     "types": ["node"]
   },
   "include": ["src/**/*.ts"]

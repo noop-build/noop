@@ -5,11 +5,11 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {CodexAgentDriver} from '../../codex-agent-driver/src/index.ts';
+import {CodexAgentDriver} from '../../unified-agent-runtime/src/drivers/codex/index.ts';
 import {AgentDriverRouter} from '../src/driver-router.ts';
 import {OrchestrationWorker} from '../../orchestration-worker/src/index.ts';
 import {openSQLiteRuntimeStore} from '../../orchestration-worker/src/runtime-store.ts';
-import {createCodexExecutionOptionsResolver} from '../../codex-agent-driver/src/execution-options.ts';
+import {createCodexExecutionOptionsResolver} from '../../unified-agent-runtime/src/drivers/codex/execution-options.ts';
 // Subscription limits and model output are fixtures. Native Codex, event normalization,
 // conversation transfer, and runtime persistence are exercised directly.
 const projectRoot = path.resolve(import.meta.dirname, '../../..');

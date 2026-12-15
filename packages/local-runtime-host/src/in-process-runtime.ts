@@ -16,13 +16,13 @@ import type {
   ShutdownReason,
 } from '@noop-build/agent-runtime-contracts'
 import { cwdFromWorkspaceRef, parseCodexAccountKind } from '@noop-build/agent-runtime-contracts'
-import { createCodexExecutionOptionsResolver } from '@noop-build/codex-agent-driver'
 import {
+  canonicalRuntimeCommandPayloadDigest,
   createOrchestrationWorker,
   openSQLiteRuntimeStore,
 } from '@noop-build/orchestration-worker'
-import { canonicalRuntimeCommandPayloadDigest } from '@noop-build/runtime-protocol'
 import {
+  createCodexExecutionOptionsResolver,
   createUnifiedAgentRuntime,
   type ClaudeAccountLane,
   type UnifiedAgentDriverSpec,

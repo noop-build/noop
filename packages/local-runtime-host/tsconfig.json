@@ -12,8 +12,6 @@
       "@noop-build/agent-protocol": ["../agent-protocol/src/index.ts"],
       "@noop-build/app-server": ["../app-server/src/index.ts"],
       "@noop-build/orchestration-worker": ["../orchestration-worker/src/index.ts"],
-      "@noop-build/codex-agent-driver": ["../codex-agent-driver/src/index.ts"],
-      "@noop-build/runtime-protocol": ["../runtime-protocol/src/index.ts"],
       "@noop-build/unified-agent-runtime": ["../unified-agent-runtime/src/index.ts"]
     },
     "types": ["node"]

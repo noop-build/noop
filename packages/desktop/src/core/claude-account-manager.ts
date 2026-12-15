@@ -154,7 +154,7 @@ export function parseClaudeAuthStatusIdentity(raw: string): {
 
 /**
  * Host Claude credentials a Noop-managed account lane replaces with its own
- * (same rule as claude-agent-driver credentials.ts). The user's own `claude`
+ * (same rule as unified-agent-runtime drivers/claude/credentials.ts). The user's own `claude`
  * (`localCli`) keeps them and runs with the host env as-is.
  */
 function withoutClaudeCredentialEnvironment(
@@ -718,7 +718,7 @@ function claudeModelsCacheKey(
   })
 }
 
-/** The env a turn for this account runs with (see claude-agent-driver credentials.ts). */
+/** The env a turn for this account runs with (see unified-agent-runtime drivers/claude/credentials.ts). */
 function claudeAccountEnvironment(
   env: NodeJS.ProcessEnv,
   account: ClaudeAccountRuntimeDescriptor

@@ -91,9 +91,6 @@ importers:
       '@noop-build/agent-runtime-contracts':
         specifier: workspace:*
         version: link:../agent-runtime-contracts
-      '@noop-build/runtime-protocol':
-        specifier: workspace:*
-        version: link:../runtime-protocol
     devDependencies:
       '@types/node':
         specifier: 24.12.2
@@ -101,41 +98,6 @@ importers:
       esbuild:
         specifier: 0.27.5
         version: 0.27.5
-      typescript:
-        specifier: 5.9.2
-        version: 5.9.2
-
-  packages/claude-agent-driver:
-    dependencies:
-      '@anthropic-ai/claude-agent-sdk':
-        specifier: ^0.3.272
-        version: 0.3.272(@anthropic-ai/sdk@0.125.0(zod@3.25.76))(@modelcontextprotocol/sdk@1.29.0(zod@3.25.76))(zod@3.25.76)
-      '@noop-build/agent-runtime-contracts':
-        specifier: workspace:*
-        version: link:../agent-runtime-contracts
-    devDependencies:
-      '@types/node':
-        specifier: 24.12.2
-        version: 24.12.2
-      tsx:
-        specifier: ^4.21.0
-        version: 4.23.13
-      typescript:
-        specifier: 5.9.2
-        version: 5.9.2
-
-  packages/codex-agent-driver:
-    dependencies:
-      '@noop-build/agent-runtime-contracts':
-        specifier: workspace:*
-        version: link:../agent-runtime-contracts
-    devDependencies:
-      '@types/node':
-        specifier: 24.12.2
-        version: 24.12.2
-      tsx:
-        specifier: ^4.21.0
-        version: 4.23.13
       typescript:
         specifier: 5.9.2
         version: 5.9.2
@@ -302,21 +264,9 @@ importers:
       '@noop-build/app-server':
         specifier: workspace:*
         version: link:../app-server
-      '@noop-build/claude-agent-driver':
-        specifier: workspace:*
-        version: link:../claude-agent-driver
-      '@noop-build/codex-agent-driver':
-        specifier: workspace:*
-        version: link:../codex-agent-driver
-      '@noop-build/opencode-agent-driver':
-        specifier: workspace:*
-        version: link:../opencode-agent-driver
       '@noop-build/orchestration-worker':
         specifier: workspace:*
         version: link:../orchestration-worker
-      '@noop-build/runtime-protocol':
-        specifier: workspace:*
-        version: link:../runtime-protocol
       '@noop-build/unified-agent-runtime':
         specifier: workspace:*
         version: link:../unified-agent-runtime
@@ -331,40 +281,15 @@ importers:
         specifier: 5.9.2
         version: 5.9.2
 
-  packages/opencode-agent-driver:
-    dependencies:
-      '@agentclientprotocol/sdk':
-        specifier: 1.3.0
-        version: 1.3.0(zod@3.25.76)
-      '@noop-build/agent-runtime-contracts':
-        specifier: workspace:*
-        version: link:../agent-runtime-contracts
-    devDependencies:
-      '@types/node':
-        specifier: 24.12.2
-        version: 24.12.2
-      typescript:
-        specifier: 5.9.2
-        version: 5.9.2
-
   packages/orchestration-worker:
     dependencies:
       '@noop-build/agent-runtime-contracts':
         specifier: workspace:*
         version: link:../agent-runtime-contracts
-      '@noop-build/runtime-protocol':
-        specifier: workspace:*
-        version: link:../runtime-protocol
-      ws:
-        specifier: ^8.21.1
-        version: 8.21.3
     devDependencies:
       '@types/node':
         specifier: 24.12.2
         version: 24.12.2
-      '@types/ws':
-        specifier: ^8.18.1
-        version: 8.18.1
       esbuild:
         specifier: 0.27.5
         version: 0.27.5
@@ -375,36 +300,17 @@ importers:
         specifier: 5.9.2
         version: 5.9.2
 
-  packages/runtime-protocol:
-    dependencies:
-      '@noop-build/agent-runtime-contracts':
-        specifier: workspace:*
-        version: link:../agent-runtime-contracts
-    devDependencies:
-      '@types/node':
-        specifier: 24.12.2
-        version: 24.12.2
-      typescript:
-        specifier: 5.9.2
-        version: 5.9.2
-
   packages/unified-agent-runtime:
     dependencies:
       '@agentclientprotocol/sdk':
         specifier: 1.3.0
         version: 1.3.0(zod@3.25.76)
+      '@anthropic-ai/claude-agent-sdk':
+        specifier: ^0.3.272
+        version: 0.3.272(@anthropic-ai/sdk@0.125.0(zod@3.25.76))(@modelcontextprotocol/sdk@1.29.0(zod@3.25.76))(zod@3.25.76)
       '@noop-build/agent-runtime-contracts':
         specifier: workspace:*
         version: link:../agent-runtime-contracts
-      '@noop-build/claude-agent-driver':
-        specifier: workspace:*
-        version: link:../claude-agent-driver
-      '@noop-build/codex-agent-driver':
-        specifier: workspace:*
-        version: link:../codex-agent-driver
-      '@noop-build/opencode-agent-driver':
-        specifier: workspace:*
-        version: link:../opencode-agent-driver
     devDependencies:
       '@types/node':
         specifier: 24.12.2

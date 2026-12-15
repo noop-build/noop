@@ -68,7 +68,7 @@ installed `claude` CLI (v2.1.270) — not assumed from memory. Findings:
   `credential` (`{type:'apiKey', apiKey}` or `{type:'oauth', oauthToken}`)
   instead of a flat `apiKey` field.
 - Threaded the discriminated credential through every layer that used to
-  assume `apiKey: string`: `claude-agent-driver`'s `credentials.ts`
+  assume `apiKey: string`: the Claude driver's `credentials.ts`
   (`CLAUDE_CODE_OAUTH_TOKEN` vs `ANTHROPIC_API_KEY`) and
   `ClaudeAgentDriverConfig`, `local-runtime-host`'s `claude-account-lanes.ts`
   (`NOOP_CLAUDE_ACCOUNTS` JSON) and `composed-worker-process.ts`,

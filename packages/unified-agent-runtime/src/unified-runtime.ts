@@ -3,17 +3,17 @@ import {
   ClaudeAgentDriver,
   type ClaudeAgentDriverConfig,
   type ClaudeCredential,
-} from '@noop-build/claude-agent-driver'
+} from './drivers/claude/index.js'
 import {
   CODEX_DRIVER_DESCRIPTOR,
   CodexAgentDriver,
   type CodexAgentDriverConfig,
-} from '@noop-build/codex-agent-driver'
+} from './drivers/codex/index.js'
 import {
   OPENCODE_DRIVER_DESCRIPTOR,
   OpenCodeAgentDriver,
   type OpenCodeAgentDriverConfig,
-} from '@noop-build/opencode-agent-driver'
+} from './drivers/opencode/index.js'
 import type {
   AiMemoryEnv,
   CodexAccountKind,
@@ -22,24 +22,24 @@ import type {
 } from '@noop-build/agent-runtime-contracts'
 import { AgentDriverRegistry } from './driver-registry.js'
 import { AgentDriverRouter, type RoutedAgentDriver } from './driver-router.js'
-import { AcpAgentDriver, type AcpAgentProfile } from './acp-agent-driver.js'
-import { COPILOT_ACP_PROFILE } from './copilot-acp-profile.js'
-import { GROK_ACP_PROFILE } from './grok-acp-profile.js'
+import { AcpAgentDriver, type AcpAgentProfile } from './drivers/acp/acp-agent-driver.js'
+import { COPILOT_ACP_PROFILE } from './drivers/acp/copilot-acp-profile.js'
+import { GROK_ACP_PROFILE } from './drivers/acp/grok-acp-profile.js'
 import {
   createHermesAcpProfile,
   HERMES_DRIVER_DESCRIPTOR,
   type HermesAcpDriverConfig,
-} from './hermes-acp-profile.js'
+} from './drivers/acp/hermes-acp-profile.js'
 import {
   PI_DRIVER_DESCRIPTOR,
   PiRpcAgentDriver,
   type PiRpcAgentDriverConfig,
-} from './pi-rpc-driver.js'
+} from './drivers/pi/pi-rpc-driver.js'
 import {
   createUniversalDriverDescriptor,
   UniversalCliAgentDriver,
   type UniversalCliAgentSpec,
-} from './universal-cli-driver.js'
+} from './drivers/universal-cli/universal-cli-driver.js'
 
 export type UnifiedCodexDriverSpec = CodexAgentDriverConfig & {
   driverId: 'codex'

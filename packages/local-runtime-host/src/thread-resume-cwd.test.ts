@@ -4,7 +4,6 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { createAppServer } from '@noop-build/app-server'
-import { validateRuntimeProtocolMethodParams } from '@noop-build/runtime-protocol'
 import {
   cwdFromWorkspaceRef,
   EXECUTION_PROFILE_VERSION,
@@ -81,18 +80,6 @@ test('thread/resume with a cwd moves the session there and the thread to its pro
     assert.equal(moved.error, undefined, moved.error?.message)
     assert.equal(resumes.length, 1)
     assert.equal(cwdFromWorkspaceRef(resumes[0]!.workspaceRef!), botFolder)
-    // The worker validates session.resume commands against the runtime protocol schema.
-    assert.deepEqual(
-      validateRuntimeProtocolMethodParams('command/dispatch', {
-        runtimeId: 'r1',
-        generation: 1,
-        commandId: 'c1',
-        commandSequence: 1,
-        requiredCapability: 'session.resume',
-        command: resumes[0],
-      }),
-      { ok: true }
-    )
     assert.equal(await projectOf(call, threadId), 'bot-project')
 
     // A relative cwd moves nothing.

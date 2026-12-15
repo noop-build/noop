@@ -9,7 +9,7 @@ import {
   hermesSpawnEnvironment,
   isExplicitHermesProviderRef,
   stripHermesPrefix,
-} from './harness-environment.js'
+} from '../../harness-environment.js'
 
 export const HERMES_DRIVER_DESCRIPTOR = createAcpDriverDescriptor('hermes')
 

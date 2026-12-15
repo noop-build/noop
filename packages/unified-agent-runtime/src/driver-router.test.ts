@@ -5,7 +5,7 @@ import {
   EXECUTION_PROFILE_VERSION,
   type BundledAgentDriver,
 } from "@noop-build/agent-runtime-contracts";
-import { createAcpDriverDescriptor } from "./acp-agent-driver.js";
+import { createAcpDriverDescriptor } from "./drivers/acp/acp-agent-driver.js";
 import { AgentDriverRouter } from "./driver-router.js";
 
 it("keeps a closing session routed until its thread.closed event is consumed", async () => {

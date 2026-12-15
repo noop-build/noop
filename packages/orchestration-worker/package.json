@@ -13,13 +13,10 @@
     "test": "tsx --test src/*.test.ts"
   },
   "dependencies": {
-    "@noop-build/agent-runtime-contracts": "workspace:*",
-    "@noop-build/runtime-protocol": "workspace:*",
-    "ws": "^8.21.1"
+    "@noop-build/agent-runtime-contracts": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.12.2",
-    "@types/ws": "^8.18.1",
     "esbuild": "0.27.5",
     "tsx": "^4.21.0",
     "typescript": "^5.9.2"

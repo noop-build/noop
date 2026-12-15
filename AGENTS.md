@@ -8,7 +8,7 @@ happen here.
 
 Both repos still carry their own copies of the shared runtime/protocol packages
 (`agent-runtime-contracts`, `agent-protocol`, `app-server`, `local-runtime-host`,
-`orchestration-worker`, `runtime-protocol`). Desktop uses the copies here; the
+`orchestration-worker`). Desktop uses the copies here; the
 private cloud stack uses its own. The Claude, Codex and OpenCode drivers are not
 separate packages here: they live in
 `packages/unified-agent-runtime/src/drivers/{claude,codex,opencode}`, while the

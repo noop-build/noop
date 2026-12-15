@@ -9,7 +9,7 @@ export {
   openCodeEnvironment,
   userOpenCodePaths,
   writeIsolatedOpenCodeAuth,
-} from '@noop-build/opencode-agent-driver/environment'
+} from './drivers/opencode/environment.js'
 
 // Only setup is shared. A harness owns everything else under its Noop home.
 function linkSetup(home: string, source: string, names: string[]) {

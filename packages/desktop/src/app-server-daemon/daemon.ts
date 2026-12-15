@@ -290,6 +290,7 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
 
   /** A session's host servers: its workspace key is its catalog project, else its folder; a bot folder makes it the bot's. */
   const resolveSessionMcpServers: SessionMcpResolver = async ({ harnessId, workspaceRoot, agentHome, httpSupported }) => {
+    if (hostMcpServers.length === 0) return []
     const root = path.resolve(workspaceRoot)
     const realRoot = await realpath(root).catch(() => root)
     const projectId =

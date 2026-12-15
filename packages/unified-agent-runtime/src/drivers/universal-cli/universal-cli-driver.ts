@@ -429,9 +429,9 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
       const current = this.#items.get(messageItemId)
       if (current && current.status === 'inProgress') {
         const done: AgentItem = { ...current, status, completedAt: new Date().toISOString() }
-        this.#items.set(messageItemId, done)
         this.#emit(session.sessionId, turnId, { type: 'item.completed', item: done })
       }
+      this.#items.delete(messageItemId)
       messageItemId = null
     }
 
@@ -508,7 +508,6 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
             status: status === 'completed' ? 'completed' : 'interrupted',
             completedAt: new Date().toISOString(),
           }
-          this.#items.set(id, done)
           this.#emit(session.sessionId, turnId, { type: 'item.completed', item: done })
         }
       }
@@ -530,6 +529,10 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
           : undefined,
         turnUsage
       )
+    })
+    // A CLI can update a tool result until its stream closes, even after the first result.
+    child.once('close', () => {
+      for (const id of toolItems.values()) this.#items.delete(id)
     })
   }
 

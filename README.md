@@ -83,6 +83,10 @@ a cheap model.
   bot on a different agent. The bot you talk to leads the team and gives you
   the final answer. Each team appears under Groups, with a channel you can
   post in.
+- **Schedules.** Ask your bot to run a task once or daily, for example
+  “When my Claude Code five-hour window resets, remind me here.” Noop sends
+  the task to the same chat when it is due. Keep Noop running and your
+  computer awake. Manage scheduled messages in Schedules.
 - **Repository work.** A team member running inside the repository makes the
   code changes. By default it works in its own git worktree on a new branch,
   so your checkout stays untouched. Noop never merges or deletes that branch.

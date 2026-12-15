@@ -960,6 +960,7 @@ export class AppServerMessageProcessor {
                 kind: 'turn.dispatch',
                 sessionId: params.threadId,
                 turnId: result.turnId,
+                ...(!threadRecord.turns?.data.length ? { firstTurn: true } : {}),
                 input: params.input,
                 ...(options && Object.keys(options).length > 0 ? { options } : {}),
               },

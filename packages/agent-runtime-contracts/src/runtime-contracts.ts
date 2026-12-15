@@ -78,6 +78,8 @@ export type RuntimeCommand =
       kind: 'turn.dispatch'
       sessionId: string
       turnId: string
+      /** The thread has no previous turns, even if its driver session was reclaimed. */
+      firstTurn?: boolean
       input: AgentTurnInput
       options?: TurnExecutionOptions
     }
@@ -254,6 +256,7 @@ export type DriverCommand =
         kind: 'turn.dispatch'
         sessionId: string
         turnId: string
+        firstTurn?: boolean
         input: AgentTurnInput
         options?: TurnExecutionOptions
       }

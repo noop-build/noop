@@ -14,6 +14,8 @@ import type {
   TeamPartyStatus,
 } from '@noop-build/agent-runtime-contracts' with { 'resolution-mode': 'import' }
 import { isDesktopLocalAgentId, type DesktopLocalAgentId } from '../shared/local-agents'
+import { isDailyTime, type MessageDraft, type ScheduledMessage } from '../shared/schedules'
+import type { readClaudeLimits } from './claude-usage'
 import {
   CLI_LISTED_MODEL_AGENT_IDS,
   getAgentCliModelChoices,
@@ -81,6 +83,12 @@ export const LIMIT_RESET_UNKNOWN = 'unknown'
 export type OrchestrationTurnStatus = 'completed' | 'failed' | 'interrupted' | 'cancelled'
 
 export type OrchestrationActionHooks = {
+  schedules?: {
+    list(threadId: string): ScheduledMessage[]
+    save(draft: MessageDraft): Promise<ScheduledMessage>
+    remove(id: string, threadId: string): Promise<ScheduledMessage[]>
+  }
+  claudeLimits?: () => ReturnType<typeof readClaudeLimits>
   /** Starts a new thread and, when `prompt` is set, its first turn. With `watch`, main observes its turns before the first one starts. */
   launchWorkerSession(input: {
     /** The project the thread belongs to: the bot's own project, a member in a work folder included. */
@@ -838,6 +846,14 @@ export class DesktopOrchestrationCoordinator {
         return await this.#handoffCommand(flags)
       case 'memory':
         return await this.#memory(args[0] ?? '', flags)
+      case 'schedule':
+        return await this.#schedule(args[0], flags)
+      case 'usage': {
+        if (args[0] !== 'claude') throw new Error('Usage: noop-orch usage claude')
+        const read = this.#requireHooks().claudeLimits
+        if (!read) throw new Error('Claude usage is unavailable.')
+        return { ...(await read()), now: now(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }
+      }
       case 'review':
         return await this.#review(flags, callerCwd)
       default:
@@ -893,6 +909,30 @@ export class DesktopOrchestrationCoordinator {
   }
 
   // ---- commands ----
+
+  async #schedule(action: string, flags: CliFlags): Promise<Receipt> {
+    const caller = this.#caller(flags)
+    this.#assertLeader(caller, 'manage schedules')
+    const schedules = this.#requireHooks().schedules
+    if (!schedules || !caller.botId) throw new Error('Schedules require a Noop bot chat.')
+    const { threadId } = caller
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+    if (action === 'list') return { now: now(), timeZone, rows: schedules.list(threadId) }
+    if (action === 'remove') {
+      const id = requireFlag(flags, 'id')
+      await schedules.remove(id, threadId)
+      return { removed: id }
+    }
+    if (action !== 'add') throw new Error('Usage: noop-orch schedule add|list|remove. See noop-orch help.')
+    const daily = optionalFlag(flags, 'daily')
+    const at = optionalFlag(flags, 'at')
+    const time = daily ?? at
+    if (!time || (daily && at) || isDailyTime(time) !== Boolean(daily)) {
+      throw new Error('Choose either --daily HH:mm or --at <ISO timestamp with time zone>.')
+    }
+    const row = await schedules.save({ threadId, time, text: requireFlag(flags, 'body'), enabled: true })
+    return { id: row.id, time: row.time, timeZone, repeats: daily ? 'daily' : 'once', body: row.text }
+  }
 
   async #botsCommand(flags: CliFlags): Promise<Receipt> {
     const caller = this.#caller(flags)

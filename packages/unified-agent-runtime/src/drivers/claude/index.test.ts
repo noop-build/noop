@@ -838,7 +838,7 @@ test('a deny message reaches canUseTool, and AskUserQuestion answers come back a
 })
 
 // --- per-session instructions (bot digest, W4) ---
-test('session instructions are appended to the Claude Code system prompt, on start and on lazy resume', async () => {
+test('a restored empty chat sends its first prompt with the reserved UUID and bot instructions', async () => {
   const systemPrompts: unknown[] = []
   const fakes = ['session-bot', 'session-plain', 'session-resumed'].map((sessionId) =>
     createFakeQueryFn({ sessionId, turns: [async function* () { yield assistantText(sessionId, 'ok'); yield resultSuccess(sessionId) }] })
@@ -846,6 +846,10 @@ test('session instructions are appended to the Claude Code system prompt, on sta
   let call = 0
   const queryFn: ClaudeSDKQueryFn = (input) => {
     systemPrompts.push(input.options?.systemPrompt)
+    if (call === 2) {
+      assert.equal(input.options?.sessionId, 'session-resumed')
+      assert.equal(input.options?.resume, undefined)
+    }
     return fakes[call++]!.queryFn(input)
   }
   const driver = new ClaudeAgentDriver(baseConfig({ queryFn }))
@@ -878,6 +882,7 @@ test('session instructions are appended to the Claude Code system prompt, on sta
       kind: 'turn.dispatch',
       sessionId: 'session-resumed',
       turnId: 'turn-1',
+      firstTurn: true,
       input: { schemaVersion: '1', parts: [{ type: 'text', text: 'Review the diff' }] },
     },
   } as never)

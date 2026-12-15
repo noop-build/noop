@@ -81,9 +81,18 @@ const run = promisify(execFile)
 export async function readClaudeUsage(
   home: NoopHome,
   botIds: Record<string, string>,
-  binary = process.env.NOOP_DESKTOP_CLAUDE_BINARY || 'claude',
+  binary?: string,
   expectedEmail?: string
 ): Promise<ClaudeUsage> {
+  const limits = await readClaudeLimits(binary, expectedEmail)
+  return { ...limits, recent: await recentUsage(home.runtime.localDesktop.state, botIds, Date.now()) }
+}
+
+/** A bot can check the local reset time without reading other chats' usage. */
+export async function readClaudeLimits(
+  binary = process.env.NOOP_DESKTOP_CLAUDE_BINARY || 'claude',
+  expectedEmail?: string
+): Promise<Omit<ClaudeUsage, 'recent'>> {
   const { stdout } = await run(binary, ['auth', 'status', '--json'], { timeout: 8000 })
   const login: LocalLogin = JSON.parse(stdout)
   if (expectedEmail && login.email !== expectedEmail) throw new Error('Local Claude login changed. Refresh accounts.')
@@ -115,6 +124,5 @@ export async function readClaudeUsage(
     refreshFailed,
     fiveHour: windowUsage(matched?.utilization?.five_hour, now),
     weekly: windowUsage(matched?.utilization?.seven_day, now),
-    recent: await recentUsage(home.runtime.localDesktop.state, botIds, now),
   }
 }

@@ -155,6 +155,11 @@ test('noop-orch command detection and read-only/mutating classification', () => 
   assert.deepEqual(classifyNoopOrchCommand('git status'), { invokes: false, mutating: [] })
   assert.deepEqual(classifyNoopOrchCommand('noop-orch team && noop-orch inbox --team'), { invokes: true, mutating: [] })
   assert.deepEqual(classifyNoopOrchCommand('noop-orch memory list && noop-orch bots'), { invokes: true, mutating: [] })
+  assert.deepEqual(classifyNoopOrchCommand('noop-orch schedule list && noop-orch usage claude'), { invokes: true, mutating: [] })
+  assert.deepEqual(classifyNoopOrchCommand('noop-orch schedule add --daily 09:00 --body review && noop-orch schedule remove --id a'), {
+    invokes: true,
+    mutating: ['schedule', 'schedule'],
+  })
   assert.deepEqual(classifyNoopOrchCommand('noop-orch recruit --help'), { invokes: true, mutating: [] })
   // --question is a boolean flag: the next word is a new argument, not its value.
   assert.deepEqual(classifyNoopOrchCommand('noop-orch send --question --to leader --body x'), { invokes: true, mutating: ['send'] })

@@ -2,15 +2,15 @@ import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import type { AgentThread } from '@noop-build/agent-runtime-contracts' with { 'resolution-mode': 'import' }
 import { createSerialQueue, readFileIfExists, writeFileAtomic } from '../core/bots/fs-utils'
-import type { DailyMessage, MessageDraft } from '../shared/schedules'
+import { isDailyTime, type ScheduledMessage, type MessageDraft } from '../shared/schedules'
 
 type Call = (method: string, params: Record<string, unknown>) => Promise<Record<string, unknown>>
 
 /** One local clock per Noop profile. Only the daemon owns the schedule file. */
-export class DailyMessages {
+export class ScheduledMessages {
   private readonly serial = createSerialQueue()
   private readonly file: string
-  private rows: DailyMessage[] = []
+  private rows: ScheduledMessage[] = []
 
   constructor(directory: string, private call: Call, private archived: (id: string) => Promise<boolean>) {
     this.file = path.join(directory, 'daily-messages.json')
@@ -21,9 +21,11 @@ export class DailyMessages {
     if (raw) this.rows = JSON.parse(raw)
   }
 
-  list() { return this.rows }
+  list(threadId?: string) {
+    return threadId === undefined ? this.rows : this.rows.filter(row => row.threadId === threadId)
+  }
 
-  private async commit(rows: DailyMessage[]) {
+  private async commit(rows: ScheduledMessage[]) {
     await writeFileAtomic(this.file, JSON.stringify(rows))
     this.rows = rows
     return rows
@@ -31,10 +33,20 @@ export class DailyMessages {
 
   save(draft: MessageDraft) {
     return this.serial(async () => {
-      const { id, threadId, time, text, enabled, effort } = draft
+      const { id, threadId, text, enabled, effort } = draft
+      let { time } = draft
       if (typeof threadId !== 'string' || !threadId || typeof text !== 'string' || !text.trim() ||
-          typeof time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time) || typeof enabled !== 'boolean') {
-        throw new Error('Choose a chat, a daily time and a message.')
+          typeof time !== 'string' || typeof enabled !== 'boolean') {
+        throw new Error('Choose a chat, a time and a message.')
+      }
+      if (!isDailyTime(time)) {
+        const due = Date.parse(time)
+        // A due message waiting for an idle chat can still be paused.
+        if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)$/.test(time) ||
+            !Number.isFinite(due) || (enabled && due <= Date.now())) {
+          throw new Error('Use a daily HH:mm or a future ISO timestamp with Z or a UTC offset.')
+        }
+        time = new Date(due).toISOString()
       }
       if (effort !== undefined && !['low', 'medium', 'high', 'xhigh'].includes(effort)) {
         throw new Error('Invalid reasoning effort.')
@@ -42,16 +54,22 @@ export class DailyMessages {
       const old = this.rows.find(row => row.id === id)
       if (id !== undefined && !old) throw new Error('Schedule not found.')
       const same = old && old.time === time && old.threadId === threadId
-      const row: DailyMessage = {
+      const row: ScheduledMessage = {
         id: old?.id ?? randomUUID(), threadId, time, text: text.trim(), enabled, effort,
         last: same && (enabled || old.last?.status !== 'waiting') ? old.last : undefined,
       }
-      return this.commit([...this.rows.filter(r => r.id !== id), row].sort((a, b) => a.time.localeCompare(b.time)))
+      await this.commit([...this.rows.filter(r => r.id !== id), row].sort((a, b) => a.time.localeCompare(b.time)))
+      return row
     })
   }
 
-  remove(id: string) {
-    return this.serial(() => this.commit(this.rows.filter(row => row.id !== id)))
+  remove(id: string, threadId?: string) {
+    return this.serial(() => {
+      if (threadId !== undefined && !this.rows.some(row => row.id === id && row.threadId === threadId)) {
+        throw new Error('Schedule not found in this chat.')
+      }
+      return this.commit(this.rows.filter(row => row.id !== id))
+    })
   }
 
   tick(now: Date) {
@@ -60,8 +78,11 @@ export class DailyMessages {
     return this.serial(async () => {
       for (const row of this.rows) {
         if (!row.enabled) continue
-        if (row.last?.day === day ? row.last.status !== 'waiting' : row.time !== time) continue
-        let last: DailyMessage['last']
+        const daily = isDailyTime(row.time)
+        if (daily) {
+          if (row.last?.day === day ? row.last.status !== 'waiting' : row.time !== time) continue
+        } else if (!(Date.parse(row.time) <= now.getTime())) continue
+        let last: ScheduledMessage['last']
         try {
           const status = await this.deliver(row, day)
           if (status === 'waiting' && row.last?.day === day) continue
@@ -69,12 +90,13 @@ export class DailyMessages {
         } catch (error) {
           last = { day, status: 'failed', error: error instanceof Error ? error.message : String(error) }
         }
-        await this.commit(this.rows.map(r => r.id === row.id ? { ...r, last } : r))
+        const enabled = daily || last.status === 'waiting'
+        await this.commit(this.rows.map(r => r.id === row.id ? { ...r, last, enabled } : r))
       }
     })
   }
 
-  private async deliver(row: DailyMessage, day: string) {
+  private async deliver(row: ScheduledMessage, day: string) {
     const { threadId, text } = row
     if (await this.archived(threadId)) throw new Error('Chat is archived.')
     const thread = (await this.call('thread/read', { threadId })).thread as AgentThread

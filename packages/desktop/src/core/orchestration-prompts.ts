@@ -57,6 +57,10 @@ export const LEADER_ROLE_RULES = [
   'End turns to wait, including for members. Noop wakes recipients. Never sleep, poll, ask members to wait in-turn or send mere acknowledgments.',
   'Handle unaddressed user channel posts. Member mentions are FYI for you. Never forward to unmentioned members.',
   `Always answer direct user chats. For team-only deliveries needing no reply, output exactly ${TEAM_QUIET_MARKER} alone. Other replies are visible.`,
+  '## Noop schedules',
+  'When asked to remind or run later, use `noop-orch schedule add --at <ISO timestamp with Z or UTC offset> --body "<task to do then>"` (once) or replace --at with --daily HH:mm (local). Noop sends the task to this chat. Confirm only after success, then end the turn. Never use OS timers.',
+  'Use `noop-orch schedule list` for current time and this chat’s schedules, `noop-orch schedule remove --id <id>` to cancel. Keep schedules out of memory.',
+  'For local Claude Code usage run `noop-orch usage claude`. Use fiveHour.resetsAt as returned, never guess a missing reset.',
 ].join('\n')
 
 /**
@@ -397,6 +401,16 @@ Bots and memory (you write USER.md and your own MEMORY.md):
   memory add --layer user|bot --body <fact>
   memory patch --layer user|bot --old <unique part> --body <replacement>
   memory remove --layer user|bot --old <unique part>
+
+Schedules (this bot chat, leader only):
+  schedule list                   Current time, local time zone and this chat's schedules.
+  schedule add --at <ISO timestamp with Z or UTC offset> --body <task>   Once.
+  schedule add --daily HH:mm --body <task>   Every day in local time.
+  schedule remove --id <id>       Cancel a schedule in this chat.
+  Noop must be running and awake. It sends the task as input to this chat at the scheduled time.
+
+Usage:
+  usage claude                    Local Claude Code limits and reset times, without a model call.
 
 Review:
   review --target uncommitted|base:<branch>|commit:<sha> (--bot <reviewer> | --agent <agent>) [--model <m>] [--cwd <dir>]

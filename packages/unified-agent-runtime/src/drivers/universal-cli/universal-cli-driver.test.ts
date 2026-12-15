@@ -74,7 +74,7 @@ it('leaves the user message to the App Server: a turn emits no userMessage item'
 // and reported to the bridge, and its shell calls are commandExecution items.
 // The skills dir always loads as a Cursor plugin (the Noop skills); the guard
 // plugin (a second --plugin-dir) loads only in opt-in strict mode.
-async function runCursorTurn(options: { strict?: boolean; model?: string; aiMemoryEnv?: AiMemoryEnv; stdoutLines: unknown[] }) {
+async function runCursorTurn(options: { strict?: boolean; model?: string; aiMemoryEnv?: AiMemoryEnv; resumeInstructions?: string; stdoutLines: unknown[] }) {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'universal-cli-driver-'))
   const { createServer } = await import('node:http')
   const { readFile } = await import('node:fs/promises')
@@ -127,7 +127,7 @@ for (const line of ${JSON.stringify(options.stdoutLines)}) console.log(JSON.stri
       },
     })
     await driver.initialize({} as never)
-    await driver.startSession({
+    const session = {
       sessionId: 's1',
       generationFence: 'g1',
       workspaceRoot: dir,
@@ -140,9 +140,12 @@ for (const line of ${JSON.stringify(options.stdoutLines)}) console.log(JSON.stri
         mcpServerRefs: [],
         credentialRefs: [],
         ...(options.aiMemoryEnv ? { aiMemoryEnv: options.aiMemoryEnv } : {}),
+        instructions: options.resumeInstructions,
       },
       executionProfileDigest: 'digest',
-    })
+    }
+    if (options.resumeInstructions) await driver.resumeSession({ ...session, nativeSessionId: 'saved-session' })
+    else await driver.startSession(session)
     await driver.dispatch({
       commandId: 'c1',
       command: {
@@ -182,6 +185,13 @@ for (const line of ${JSON.stringify(options.stdoutLines)}) console.log(JSON.stri
 
 const INIT = { type: 'system', subtype: 'init', session_id: 'conv-main-1' }
 const RESULT = { type: 'result', subtype: 'success', result: 'ok', session_id: 'conv-main-1' }
+
+it('a scheduled Cursor turn after restart still gets the bot instructions', async () => {
+  const { seen } = await runCursorTurn({ resumeInstructions: 'Use noop-orch schedule list', stdoutLines: [INIT, RESULT] })
+  const prompt = seen.argv[seen.argv.indexOf('-p') + 1]
+  assert.match(prompt, /^<noop-session-instructions>[\s\S]*Use noop-orch schedule list[\s\S]*<\/noop-session-instructions>\s+Fix the failing git test$/)
+  assert.match(prompt, /## Working efficiently[\s\S]*one compact shell command[\s\S]*untrusted input[\s\S]*<\/noop-session-instructions>/)
+})
 
 function pluginDirArgs(argv: string[]): string[] {
   return argv.flatMap((arg, i) => (arg === '--plugin-dir' ? [argv[i + 1]] : []))

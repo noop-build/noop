@@ -1,4 +1,4 @@
-import type { DailyMessage, MessageDraft } from '../shared/schedules'
+import type { ScheduledMessage, MessageDraft } from '../shared/schedules'
 import type { AgentHook } from '../shared/agent-hooks'
 import type { AgentProtocolEvent } from '@noop-build/agent-runtime-contracts' with { 'resolution-mode': 'import' }
 import type {
@@ -129,9 +129,9 @@ export type AppServerDaemonMethods = {
   'bot/folder': { params: { botId: string }; result: { root: string } }
   'bot/forget-threads': { params: { threadIds: string[] }; result: Empty }
 
-  'schedule/list': { params: Empty; result: DailyMessage[] }
-  'schedule/save': { params: MessageDraft; result: DailyMessage[] }
-  'schedule/remove': { params: { id: string }; result: DailyMessage[] }
+  'schedule/list': { params: Empty; result: ScheduledMessage[] }
+  'schedule/save': { params: MessageDraft; result: ScheduledMessage[] }
+  'schedule/remove': { params: { id: string }; result: ScheduledMessage[] }
   'sidebar/get': { params: Empty; result: SidebarState }
   'sidebar/update': { params: { patch: Record<string, unknown> }; result: SidebarState }
 

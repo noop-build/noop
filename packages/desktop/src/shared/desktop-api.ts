@@ -1,4 +1,4 @@
-import type { DailyMessage, MessageDraft } from './schedules'
+import type { ScheduledMessage, MessageDraft } from './schedules'
 import type { CodexAccountKind } from '@noop-build/agent-runtime-contracts' with { 'resolution-mode': 'import' }
 import type {
   ModelsChangedEvent,
@@ -702,9 +702,9 @@ export type NoopDesktopApi = {
   }
   // --- bot sidebar layout (docs/design/bot-sidebar.md §5.2) ---
   schedules: {
-    list(): Promise<DailyMessage[]>
-    save(draft: MessageDraft): Promise<DailyMessage[]>
-    remove(id: string): Promise<DailyMessage[]>
+    list(): Promise<ScheduledMessage[]>
+    save(draft: MessageDraft): Promise<ScheduledMessage[]>
+    remove(id: string): Promise<ScheduledMessage[]>
   }
   sidebar: {
     get(): Promise<SidebarState>

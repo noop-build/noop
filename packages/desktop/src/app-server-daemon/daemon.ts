@@ -1,4 +1,4 @@
-import { DailyMessages } from './schedules'
+import { ScheduledMessages } from './schedules'
 import { randomUUID } from 'node:crypto'
 import { chmod, mkdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import net from 'node:net'
@@ -28,7 +28,7 @@ import {
   type UpdateBotPatch,
 } from '../core/bots'
 import type { NoopHome } from '../core/noop-home'
-import { readClaudeUsage } from '../core/claude-usage'
+import { readClaudeLimits, readClaudeUsage } from '../core/claude-usage'
 import { harnessAccountRef } from '../core/orchestration-coordinator'
 import { projectIdForRoot } from '../core/project-id'
 import type { ReviewTarget } from '../core/review'
@@ -233,10 +233,23 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
     onWarning: (warning) => broadcast('ai-memory/changed', { warning }),
     ...options.aiMemory,
   })
-  const orchestration = new OrchestrationHost({
+  const claudeBinary = () => runtimeConfig
+    ? [runtimeConfig.driver, ...runtimeConfig.additionalDrivers].find(driver => driver.driverId === 'claude')?.binary
+    : undefined
+  const schedules = new ScheduledMessages(
+    stateDirectory,
+    (method, params) => method === 'turn/start'
+      ? orchestration.coordinator.withUserTurn(String(params.threadId), () => internalCall(method, params))
+      : internalCall(method, params),
+    async id => Boolean((await sidebar.get()).archivedThreadIds[id])
+  )
+  await schedules.load()
+  const orchestration: OrchestrationHost = new OrchestrationHost({
     home,
     stateDirectory,
     bots,
+    schedules,
+    claudeLimits: () => readClaudeLimits(claudeBinary()),
     sidebar,
     sidebarChanged: (state) => broadcast('sidebar/changed', state),
     broadcast,
@@ -252,14 +265,6 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
     ...(options.userInputGraceMs !== undefined ? { userInputGraceMs: options.userInputGraceMs } : {}),
   })
   await orchestration.initialize()
-  const schedules = new DailyMessages(
-    stateDirectory,
-    (method, params) => method === 'turn/start'
-      ? orchestration.coordinator.withUserTurn(String(params.threadId), () => internalCall(method, params))
-      : internalCall(method, params),
-    async id => Boolean((await sidebar.get()).archivedThreadIds[id])
-  )
-  await schedules.load()
 
   // ---- host MCP servers: the list file, the credentials Desktop sends, the relay ----
 
@@ -580,12 +585,13 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
     const threadIds = Array.isArray(listed.threads)
       ? listed.threads.flatMap((thread) => (isRecord(thread) && typeof thread.threadId === 'string' ? [thread.threadId] : []))
       : []
-    const reads = await Promise.all(threadIds.map((threadId) => internalCall('thread/read', { threadId }, current)))
-    return reads.flatMap(({ thread }) =>
-      isRecord(thread) && isRecord(thread.status) && thread.status.state === 'active' && typeof thread.threadId === 'string'
-        ? [thread.threadId]
-        : []
-    )
+    // Fanning out all reads fills the App Server ingress queue on large profiles.
+    const active: string[] = []
+    for (const threadId of threadIds) {
+      const { thread } = await internalCall('thread/read', { threadId }, current)
+      if (isRecord(thread) && isRecord(thread.status) && thread.status.state === 'active') active.push(threadId)
+    }
+    return active
   }
 
   /** The running host; a daemon nobody configured configures itself from the user's own harnesses. */
@@ -767,11 +773,7 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
     'runtime/stop': async () => stopRuntime(),
     'runtime/active-threads': async () => ({ threadIds: host ? await activeThreadIds(host) : [] }),
 
-    'usage/claude': async (params) => {
-      const claude = runtimeConfig && [runtimeConfig.driver, ...runtimeConfig.additionalDrivers]
-        .find(driver => driver.driverId === 'claude')
-      return readClaudeUsage(home, bots.threadBots(), claude?.binary, optionalString(params, 'expectedEmail'))
-    },
+    'usage/claude': async (params) => readClaudeUsage(home, bots.threadBots(), claudeBinary(), optionalString(params, 'expectedEmail')),
 
     'bot/list': async () => botsSnapshot(),
     'bot/get': async (params) => bots.bots.get(requireString(params, 'botId')).catch(() => null),
@@ -790,14 +792,17 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
     },
 
     'schedule/list': async () => schedules.list(),
-    'schedule/save': async params => schedules.save({
-      ...(params.id === undefined ? {} : { id: requireString(params, 'id') }),
-      time: requireString(params, 'time'),
-      threadId: requireString(params, 'threadId'),
-      text: requireString(params, 'text'),
-      enabled: params.enabled as boolean,
-      effort: params.effort as import('../shared/schedules').MessageDraft['effort'],
-    }),
+    'schedule/save': async params => {
+      await schedules.save({
+        ...(params.id === undefined ? {} : { id: requireString(params, 'id') }),
+        time: requireString(params, 'time'),
+        threadId: requireString(params, 'threadId'),
+        text: requireString(params, 'text'),
+        enabled: params.enabled as boolean,
+        effort: params.effort as import('../shared/schedules').MessageDraft['effort'],
+      })
+      return schedules.list()
+    },
     'schedule/remove': async params => schedules.remove(requireString(params, 'id')),
     'sidebar/get': async () => sidebar.get(),
     'sidebar/update': async (params) => {
@@ -1014,10 +1019,10 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
 
   bound.serve((socket) => serve(socket, socket))
   const scheduleClock = setInterval(() => {
-    if (runtimeState.state === 'running' && schedules.list().length) {
+    if (runtimeState.state === 'running' && schedules.list().some(row => row.enabled)) {
       void schedules.tick(new Date()).catch(error => console.error('[schedules]', error))
     }
-  }, 5_000).unref()
+  }, 1_000).unref()
 
   /** Drains within the shutdown deadline, then lets go of the socket before its clients see it close. */
   async function close(reason: string) {

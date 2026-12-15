@@ -966,15 +966,7 @@ export class OrchestrationWorker implements AgentRuntime {
       }
       const acceptance = await this.#driver.dispatch({
         commandId,
-        command: {
-          kind: 'turn.dispatch',
-          sessionId: command.sessionId,
-          turnId: command.turnId,
-          input: command.input,
-          ...(command.options === undefined
-            ? {}
-            : { options: command.options }),
-        },
+        command,
       })
       return { acceptance, eventSpecs: [] }
     }
@@ -1349,6 +1341,7 @@ export class OrchestrationWorker implements AgentRuntime {
             kind: 'turn.dispatch',
             sessionId,
             turnId: claim.entry.turnId,
+            ...(command.firstTurn === true ? { firstTurn: true } : {}),
             input: command.input as Extract<
               RuntimeCommand,
               { kind: 'turn.dispatch' }

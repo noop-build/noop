@@ -46,10 +46,10 @@ export type DeriveBotDriver = (
   aiMemoryEnv: AiMemoryEnv
 ) => RoutedAgentDriver | null
 
-/** Drivers that deliver `ExecutionProfile.instructions` through the harness's own instruction channel. */
-const NATIVE_INSTRUCTION_DRIVER_IDS: ReadonlySet<string> = new Set(['claude', 'codex'])
+/** These drivers deliver instructions themselves, including on resumed sessions. */
+const DRIVER_MANAGED_INSTRUCTIONS: ReadonlySet<string> = new Set(['claude', 'codex', 'cursor'])
 
-/** Fences session instructions placed before a harness's first user turn. */
+/** Fences session instructions placed before a harness's user input. */
 export function sessionInstructionsPart(instructions: string): { type: 'text'; text: string } {
   return {
     type: 'text',
@@ -193,7 +193,7 @@ export class AgentDriverRouter implements BundledAgentDriver {
       const binding = await routed.driver.startSession(input)
       this.#sessionDrivers.set(binding.sessionId, key)
       const instructions = input.executionProfile.instructions?.trim()
-      if (instructions && !NATIVE_INSTRUCTION_DRIVER_IDS.has(routed.descriptor.driverId)) {
+      if (instructions && !DRIVER_MANAGED_INSTRUCTIONS.has(routed.descriptor.driverId)) {
         this.#pendingInstructions.set(binding.sessionId, instructions)
       }
       return binding

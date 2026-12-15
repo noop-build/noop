@@ -377,7 +377,9 @@ export class ClaudeAgentDriver implements BundledAgentDriver {
       this.#sessions.delete(input.command.sessionId)
       await this.#openQuery(input.command.sessionId, {
         cwd: lazy.cwd,
-        resume: state.nativeSessionId,
+        // Claude has no transcript to resume until the first prompt. Keep the
+        // UUID already bound to the empty chat across an idle reclaim or restart.
+        ...(input.command.firstTurn ? { sessionId: state.nativeSessionId } : { resume: state.nativeSessionId }),
         generationFence: state.generationFence,
         modelRef: input.command.options?.modelRef ?? lazy.modelRef,
         instructions: lazy.instructions,
@@ -636,7 +638,8 @@ export class ClaudeAgentDriver implements BundledAgentDriver {
     sessionId: string,
     input: SessionOptions & {
       cwd: string
-      resume: string | undefined
+      resume?: string
+      sessionId?: string
       generationFence: string
     }
   ): Promise<string> {
@@ -665,6 +668,7 @@ export class ClaudeAgentDriver implements BundledAgentDriver {
       options: {
         cwd: input.cwd,
         resume: input.resume,
+        sessionId: input.sessionId,
         pathToClaudeCodeExecutable: this.#verifiedBinaryPath,
         env: resolveClaudeSessionEnvironment(process.env, {
           credential: this.#config.credential,

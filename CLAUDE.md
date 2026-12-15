@@ -24,7 +24,8 @@ changes into the private repo unless explicitly asked.
 
 Reply to the user in Chinese, even when the user writes in English, unless they explicitly ask for another language in the current conversation.
 Keep technical terms, acronyms, product/tool names, and jargon in the original English; never translate them (e.g. AI, not 人工智能; agent, not 智能体; keep worktree, commit, PR, MCP, prompt, token, API, LLM as-is). Natural Chinese-English code-switching is preferred over "pure" Chinese.
-Code, identifiers, comments, and commit messages stay in English regardless.
+Write reports, benchmark results, work logs, incident records, reviews, notes and plans for the user or our own team in Chinese. Write material for other readers, including external reports and public documentation, in English. Choose by intended audience, including for files saved inside a repo. Follow an explicit language request for a particular deliverable.
+Keep code, comments, identifiers and commit messages in English. Preserve technical terms, commands, paths and raw logs in their original form.
 
 # Resize performance
 

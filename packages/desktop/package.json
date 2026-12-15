@@ -1,6 +1,6 @@
 {
   "name": "@noop-build/desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "author": "Noop",
   "description": "Noop desktop app (Electron local-managed runtime)",

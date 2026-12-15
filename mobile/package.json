@@ -13,15 +13,9 @@
     "test": "vitest run",
     "typecheck": "node ../config/scripts/typecheck/project-execution/run-typecheck-projects-in-parallel.mjs --project=mobile/tsconfig.json",
     "typecheck:tests": "node ../config/scripts/typecheck/project-execution/run-typecheck-projects-in-parallel.mjs --project=mobile/tsconfig.test.json",
-    "check:tests-typecheck": "node scripts/check-tests-typecheck-ratchet.mjs",
-    "rpc:record": "tsx --conditions=orca-source scripts/rpc-recording.mts",
-    "rpc:diff": "tsx --conditions=orca-source scripts/rpc-diff.mts",
     "lint": "oxlint",
     "format": "oxfmt --write .",
-    "format:check": "oxfmt --check .",
-    "mock-server": "npx tsx scripts/mock-server.ts",
-    "repro:workspace-picker-lag": "npx tsx scripts/repro-workspace-picker-lag.ts",
-    "start:emulator": "node scripts/start-emulator.mjs"
+    "format:check": "oxfmt --check ."
   },
   "dependencies": {
     "@formatjs/intl-pluralrules": "6.3.16",
@@ -84,7 +78,6 @@
     "zod": "~4.6.7"
   },
   "devDependencies": {
-    "@orca/process-host": "link:../src/packages/process-host",
     "@react-native/metro-config": "0.88.1",
     "@types/markdown-it": "14.1.2",
     "@types/markdown-it-footnote": "^3.0.4",

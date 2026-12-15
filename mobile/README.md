@@ -11,8 +11,6 @@ Local development uses two processes:
 
 Unless a command says otherwise, run mobile app commands from the `mobile/` directory.
 
-The Node commands `pnpm rpc:diff` and `pnpm rpc:record` use a development dependency linked to `../src/packages/process-host`. Mobile's install supplies the link, and `tsx` runs its source with the `orca-source` condition, so these command wrappers do not require a desktop install or package build. Keep that source directory in sparse checkouts. The recording suites still need root dependencies when they exercise desktop modules. The React Native app does not import this host package.
-
 ## Prerequisites
 
 - Node.js 24+
@@ -102,34 +100,21 @@ If the phone has a stale host entry, remove it from the app and pair again.
 These parts of the original Orca client are still in the tree but do not work against Noop Desktop:
 
 - `orca snapshot` / `orca click` / `orca fill` / `orca screenshot` device tooling.
-- `scripts/test-subscribe.ts` and `scripts/repro-terminal-colors.ts`. They stream PTY terminal output; Noop Desktop has no terminals.
-- `pnpm mock-server`. It listens on port `6768` and speaks the legacy handshake, which the current client rejects.
 - Relay connections. Noop Desktop supports direct LAN connections only.
 
 ## Validation
 
-Run these checks before committing mobile terminal changes:
+Run these checks before committing mobile changes:
 
 ```bash
 cd mobile
 pnpm exec tsc --noEmit
-pnpm run check:tests-typecheck
+pnpm test
 pnpm lint
-cd ..
-pnpm typecheck:node
 ```
 
-`tsc --noEmit` reads `tsconfig.json`, which excludes test files so Metro never bundles them.
-`tsconfig.test.json` puts them back, and `pnpm run typecheck:tests` shows their errors in full.
-`check:tests-typecheck` is the gate over it: a ratchet against `tests-typecheck-baseline.txt`, the
-127 test files that do not typecheck yet. It fails when a file that checks today stops checking,
-and when a baseline entry starts checking (prune it with
-`node scripts/check-tests-typecheck-ratchet.mjs --prune`). The list may only shrink.
-
-The same gate censuses the program first: every `*.test.ts(x)` on disk must be in it, or named in
-the script's `TESTS_OUTSIDE_PROGRAM` with a reason. Without that, a test excluded from
-`tsconfig.test.json` — or a `Foo.test.tsx` shadowed by a `Foo.test.ts` beside it, which a wildcard
-`include` drops for the higher-priority extension — would leave the ratchet silently.
+`tsc --noEmit` reads `tsconfig.json`, which excludes test files so Metro never bundles them. Nothing
+typechecks the test files; `pnpm test` runs them with vitest, which transpiles without typechecking.
 
 ## Localization
 

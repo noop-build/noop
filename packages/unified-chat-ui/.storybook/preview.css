@@ -1,0 +1,9 @@
+@import "../src/styles/unified-chat-ui.css";
+
+/* Storybook only: scan stories and this folder, and paint the canvas like the chat column. */
+@source "../src/stories";
+@source "./*.tsx";
+
+body {
+  background: var(--bg-canvas);
+}

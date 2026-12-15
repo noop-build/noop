@@ -1,0 +1,65 @@
+#!/bin/bash
+# Shared ShellBench entry point for Cursor and Codex. Keep machine input intact.
+set -euo pipefail
+tool=${1:---help}
+if (($#)); then shift; fi
+case "$tool" in
+  --help|-h)
+    echo "Use ./sb rg [rg options], grep PATTERN PATH [--glob GLOB] [--head-limit N], read FILE..., node -e JS, proxy COMMAND or write output/NEW_FILE." ;;
+  node)
+    if [[ ${1:-} == *.py ]]; then echo 'Use ./sb proxy python3 SCRIPT for Python.' >&2; exit 2; fi
+    if [[ -n ${AGENTIC_NODE_PRELOAD:-} ]]; then
+      export AGENTIC_NODE_MODE=on AGENTIC_NODE_SCRUB_ENV=true
+      export NODE_OPTIONS="${NODE_OPTIONS:-} --require \"$AGENTIC_NODE_PRELOAD\""
+    fi
+    exec rtk proxy node "$@" ;;
+  write)
+    [[ $# == 1 && $1 == output/* && ${1#output/} != */* && ! -L output && ! -e $1 && ! -L $1 ]] ||
+      { echo 'Use ./sb write output/NEW_FILE < input' >&2; exit 2; }
+    set -C
+    cat > "$1" ;;
+  rg|grep)
+    # grep is the bot's case-insensitive recursive search shorthand.
+    args=()
+    limit=
+    if [[ $tool == grep ]]; then args=(-in); fi
+    while (($#)); do
+      case "$1" in
+        --) args+=("$@"); break ;;
+        --head-limit)
+          [[ ${2:-} =~ ^[0-9]+$ ]] || { echo 'Expected a line count' >&2; exit 2; }
+          limit=$2; shift 2; continue ;;
+      esac
+      arg=$1
+      if [[ $tool == grep && $arg == *'\|'* && ! -e "$arg" ]]; then
+        arg=${arg//\\|/|}
+      fi
+      args+=("$arg")
+      shift
+    done
+    if [[ -z $limit ]]; then exec rtk proxy rg "${args[@]}"; fi
+    rtk proxy rg "${args[@]}" | awk -v n="$limit" 'NR<=n {print}' ;;
+  read)
+    if [[ ${1:-} == -- ]]; then shift; fi
+    (($#)) || { echo 'Expected a file path' >&2; exit 2; }
+    for path in "$@"; do
+      if [[ -d $path ]]; then rtk proxy ls -- "$path"; continue; fi
+      if [[ ! -e $path && $path == data/* ]]; then
+        matches=()
+        while IFS= read -r -d '' f; do
+          [[ ${f##*/} == "${path##*/}" ]] && matches+=("$f")
+        done < <(find data -type f -print0)
+        if ((${#matches[@]} == 1)); then
+          path=${matches[0]}
+          printf 'Unique filename match: %s\n' "$path" >&2
+        fi
+      fi
+      if (($# > 1)); then printf '\n%s\n' "$path" >&2; fi
+      case "$path" in
+        *.pdf|*.PDF) rtk proxy pdftotext -layout "$path" - ;;
+        *) rtk proxy cat -- "$path" ;;
+      esac
+    done ;;
+  proxy) exec rtk proxy "$@" ;;
+  *) exec rtk proxy "$tool" "$@" ;;
+esac

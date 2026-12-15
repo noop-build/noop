@@ -1,0 +1,63 @@
+{
+  "name": "@noop-build/desktop-workspace",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "build:runtime": "pnpm --filter @noop-build/unified-agent-runtime build",
+    "build": "pnpm build:runtime && pnpm --filter @noop-build/desktop build",
+    "dev": "pnpm build:runtime && pnpm --filter @noop-build/desktop dev",
+    "noop": "node packages/desktop/bin/noop.mjs",
+    "package:preview": "pnpm --filter @noop-build/desktop package:preview:oss",
+    "typecheck": "pnpm --filter @noop-build/unified-agent-runtime typecheck && pnpm --filter @noop-build/unified-chat-ui typecheck && pnpm --filter @noop-build/desktop typecheck",
+    "test": "pnpm --filter @noop-build/orchestration-worker test && pnpm --filter @noop-build/unified-agent-runtime test && pnpm --filter @noop-build/unified-chat-ui test && pnpm --filter @noop-build/desktop test"
+  },
+  "pnpm": {
+    "overrides": {
+      "@babel/core@<7.29.6": "7.29.6",
+      "@grpc/grpc-js@<1.14.4": "1.14.4",
+      "@hono/node-server@<1.19.13": "1.19.13",
+      "@hey-api/openapi-ts@<0.97.3": "0.97.3",
+      "@xmldom/xmldom@<0.8.13": "0.8.13",
+      "@types/node": "24.12.2",
+      "ajv@>=8.0.0 <8.18.0": "8.18.0",
+      "axios@>=1.0.0 <1.16.0": "1.16.0",
+      "brace-expansion@>=1.0.0 <1.1.13": "1.1.13",
+      "brace-expansion@>=5.0.0 <5.0.6": "5.0.6",
+      "dompurify@>=3.0.0 <3.4.11": "3.4.11",
+      "fast-uri@>=3.0.0 <3.1.2": "3.1.2",
+      "form-data@>=4.0.0 <4.0.6": "4.0.6",
+      "js-yaml@>=3.0.0 <3.15.0": "3.15.0",
+      "js-yaml@>=4.0.0 <4.3.0": "4.3.0",
+      "lodash@<4.18.0": "4.18.1",
+      "mermaid@>=11.0.0 <11.15.0": "11.15.0",
+      "@expo/cli>minimatch": "9.0.7",
+      "@expo/cli>undici": "6.27.0",
+      "@react-native/dev-middleware>ws": "6.2.4",
+      "better-auth>vitest": "3.2.6",
+      "chromium-edge-launcher>minimatch": "3.1.4",
+      "jest-util>picomatch": "2.3.2",
+      "metro>ws": "7.5.11",
+      "path-to-regexp@>=8.0.0 <8.4.0": "8.4.2",
+      "postcss@>=8.0.0 <8.5.10": "8.5.10",
+      "prismjs@<1.30.0": "1.30.0",
+      "vitest>picomatch": "4.0.4",
+      "vitest>vite": "7.3.5",
+      "vite>rollup": "4.59.0",
+      "protobufjs@>=7.0.0 <7.6.3": "7.6.3",
+      "protobufjs@>=8.0.0 <8.6.0": "8.6.0",
+      "qs@>=6.0.0 <6.15.2": "6.15.2",
+      "shell-quote@<1.8.4": "1.8.4",
+      "tar@>=7.0.0 <7.5.19": "7.5.19",
+      "typescript": "5.9.2",
+      "xml2js@>=0.4.0 <0.5.0": "0.5.0"
+    }
+  },
+  "devDependencies": {
+    "tweetnacl": "1.0.3",
+    "zod": "3.25.76"
+  }
+}

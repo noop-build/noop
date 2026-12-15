@@ -1,0 +1,230 @@
+name: desktop-release
+
+# Releasing = bumping packages/desktop/package.json's version on main. Every push to main runs `check`;
+# the build and publish jobs run only when that version is not yet in
+# https://downloads.noop.build/noop/desktop/latest.json. Builds stay unsigned. After publish, the npm
+# installer package and the winget manifest are updated to the same version.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.check.outputs.release }}
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - id: check
+        name: Compare package version with the published one
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./packages/desktop/package.json').version")"
+          code="$(curl -sS -o latest.json -w '%{http_code}' https://downloads.noop.build/noop/desktop/latest.json)"
+          if [ "$code" = 404 ]; then
+            published=none
+          elif [ "$code" = 200 ]; then
+            published="$(node -p "JSON.parse(require('fs').readFileSync('latest.json', 'utf8')).version")"
+          else
+            echo "latest.json answered HTTP $code." >&2
+            exit 1
+          fi
+          echo "Package version $version, published $published."
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$published" = "$version" ]; then
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: Unsigned ${{ matrix.name }}
+    needs: check
+    if: needs.check.outputs.release == 'true'
+    strategy:
+      # All four must pass to publish, but let each finish so one run shows every failure.
+      fail-fast: false
+      matrix:
+        include:
+          - name: mac-arm64
+            platform: mac
+            os: macos-latest
+          - name: mac-x64
+            platform: mac
+            os: macos-26-intel
+          - name: windows-x64
+            platform: windows
+            os: windows-latest
+          - name: linux-x64
+            platform: linux
+            os: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # package:prepare builds the ai-memory binary from this submodule.
+          submodules: true
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build unsigned package
+        env:
+          AUTH_SERVICE_URL: ${{ vars.AUTH_SERVICE_URL }}
+        run: pnpm --filter @noop-build/desktop package:preview:oss
+
+      - name: Verify package
+        run: pnpm --filter @noop-build/desktop verify:release -- --platform=${{ matrix.platform }} --release-dir=release-oss
+
+      - name: Upload package
+        uses: actions/upload-artifact@v6
+        with:
+          name: noop-desktop-${{ matrix.name }}
+          path: |
+            packages/desktop/release-oss/*.dmg
+            packages/desktop/release-oss/*.zip
+            packages/desktop/release-oss/*.exe
+            packages/desktop/release-oss/*.AppImage
+            packages/desktop/release-oss/*.blockmap
+            packages/desktop/release-oss/latest*.yml
+          if-no-files-found: error
+
+  publish:
+    needs: [check, build]
+    if: needs.check.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: noop-desktop-*
+          path: artifacts
+
+      - name: Collect release files
+        run: |
+          set -euo pipefail
+          # Both mac jobs write latest-mac.yml. Unsigned mac builds never download through the updater
+          # (they open the download page instead), so only the arm64 copy is published.
+          rm artifacts/noop-desktop-mac-x64/latest-mac.yml
+          mkdir release
+          cp artifacts/*/* release/
+          ls -l release
+
+      - name: Upload to R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT }}
+          AWS_DEFAULT_REGION: auto
+          # R2 does not accept every checksum the newer aws CLI sends by default.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          target="s3://$R2_BUCKET/noop/desktop"
+          # Installers first, then the updater metadata that points at them, then latest.json last,
+          # so an interrupted run never advertises files that are not there yet.
+          aws s3 cp release/ "$target/" --recursive --exclude '*.yml' --no-progress
+          aws s3 cp release/ "$target/" --recursive --exclude '*' --include '*.yml' --cache-control no-cache --no-progress
+          node packages/desktop/scripts/desktop-release-latest.mjs write release "$VERSION"
+          aws s3 cp release/latest.json "$target/latest.json" --cache-control no-cache --content-type application/json --no-progress
+
+      - name: Check public downloads
+        run: node packages/desktop/scripts/desktop-release-latest.mjs check release "$VERSION"
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release create "desktop-v$VERSION" --target "$GITHUB_SHA" --title "Noop desktop $VERSION" --generate-notes \
+            release/*.dmg release/*.exe release/*.AppImage
+
+  # The installer package downloads whatever latest.json points at; it is republished only so its
+  # version matches the app's. Authentication is npm trusted publishing (OIDC), so there is no token.
+  npm:
+    needs: [check, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      # Trusted publishing needs npm 11.5.1 or newer.
+      - run: npm install -g npm@latest
+
+      - name: Publish noop-bot
+        working-directory: installer
+        run: |
+          set -euo pipefail
+          npm pkg set version="$VERSION"
+          npm publish --access public
+
+  # Opens the version-update pull request on microsoft/winget-pkgs from the token owner's fork.
+  winget:
+    needs: [check, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - name: Install komac
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download --repo russellbanks/Komac --pattern 'komac_*_amd64.deb' --output komac.deb
+          sudo dpkg -i komac.deb
+
+      - name: Submit NoopBuild.Noop
+        env:
+          # A classic token with the public_repo scope; fine-grained tokens cannot open the pull request.
+          GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          set -euo pipefail
+          komac update NoopBuild.Noop --version "$VERSION" \
+            --urls "https://downloads.noop.build/noop/desktop/Noop-$VERSION-oss-win-x64.exe" --submit

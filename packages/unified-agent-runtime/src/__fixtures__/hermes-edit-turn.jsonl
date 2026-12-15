@@ -1,0 +1,17 @@
+{"direction":"out","message":{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{}}}}
+{"direction":"in","message":{"jsonrpc":"2.0","id":0,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true},"authMethods":[]}}}
+{"direction":"out","message":{"jsonrpc":"2.0","id":1,"method":"session/new","params":{"cwd":"/workspace","mcpServers":[]}}}
+{"direction":"in","message":{"jsonrpc":"2.0","id":1,"result":{"sessionId":"hermes-session-1","modes":{"currentModeId":"default","availableModes":[{"id":"default","name":"Default"},{"id":"accept_edits","name":"Accept edits"}]},"models":{"currentModelId":"copilot:gpt-5","availableModels":[{"modelId":"copilot:gpt-5","name":"GPT-5"}]}}}}
+{"direction":"out","message":{"jsonrpc":"2.0","id":2,"method":"session/set_model","params":{"sessionId":"hermes-session-1","modelId":"copilot:gpt-6-luna"}}}
+{"direction":"in","message":{"jsonrpc":"2.0","id":2,"result":{}}}
+{"direction":"out","message":{"jsonrpc":"2.0","id":3,"method":"session/set_mode","params":{"sessionId":"hermes-session-1","modeId":"accept_edits"}}}
+{"direction":"in","message":{"jsonrpc":"2.0","id":3,"result":{}}}
+{"direction":"out","message":{"jsonrpc":"2.0","id":4,"method":"session/prompt","params":{"sessionId":"hermes-session-1","prompt":[]}}}
+{"direction":"in","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"hermes-session-1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Reading the file."}}}}}
+{"direction":"in","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"hermes-session-1","update":{"sessionUpdate":"tool_call","toolCallId":"call-read","title":"read: notes.txt","kind":"read","status":"in_progress","rawInput":{"path":"notes.txt"}}}}}
+{"direction":"in","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"hermes-session-1","update":{"sessionUpdate":"tool_call_update","toolCallId":"call-read","status":"completed","content":[{"type":"content","content":{"type":"text","text":"color: red"}}]}}}}
+{"direction":"in","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"hermes-session-1","update":{"sessionUpdate":"tool_call","toolCallId":"call-patch","title":"patch (replace): notes.txt","kind":"edit","status":"in_progress","rawInput":{"path":"notes.txt","old_string":"color: red","new_string":"color: blue"}}}}}
+{"direction":"in","message":{"jsonrpc":"2.0","id":9,"method":"session/request_permission","params":{"sessionId":"hermes-session-1","toolCall":{"toolCallId":"call-patch","title":"patch (replace): notes.txt","kind":"edit"},"options":[{"optionId":"allow_once","name":"Allow once","kind":"allow_once"},{"optionId":"reject_once","name":"Reject","kind":"reject_once"}]}}}
+{"direction":"in","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"hermes-session-1","update":{"sessionUpdate":"tool_call_update","toolCallId":"call-patch","status":"completed","content":[{"type":"diff","path":"notes.txt","oldText":"color: red","newText":"color: blue"}]}}}}
+{"direction":"in","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"hermes-session-1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Done."}}}}}
+{"direction":"in","message":{"jsonrpc":"2.0","id":4,"result":{"stopReason":"end_turn"}}}

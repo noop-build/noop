@@ -1,0 +1,28 @@
+{
+  "name": "@noop-build/orchestration-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "audit:dependencies": "node ../../scripts/audit-runtime-dependencies.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/*.test.ts"
+  },
+  "dependencies": {
+    "@noop-build/agent-runtime-contracts": "workspace:*",
+    "@noop-build/runtime-protocol": "workspace:*",
+    "ws": "^8.21.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.12.2",
+    "@types/ws": "^8.18.1",
+    "esbuild": "0.27.5",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.2"
+  },
+  "packageManager": "pnpm@10.33.0"
+}

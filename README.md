@@ -1,0 +1,158 @@
+<h1 align="center">
+  <img src="packages/desktop/resources/noop-logo.png" alt="Noop" width="64" valign="middle" /> Noop
+</h1>
+
+<p align="center">
+  <a href="https://noop.build/download"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdownloads.noop.build%2Fnoop%2Fdesktop%2Flatest.json&amp;query=%24.version&amp;prefix=v&amp;label=release&amp;color=08C" alt="Latest release" /></a>
+  <a href="https://github.com/noop-build/Noop"><img src="https://img.shields.io/github/stars/noop-build/Noop?style=flat&amp;label=%E2%98%85&amp;color=08C" alt="GitHub stars" /></a>
+  <img src="https://img.shields.io/badge/license-MIT-08C?style=flat" alt="License: MIT" />
+</p>
+
+<p align="center">
+  <a href="https://noop.build/download"><img src="https://img.shields.io/badge/macOS-.dmg-000000?style=flat&amp;logo=apple&amp;logoColor=white" alt="Download for macOS" /></a>
+  <a href="https://noop.build/download"><img src="https://img.shields.io/badge/Windows-.exe-0078D4?style=flat" alt="Download for Windows" /></a>
+  <a href="https://noop.build/download"><img src="https://img.shields.io/badge/Linux-AppImage-FCC624?style=flat&amp;logo=linux&amp;logoColor=black" alt="Download for Linux" /></a>
+  <a href="https://github.com/noop-build/homebrew-tap"><img src="https://img.shields.io/badge/Homebrew-noop--build%2Ftap-FBB040?style=flat&amp;logo=homebrew&amp;logoColor=white" alt="Homebrew tap" /></a>
+  <a href="https://www.npmjs.com/package/noop-bot"><img src="https://img.shields.io/badge/npm-noop--bot-CB3837?style=flat&amp;logo=npm&amp;logoColor=white" alt="npm package" /></a>
+  <a href="https://github.com/noop-build/homebrew-tap"><img src="https://img.shields.io/badge/Scoop-noop-5C9DD5?style=flat" alt="Scoop bucket" /></a>
+  <a href="https://github.com/microsoft/winget-pkgs/pull/506238"><img src="https://img.shields.io/badge/winget-NoopBuild.Noop-0078D4?style=flat" alt="winget package" /></a>
+</p>
+
+<p align="center">
+  <strong>Turn your coding agents into a bot swarm, with fewer tokens per task.</strong>
+</p>
+
+<h3 align="center">
+  <a href="https://noop.build/download"><ins>Download</ins></a> ·
+  <a href="docs/benchmarks.md"><ins>Benchmarks</ins></a> ·
+  <a href="#build-from-source"><ins>Build from source</ins></a>
+</h3>
+
+<p align="center">
+  <img src="docs/assets/desktop-bots.png" alt="Noop Desktop: bots and groups in the sidebar, and the list of bots to talk to" width="860" />
+</p>
+
+Noop is an open-source desktop app where you talk to bots instead of opening
+project folders. Each bot has its own skills and memory, and it can bring in
+other bots when a task needs them.
+
+Noop does not ship an agent or resell tokens. It drives the agent CLIs
+already installed on your machine (Claude Code, Codex, Cursor, OpenCode,
+GitHub Copilot and others) with your own subscriptions or API keys. It also
+compresses what those agents read, so a task costs fewer tokens. The
+[measurements](#token-savings) are below.
+
+## Token savings
+
+We run the same tasks on the same agent with and without Noop's token saving.
+Results so far:
+
+| Measured on | Tokens per task |
+| --- | --- |
+| Reading test output (Koota, 9 paired runs) | **62.8% fewer** |
+| DeepSWE ofetch task (3 paired runs, all passing) | **42.3% fewer** |
+| ShellBench, Noop on Cursor vs Cursor alone (15 attempts each) | **31.2% fewer**, 42.3% faster |
+
+These are small samples on selected tasks, and not every run improved: in the
+same ShellBench study, Noop on Codex cost about 10% more.
+[docs/benchmarks.md](docs/benchmarks.md) has the full tables, the method and
+the results that got worse. We are still benchmarking and update that page as
+results come in.
+
+Noop saves tokens in three ways:
+
+- Long shell and test output is compressed before it reaches the model. The
+  full output is saved to a file the agent can open if it needs it.
+- A bot remembers what it learned about you and your repositories, so a new
+  chat does not have to rediscover it.
+- A bot's charter and tools are sent to the agent in a compact form.
+
+You also choose the agent and model for each bot, so routine work can go to
+a cheap model.
+
+## Features
+
+<p align="center">
+  <img src="docs/assets/desktop-team.png" alt="A bot leading a team: a worker bot reports back and the leader gives the final answer" width="860" />
+</p>
+
+- **Bots.** A bot has a charter (who it is and how it works), labels (what it
+  is good at) and its own memory. You can run as many chats with one bot as
+  you want.
+- **Teams.** A bot can recruit other bots for a task, including a temporary
+  bot on a different agent. The bot you talk to leads the team and gives you
+  the final answer. Each team appears under Groups, with a channel you can
+  post in.
+- **Repository work.** A team member running inside the repository makes the
+  code changes. By default it works in its own git worktree on a new branch,
+  so your checkout stays untouched. Noop never merges or deletes that branch.
+- **Several accounts per agent.** Noop shows usage and reset times for every
+  account you add. When Codex hits a usage limit, the conversation moves to
+  another account with capacity and keeps its history.
+- **Local by default.** The app, its server and its worker run on your
+  machine, and conversations stay on loopback. You do not need any hosted
+  Noop service.
+- **Phone companion.** An iOS app that connects to your desktop is in
+  progress.
+
+## Supported agents
+
+<p align="center">
+  <img src="docs/assets/bot-avatars.gif" alt="Animated bot avatars for Grok, Codex and OpenCode" width="540" />
+</p>
+
+Noop works with Claude Code, Codex, Cursor, OpenCode and GitHub Copilot, and
+with other agent CLIs through a generic driver. Each bot picks its agent,
+account and model. Only the latest release of each CLI is supported.
+
+## Install
+
+| Platform | Command or download |
+| --- | --- |
+| macOS, Windows, Linux | Installers at [noop.build/download](https://noop.build/download) |
+| Any, with Node.js 20+ | `npx noop-bot` |
+| macOS, Homebrew | `brew tap noop-build/tap && brew trust noop-build/tap && brew install --cask noop-build/tap/noop` |
+| Windows, Scoop | `scoop bucket add noop https://github.com/noop-build/homebrew-tap` then `scoop install noop/noop` |
+| Windows, winget | `winget install NoopBuild.Noop` (submitted, [in review](https://github.com/microsoft/winget-pkgs/pull/506238)) |
+
+`npx noop-bot` downloads the build for your machine, checks its SHA-256
+and opens the installer. On Linux it saves the AppImage to
+`~/.local/bin/Noop.AppImage`.
+
+macOS builds are not signed with an Apple Developer ID yet. The first time
+you open Noop, choose "Open Anyway" in System Settings > Privacy & Security.
+
+Windows and Linux builds update themselves. On macOS, Noop tells you when a
+new version is out and opens the download page.
+
+## Command line
+
+The `noop` CLI talks to the same local server as the app. Run `pnpm noop
+--help` to list the commands.
+
+`pnpm noop usage claude` shows your Claude Code subscription, the 5-hour and
+weekly usage percentages with their reset times, and the Claude tokens this
+Noop profile recorded over the last 24 hours, grouped by bot and including
+cache reads. `pnpm --silent noop usage claude --json` prints the same data as
+JSON with UTC timestamps. Checking usage does not start an agent turn.
+
+## Build from source
+
+Use Node.js 24 and pnpm 10.33.0.
+
+```sh
+git clone --recurse-submodules https://github.com/noop-build/Noop.git
+cd Noop
+pnpm install
+pnpm build
+pnpm dev
+```
+
+To build an unsigned installer, copy `packages/desktop/.env.example` to
+`packages/desktop/.env.production`, set a valid HTTPS `AUTH_SERVICE_URL`,
+leave `NOOP_DESKTOP_LOGIN_ENABLED=false`, and run `pnpm package:preview`.
+
+## License
+
+MIT. See [LICENSE](LICENSE). Code adapted from Codex keeps its original
+terms; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

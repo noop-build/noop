@@ -1,0 +1,4 @@
+[submodule "vendor/ai-memory"]
+	path = vendor/ai-memory
+	url = https://github.com/jazelly/ai-memory
+	branch = noop

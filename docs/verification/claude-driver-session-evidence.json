@@ -1,0 +1,594 @@
+{
+  "generatedAt": "2026-09-15T15:26:25.698Z",
+  "summary": [
+    {
+      "generatedAt": "2026-09-15T15:26:20.550Z",
+      "step": "real-binary-sha256-verify",
+      "ok": true,
+      "detail": {
+        "binaryPath": "/Users/example/.local/bin/claude",
+        "sha256": "a506b6d970a4cf44f6abdb53a81ddcd5d3b0ce042a95c502fe9d1f946bdb8807"
+      }
+    },
+    {
+      "generatedAt": "2026-09-15T15:26:20.563Z",
+      "step": "real-binary-version",
+      "ok": true,
+      "detail": {
+        "version": "2.1.270 (Claude Code)"
+      }
+    },
+    {
+      "generatedAt": "2026-09-15T15:26:20.693Z",
+      "step": "driver-initialize",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "generatedAt": "2026-09-15T15:26:20.694Z",
+      "step": "start-session",
+      "ok": true,
+      "detail": {
+        "sessionId": "verify-session-1",
+        "nativeSessionId": "verify-session-1",
+        "generationFence": "gen-1"
+      }
+    },
+    {
+      "generatedAt": "2026-09-15T15:26:20.695Z",
+      "step": "turn-1-completed",
+      "ok": true,
+      "detail": {
+        "eventCount": 9
+      }
+    },
+    {
+      "generatedAt": "2026-09-15T15:26:20.695Z",
+      "step": "single-query-call-after-turn-1",
+      "ok": true,
+      "detail": {
+        "queryCallCount": 1
+      }
+    },
+    {
+      "generatedAt": "2026-09-15T15:26:20.695Z",
+      "step": "approval-requested-surfaced",
+      "ok": true,
+      "detail": {
+        "type": "approval.requested",
+        "request": {
+          "requestRef": "claude:1:1",
+          "itemId": "claude:verify-session-1:turn-2:tool:tool-verify-1",
+          "requestedAt": "2026-09-15T15:26:20.695Z",
+          "action": {
+            "type": "toolCall",
+            "tool": {
+              "name": "Read"
+            },
+            "arguments": {
+              "path": "README.md"
+            }
+          },
+          "choices": [
+            {
+              "choiceId": "allow",
+              "label": "Allow",
+              "decision": "allow",
+              "scope": "once",
+              "interruptsTurn": false
+            },
+            {
+              "choiceId": "deny",
+              "label": "Deny",
+              "decision": "deny",
+              "scope": "once",
+              "interruptsTurn": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "generatedAt": "2026-09-15T15:26:20.695Z",
+      "step": "tool-approval-decision",
+      "ok": true,
+      "detail": {
+        "behavior": "allow"
+      }
+    },
+    {
+      "generatedAt": "2026-09-15T15:26:20.695Z",
+      "step": "turn-2-completed-with-tool-call",
+      "ok": true,
+      "detail": {
+        "newEvents": 11
+      }
+    },
+    {
+      "generatedAt": "2026-09-15T15:26:20.695Z",
+      "step": "single-query-call-after-turn-2",
+      "ok": true,
+      "detail": {
+        "queryCallCount": 1,
+        "note": "Proves one long-lived streaming-input generator served both turns, not a per-turn spawn."
+      }
+    },
+    {
+      "generatedAt": "2026-09-15T15:26:20.695Z",
+      "step": "interrupt-called-query-interrupt",
+      "ok": true,
+      "detail": {
+        "interruptCalls": [
+          "2026-09-15T15:26:20.695Z"
+        ]
+      }
+    },
+    {
+      "generatedAt": "2026-09-15T15:26:25.697Z",
+      "step": "shutdown-complete",
+      "ok": true,
+      "detail": {}
+    }
+  ],
+  "capturedEventSequence": [
+    {
+      "eventId": "claude:1:1",
+      "sessionId": "verify-session-1",
+      "cursor": "1",
+      "driverGeneration": 1,
+      "nativeSchemaVersion": "claude-agent-sdk-v1",
+      "payload": {
+        "type": "thread.started"
+      }
+    },
+    {
+      "eventId": "claude:1:2",
+      "sessionId": "verify-session-1",
+      "cursor": "2",
+      "driverGeneration": 1,
+      "nativeSchemaVersion": "claude-agent-sdk-v1",
+      "payload": {
+        "type": "thread.metadataChanged",
+        "accountRef": "verify-account-01"
+      }
+    },
+    {
+      "eventId": "claude:1:3",
+      "sessionId": "verify-session-1",
+      "turnId": "turn-1",
+      "cursor": "3",
+      "driverGeneration": 1,
+      "nativeSchemaVersion": "claude-agent-sdk-v1",
+      "payload": {
+        "type": "turn.started",
+        "turn": {
+          "turnId": "turn-1",
+          "status": "inProgress",
+          "itemsView": "full",
+          "items": [],
+          "startedAt": "2026-09-15T15:26:20.694Z"
+        }
+      }
+    },
+    {
+      "eventId": "claude:1:4",
+      "sessionId": "verify-session-1",
+      "turnId": "turn-1",
+      "cursor": "4",
+      "driverGeneration": 1,
+      "nativeSchemaVersion": "claude-agent-sdk-v1",
+      "payload": {
+        "type": "item.started",
+        "item": {
+          "itemId": "claude:verify-session-1:turn-1:user:cmd-1",
+          "turnId": "turn-1",
+          "type": "userMessage",
+          "status": "inProgress",
+          "visibility": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Can you help me understand this repo?"
+            }
+          ],
+          "createdAt": "2026-09-15T15:26:20.694Z"
+        }
+      }
+    },
+    {
+      "eventId": "claude:1:5",
+      "sessionId": "verify-session-1",
+      "turnId": "turn-1",
+      "cursor": "5",
+      "driverGeneration": 1,
+      "nativeSchemaVersion": "claude-agent-sdk-v1",
+      "payload": {
+        "type": "item.completed",
+        "item": {
+          "itemId": "claude:verify-session-1:turn-1:user:cmd-1",
+          "turnId": "turn-1",
+          "type": "userMessage",
+          "status": "completed",
+          "visibility": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Can you help me understand this repo?"
+            }
+          ],
+          "createdAt": "2026-09-15T15:26:20.694Z",
+          "completedAt": "2026-09-15T15:26:20.694Z"
+        }
+      }
+    },
+    {
+      "eventId": "claude:1:6",
+      "sessionId": "verify-session-1",
+      "turnId": "turn-1",
+      "cursor": "6",
+      "driverGeneration": 1,
+      "nativeSchemaVersion": "claude-agent-sdk-v1",
+      "payload": {
+        "type": "item.started",
+        "item": {
+          "itemId": "claude:verify-session-1:turn-1:message:1",
+          "turnId": "turn-1",
+          "type": "agentMessage",
+          "status": "inProgress",
+          "visibility": "user",
+          "text": "Hello! I can help with that.",
+          "phase": "final",
+          "createdAt": "2026-09-15T15:26:20.694Z"
+        }
+      }
+    },
+    {
+      "eventId": "claude:1:7",
+      "sessionId": "verify-session-1",
+      "turnId": "turn-1",
+      "cursor": "7",
+      "driverGeneration": 1,
+      "nativeSchemaVersion": "claude-agent-sdk-v1",
+      "payload": {
+        "type": "item.completed",
+        "item": {
+          "itemId": "claude:verify-session-1:turn-1:message:1",
+          "turnId": "turn-1",
+          "type": "agentMessage",
+          "status": "completed",
+          "visibility": "user",
+          "text": "Hello! I can help with that.",
+          "phase": "final",
+          "createdAt": "2026-09-15T15:26:20.694Z",
+          "completedAt": "2026-09-15T15:26:20.695Z"
+        }
+      }
+    },
+    {
+      "eventId": "claude:1:8",
+      "sessionId": "verify-session-1",
+      "turnId": "turn-1",
+      "cursor": "8",
+      "driverGeneration": 1,
+      "nativeSchemaVersion": "claude-agent-sdk-v1",
+      "payload": {
+        "type": "usage.updated",
+        "usage": {
+          "total": {
+            "totalTokens": 20,
+            "inputTokens": 12,
+            "cachedInputTokens": 0,
+            "cacheWriteInputTokens": 0,
+            "outputTokens": 8,
+            "reasoningOutputTokens": 0
+          },
+          "last": {
+            "totalTokens": 20,
+            "inputTokens": 12,
+            "cachedInputTokens": 0,
+            "cacheWriteInputTokens": 0,
+            "outputTokens": 8,
+            "reasoningOutputTokens": 0
+          }
+        }
+      }
+    },
+    {
+      "eventId": "claude:1:9",
+      "sessionId": "verify-session-1",
+      "turnId": "turn-1",
+      "cursor": "9",
+      "driverGeneration": 1,
+      "nativeSchemaVersion": "claude-agent-sdk-v1",
+      "payload": {
+        "type": "turn.completed",
+        "turn": {
+          "turnId": "turn-1",
+          "status": "completed",
+          "itemsView": "full",
+          "items": [],
+          "startedAt": "2026-09-15T15:26:20.694Z",
+          "completedAt": "2026-09-15T15:26:20.695Z",
+          "durationMs": 1
+        }
+      }
+    },
+    {
+      "eventId": "claude:1:10",
+      "sessionId": "verify-session-1",
+      "turnId": "turn-2",
+      "cursor": "10",
+      "driverGeneration": 1,
+      "nativeSchemaVersion": "claude-agent-sdk-v1",
+      "payload": {
+        "type": "turn.started",
+        "turn": {
+          "turnId": "turn-2",
+          "status": "inProgress",
+          "itemsView": "full",
+          "items": [],
+          "startedAt": "2026-09-15T15:26:20.695Z"
+        }
+      }
+    },
+    {
+      "eventId": "claude:1:11",
+      "sessionId": "verify-session-1",
+      "turnId": "turn-2",
+      "cursor": "11",
+      "driverGeneration": 1,
+      "nativeSchemaVersion": "claude-agent-sdk-v1",
+      "payload": {
+        "type": "item.started",
+        "item": {
+          "itemId": "claude:verify-session-1:turn-2:user:cmd-2",
+          "turnId": "turn-2",
+          "type": "userMessage",
+          "status": "inProgress",
+          "visibility": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Read README.md for me."
+            }
+          ],
+          "createdAt": "2026-09-15T15:26:20.695Z"
+        }
+      }
+    },
+    {
+      "eventId": "claude:1:12",
+      "sessionId": "verify-session-1",
+      "turnId": "turn-2",
+      "cursor": "12",
+      "driverGeneration": 1,
+      "nativeSchemaVersion": "claude-agent-sdk-v1",
+      "payload": {
+        "type": "item.completed",
+        "item": {
+          "itemId": "claude:verify-session-1:turn-2:user:cmd-2",
+          "turnId": "turn-2",
+          "type": "userMessage",
+          "status": "completed",
+          "visibility": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "Read README.md for me."
+            }
+          ],
+          "createdAt": "2026-09-15T15:26:20.695Z",
+          "completedAt": "2026-09-15T15:26:20.695Z"
+        }
+      }
+    },
+    {
+      "eventId": "claude:1:13",
+      "sessionId": "verify-session-1",
+      "turnId": "turn-2",
+      "cursor": "13",
+      "driverGeneration": 1,
+      "nativeSchemaVersion": "claude-agent-sdk-v1",
+      "payload": {
+        "type": "item.started",
+        "item": {
+          "itemId": "claude:verify-session-1:turn-2:tool:tool-verify-1",
+          "turnId": "turn-2",
+          "type": "toolCall",
+          "status": "inProgress",
+          "visibility": "developer",
+          "toolCallKind": "dynamic",
+          "tool": {
+            "name": "Read"
+          },
+          "arguments": {
+            "path": "README.md"
+          },
+          "createdAt": "2026-09-15T15:26:20.695Z"
+        }
+      }
+    },
+    {
+      "eventId": "claude:1:14",
+      "sessionId": "verify-session-1",
+      "turnId": "turn-2",
+      "cursor": "14",
+      "driverGeneration": 1,
+      "nativeSchemaVersion": "claude-agent-sdk-v1",
+      "payload": {
+        "type": "approval.requested",
+        "request": {
+          "requestRef": "claude:1:1",
+          "itemId": "claude:verify-session-1:turn-2:tool:tool-verify-1",
+          "requestedAt": "2026-09-15T15:26:20.695Z",
+          "action": {
+            "type": "toolCall",
+            "tool": {
+              "name": "Read"
+            },
+            "arguments": {
+              "path": "README.md"
+            }
+          },
+          "choices": [
+            {
+              "choiceId": "allow",
+              "label": "Allow",
+              "decision": "allow",
+              "scope": "once",
+              "interruptsTurn": false
+            },
+            {
+              "choiceId": "deny",
+              "label": "Deny",
+              "decision": "deny",
+              "scope": "once",
+              "interruptsTurn": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "eventId": "claude:1:15",
+      "sessionId": "verify-session-1",
+      "turnId": "turn-2",
+      "cursor": "15",
+      "driverGeneration": 1,
+      "nativeSchemaVersion": "claude-agent-sdk-v1",
+      "payload": {
+        "type": "approval.resolved",
+        "requestRef": "claude:1:1",
+        "nativeResolution": "accepted"
+      }
+    },
+    {
+      "eventId": "claude:1:16",
+      "sessionId": "verify-session-1",
+      "turnId": "turn-2",
+      "cursor": "16",
+      "driverGeneration": 1,
+      "nativeSchemaVersion": "claude-agent-sdk-v1",
+      "payload": {
+        "type": "item.completed",
+        "item": {
+          "itemId": "claude:verify-session-1:turn-2:tool:tool-verify-1",
+          "turnId": "turn-2",
+          "type": "toolCall",
+          "status": "completed",
+          "visibility": "developer",
+          "toolCallKind": "dynamic",
+          "tool": {
+            "name": "Read"
+          },
+          "arguments": {
+            "path": "README.md"
+          },
+          "createdAt": "2026-09-15T15:26:20.695Z",
+          "output": {
+            "success": true,
+            "content": [
+              {
+                "type": "text",
+                "text": "README contents preview..."
+              }
+            ]
+          },
+          "completedAt": "2026-09-15T15:26:20.695Z"
+        }
+      }
+    },
+    {
+      "eventId": "claude:1:17",
+      "sessionId": "verify-session-1",
+      "turnId": "turn-2",
+      "cursor": "17",
+      "driverGeneration": 1,
+      "nativeSchemaVersion": "claude-agent-sdk-v1",
+      "payload": {
+        "type": "item.started",
+        "item": {
+          "itemId": "claude:verify-session-1:turn-2:message:2",
+          "turnId": "turn-2",
+          "type": "agentMessage",
+          "status": "inProgress",
+          "visibility": "user",
+          "text": "The README describes a multi-agent desktop.",
+          "phase": "final",
+          "createdAt": "2026-09-15T15:26:20.695Z"
+        }
+      }
+    },
+    {
+      "eventId": "claude:1:18",
+      "sessionId": "verify-session-1",
+      "turnId": "turn-2",
+      "cursor": "18",
+      "driverGeneration": 1,
+      "nativeSchemaVersion": "claude-agent-sdk-v1",
+      "payload": {
+        "type": "item.completed",
+        "item": {
+          "itemId": "claude:verify-session-1:turn-2:message:2",
+          "turnId": "turn-2",
+          "type": "agentMessage",
+          "status": "completed",
+          "visibility": "user",
+          "text": "The README describes a multi-agent desktop.",
+          "phase": "final",
+          "createdAt": "2026-09-15T15:26:20.695Z",
+          "completedAt": "2026-09-15T15:26:20.695Z"
+        }
+      }
+    },
+    {
+      "eventId": "claude:1:19",
+      "sessionId": "verify-session-1",
+      "turnId": "turn-2",
+      "cursor": "19",
+      "driverGeneration": 1,
+      "nativeSchemaVersion": "claude-agent-sdk-v1",
+      "payload": {
+        "type": "usage.updated",
+        "usage": {
+          "total": {
+            "totalTokens": 20,
+            "inputTokens": 12,
+            "cachedInputTokens": 0,
+            "cacheWriteInputTokens": 0,
+            "outputTokens": 8,
+            "reasoningOutputTokens": 0
+          },
+          "last": {
+            "totalTokens": 20,
+            "inputTokens": 12,
+            "cachedInputTokens": 0,
+            "cacheWriteInputTokens": 0,
+            "outputTokens": 8,
+            "reasoningOutputTokens": 0
+          }
+        }
+      }
+    },
+    {
+      "eventId": "claude:1:20",
+      "sessionId": "verify-session-1",
+      "turnId": "turn-2",
+      "cursor": "20",
+      "driverGeneration": 1,
+      "nativeSchemaVersion": "claude-agent-sdk-v1",
+      "payload": {
+        "type": "turn.completed",
+        "turn": {
+          "turnId": "turn-2",
+          "status": "completed",
+          "itemsView": "full",
+          "items": [],
+          "startedAt": "2026-09-15T15:26:20.695Z",
+          "completedAt": "2026-09-15T15:26:20.695Z",
+          "durationMs": 0
+        }
+      }
+    }
+  ]
+}

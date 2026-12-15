@@ -1,0 +1,32 @@
+{
+  "name": "@noop-build/local-runtime-host",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "verify:codex-accounts": "tsx scripts/verify-codex-accounts.mts",
+    "test": "tsx --test src/*.test.ts"
+  },
+  "dependencies": {
+    "@agentclientprotocol/sdk": "1.3.0",
+    "@noop-build/agent-protocol": "workspace:*",
+    "@noop-build/agent-runtime-contracts": "workspace:*",
+    "@noop-build/app-server": "workspace:*",
+    "@noop-build/claude-agent-driver": "workspace:*",
+    "@noop-build/codex-agent-driver": "workspace:*",
+    "@noop-build/opencode-agent-driver": "workspace:*",
+    "@noop-build/orchestration-worker": "workspace:*",
+    "@noop-build/runtime-protocol": "workspace:*",
+    "@noop-build/unified-agent-runtime": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.12.2",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.2"
+  },
+  "packageManager": "pnpm@10.33.0"
+}

@@ -1,0 +1,336 @@
+{
+  "protocolVersion": "1",
+  "protocolDigest": "a94960f516631224d8149a72ffcede2df11c8ad59a5ab267413aace232f35919",
+  "methods": [
+    {
+      "method": "initialize",
+      "direction": "client_request",
+      "paramsType": "InitializeParams",
+      "resultType": "InitializeResponse",
+      "serialization": {
+        "access": "exclusive",
+        "resource": "connection",
+        "key": "initialize"
+      },
+      "requiresInitialize": false,
+      "experimental": false
+    },
+    {
+      "method": "initialized",
+      "direction": "client_notification",
+      "paramsType": "InitializedParams",
+      "resultType": "NoResponse",
+      "serialization": {
+        "access": "none"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "thread/start",
+      "direction": "client_request",
+      "paramsType": "ThreadStartRequest",
+      "resultType": "ThreadStartResponse",
+      "serialization": {
+        "access": "exclusive",
+        "resource": "global",
+        "key": "thread/start"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "thread/resume",
+      "direction": "client_request",
+      "paramsType": "ThreadResumeRequest",
+      "resultType": "ThreadResumeResponse",
+      "serialization": {
+        "access": "exclusive",
+        "resource": "thread",
+        "keyParam": "threadId"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "thread/fork",
+      "direction": "client_request",
+      "paramsType": "ThreadForkRequest",
+      "resultType": "ThreadForkResponse",
+      "serialization": {
+        "access": "exclusive",
+        "resource": "thread",
+        "keyParam": "threadId"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "thread/list",
+      "direction": "client_request",
+      "paramsType": "ThreadListRequest",
+      "resultType": "ThreadListResponse",
+      "serialization": {
+        "access": "shared-read",
+        "resource": "global",
+        "key": "thread/list"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "thread/read",
+      "direction": "client_request",
+      "paramsType": "ThreadReadRequest",
+      "resultType": "ThreadReadResponse",
+      "serialization": {
+        "access": "shared-read",
+        "resource": "global",
+        "key": "thread/read"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "thread/unsubscribe",
+      "direction": "client_request",
+      "paramsType": "ThreadUnsubscribeRequest",
+      "resultType": "ThreadUnsubscribeResponse",
+      "serialization": {
+        "access": "exclusive",
+        "resource": "thread",
+        "keyParam": "threadId"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "thread/close",
+      "direction": "client_request",
+      "paramsType": "ThreadCloseRequest",
+      "resultType": "ThreadCloseResponse",
+      "serialization": {
+        "access": "exclusive",
+        "resource": "thread",
+        "keyParam": "threadId"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "thread/goal/set",
+      "direction": "client_request",
+      "paramsType": "ThreadGoalSetRequest",
+      "resultType": "ThreadGoalSetResponse",
+      "serialization": {
+        "access": "exclusive",
+        "resource": "thread",
+        "keyParam": "threadId"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "thread/goal/get",
+      "direction": "client_request",
+      "paramsType": "ThreadGoalGetRequest",
+      "resultType": "ThreadGoalGetResponse",
+      "serialization": {
+        "access": "shared-read",
+        "resource": "thread",
+        "keyParam": "threadId"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "thread/goal/clear",
+      "direction": "client_request",
+      "paramsType": "ThreadGoalClearRequest",
+      "resultType": "ThreadGoalClearResponse",
+      "serialization": {
+        "access": "exclusive",
+        "resource": "thread",
+        "keyParam": "threadId"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "turn/start",
+      "direction": "client_request",
+      "paramsType": "TurnStartRequest",
+      "resultType": "TurnStartResponse",
+      "serialization": {
+        "access": "exclusive",
+        "resource": "thread",
+        "keyParam": "threadId"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "turn/steer",
+      "direction": "client_request",
+      "paramsType": "TurnSteerRequest",
+      "resultType": "TurnSteerResponse",
+      "serialization": {
+        "access": "exclusive",
+        "resource": "thread",
+        "keyParam": "threadId"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "turn/interrupt",
+      "direction": "client_request",
+      "paramsType": "TurnInterruptRequest",
+      "resultType": "TurnInterruptResponse",
+      "serialization": {
+        "access": "exclusive",
+        "resource": "thread",
+        "keyParam": "threadId"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "item/read",
+      "direction": "client_request",
+      "paramsType": "ItemReadRequest",
+      "resultType": "ItemReadResponse",
+      "serialization": {
+        "access": "shared-read",
+        "resource": "global",
+        "key": "item/read"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "review/start",
+      "direction": "client_request",
+      "paramsType": "ReviewStartRequest",
+      "resultType": "ReviewStartResponse",
+      "serialization": {
+        "access": "exclusive",
+        "resource": "thread",
+        "keyParam": "threadId"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "approval/respond",
+      "direction": "client_request",
+      "paramsType": "ApprovalRespondRequest",
+      "resultType": "ApprovalRespondResponse",
+      "serialization": {
+        "access": "exclusive",
+        "resource": "thread",
+        "keyParam": "threadId"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "user-input/respond",
+      "direction": "client_request",
+      "paramsType": "UserInputRespondRequest",
+      "resultType": "UserInputRespondResponse",
+      "serialization": {
+        "access": "exclusive",
+        "resource": "thread",
+        "keyParam": "threadId"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "tool/respond",
+      "direction": "client_request",
+      "paramsType": "ToolRespondRequest",
+      "resultType": "ToolRespondResponse",
+      "serialization": {
+        "access": "exclusive",
+        "resource": "thread",
+        "keyParam": "threadId"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "events/subscribe",
+      "direction": "client_request",
+      "paramsType": "EventsSubscribeRequest",
+      "resultType": "EventsSubscribeResponse",
+      "serialization": {
+        "access": "shared-read",
+        "resource": "global",
+        "key": "events/subscribe"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "events/read",
+      "direction": "client_request",
+      "paramsType": "EventsReadRequest",
+      "resultType": "EventsReadResponse",
+      "serialization": {
+        "access": "shared-read",
+        "resource": "thread",
+        "keyParam": "threadId"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "models/list",
+      "direction": "client_request",
+      "paramsType": "ModelsListParams",
+      "resultType": "ModelsListResult",
+      "serialization": {
+        "access": "shared-read",
+        "resource": "global",
+        "key": "models/list"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "events/batch",
+      "direction": "server_notification",
+      "paramsType": "EventsBatchNotification",
+      "resultType": "NoResponse",
+      "serialization": {
+        "access": "none"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "events/checkpoint",
+      "direction": "server_notification",
+      "paramsType": "EventsCheckpointNotification",
+      "resultType": "NoResponse",
+      "serialization": {
+        "access": "none"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "models/changed",
+      "direction": "server_notification",
+      "paramsType": "ModelsChangedNotification",
+      "resultType": "NoResponse",
+      "serialization": {
+        "access": "none"
+      },
+      "requiresInitialize": true,
+      "experimental": false
+    }
+  ]
+}

@@ -1,0 +1,169 @@
+{
+  "name": "@noop-build/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "author": "Noop",
+  "description": "Noop desktop app (Electron local-managed runtime)",
+  "main": "dist/main.js",
+  "bin": {
+    "noop": "bin/noop.mjs"
+  },
+  "scripts": {
+    "postinstall": "node scripts/brand-dev-electron.mjs",
+    "dev": "node scripts/brand-dev-electron.mjs && node scripts/build-ai-memory.mjs && pnpm run build:main && node scripts/dev.mjs",
+    "dev:renderer": "vite --host 127.0.0.1 --port 5247",
+    "build": "pnpm run build:main && pnpm run build:app-server && pnpm run build:renderer",
+    "build:main": "node scripts/clean-main-output.mjs && tsc -p tsconfig.json",
+    "build:app-server": "node scripts/build-app-server.mjs",
+    "build:renderer": "vite build",
+    "package:prepare": "node scripts/build-ai-memory.mjs && node scripts/prepare-rtk.mjs && node scripts/prepare-package-env.mjs && pnpm --filter @noop-build/unified-agent-runtime build && pnpm run build && node scripts/prepare-release-manifest.mjs",
+    "package:dir": "pnpm run package:prepare && electron-builder --dir --publish never --config.mac.identity=null --config.mac.hardenedRuntime=false",
+    "package:preview": "pnpm run package:prepare && electron-builder --publish never --config.forceCodeSigning=false --config.mac.identity=null --config.mac.hardenedRuntime=false --config.mac.notarize=false",
+    "package:preview:oss": "node scripts/package-oss-release.mjs --unsigned",
+    "package:release": "pnpm run package:prepare && electron-builder --publish never --config.forceCodeSigning=true --config.mac.notarize=true",
+    "package:release:oss": "node scripts/package-oss-release.mjs",
+    "verify:components": "node scripts/verify-release-artifacts.mjs --components-only=true",
+    "verify:release": "node scripts/verify-release-artifacts.mjs",
+    "start": "node scripts/brand-dev-electron.mjs && electron .",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.renderer.json",
+    "lint": "pnpm run typecheck",
+    "perf:resize": "node scripts/measure-resize-perf.mjs --max-p95-frame-ms 25 --max-long-task-ms 400",
+    "test": "tsx --test src/core/ai-memory/*.test.ts src/core/agent-api-key-store.test.ts src/core/agent-cli-models.test.ts src/core/agent-readiness.test.ts src/core/claude-account-manager.test.ts src/core/cloud-project-controller.test.ts src/core/codex-account-manager.test.ts src/core/copilot-account-manager.test.ts src/core/codex-runtime-lanes.test.ts src/core/desktop-env.test.ts src/core/driver-preference.test.ts src/core/full-disk-access.test.ts src/core/mobile-companion/mobile-companion-server.test.ts src/core/harness-unifier.test.ts src/core/harness-overrides.test.ts src/core/native-auth.test.ts src/core/orchestration-coordinator.test.ts src/core/orchestration-guard.test.ts src/core/thread-recap-service.test.ts src/core/approval-rules.test.ts src/core/sidebar-store.test.ts src/core/workspace-controller.test.ts src/core/work-folder.test.ts src/core/review/*.test.ts src/core/bots/*.test.ts src/core/model-catalog/*.test.ts src/core/mcp-servers/*.test.ts src/shared/*.test.ts src/cli/*.test.ts src/app-server-daemon/*.test.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.29.0",
+    "@noop-build/agent-protocol": "workspace:*",
+    "@noop-build/agent-runtime-contracts": "workspace:*",
+    "@noop-build/local-runtime-host": "workspace:*",
+    "@noop-build/unified-agent-runtime": "workspace:*",
+    "@noop-build/unified-chat-ui": "workspace:*",
+    "@openfeature/ofrep-provider": "0.2.5",
+    "@openfeature/server-sdk": "1.23.0",
+    "@radix-ui/react-use-controllable-state": "^1.3.0",
+    "@streamdown/cjk": "^1.0.4",
+    "@streamdown/code": "^2.0.0",
+    "agentic-node": "0.3.0-dev.63",
+    "ai": "^7.0.166",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cross-spawn": "7.0.6",
+    "electron-updater": "6.8.9",
+    "jsonc-parser": "3.3.1",
+    "lucide-react": "^0.525.0",
+    "motion": "^14.12.0",
+    "qrcode": "1.5.4",
+    "radix-ui": "^1.8.1",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "shiki": "^4.6.0",
+    "streamdown": "^2.7.1",
+    "tailwind-merge": "^3.7.0",
+    "tailwindcss": "4.3.0",
+    "tsx": "^4.21.0",
+    "tw-animate-css": "^1.4.0",
+    "tweetnacl": "1.0.3",
+    "ws": "8.18.3"
+  },
+  "devDependencies": {
+    "@agentic-react/vite": "0.2.0",
+    "@electron/asar": "3.4.1",
+    "@tailwindcss/vite": "4.3.0",
+    "@types/cross-spawn": "6.0.6",
+    "@types/node": "^24.12.2",
+    "@types/qrcode": "1.5.5",
+    "@types/react": "^19.1.13",
+    "@types/react-dom": "^19.1.9",
+    "@types/ws": "8.18.1",
+    "@vitejs/plugin-react": "6.0.2",
+    "electron": "^41.0.3",
+    "electron-builder": "26.15.3",
+    "esbuild": "0.27.5",
+    "typescript": "^5.9.2",
+    "vite": "8.0.16",
+    "yaml": "^2.8.3"
+  },
+  "build": {
+    "appId": "build.noop.desktop",
+    "productName": "Noop",
+    "asar": true,
+    "publish": {
+      "provider": "generic",
+      "url": "https://downloads.noop.build/noop/desktop"
+    },
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "resources/cursor-hooks.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/codex-notices",
+        "to": "codex-notices"
+      },
+      {
+        "from": "build/config/.env.production",
+        "to": ".env.production"
+      },
+      {
+        "from": "build/release-manifest.json",
+        "to": "release-manifest.json"
+      },
+      {
+        "from": "build/rtk",
+        "to": "rtk"
+      },
+      {
+        "from": "../../vendor/ai-memory/target/release/ai-memory",
+        "to": "ai-memory/ai-memory"
+      },
+      {
+        "from": "../../vendor/ai-memory/hooks",
+        "to": "ai-memory/hooks"
+      }
+    ],
+    "protocols": [
+      {
+        "name": "Noop Desktop",
+        "schemes": [
+          "noop-desktop"
+        ]
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "hardenedRuntime": true,
+      "icon": "resources/noop-logo.png",
+      "entitlements": "resources/entitlements.mac.plist",
+      "entitlementsInherit": "resources/entitlements.mac.plist",
+      "extendInfo": {
+        "NSDesktopFolderUsageDescription": "Your bots read and write files here when you ask them to.",
+        "NSDocumentsFolderUsageDescription": "Your bots read and write files here when you ask them to.",
+        "NSDownloadsFolderUsageDescription": "Your bots read and write files here when you ask them to.",
+        "NSRemovableVolumesUsageDescription": "Your bots read and write files here when you ask them to.",
+        "NSNetworkVolumesUsageDescription": "Your bots read and write files here when you ask them to."
+      },
+      "notarize": false,
+      "target": [
+        "dmg",
+        "zip"
+      ]
+    },
+    "win": {
+      "icon": "resources/noop-logo.png",
+      "target": [
+        "nsis"
+      ]
+    },
+    "linux": {
+      "executableName": "noop-desktop",
+      "category": "Development",
+      "icon": "resources/noop-logo.png",
+      "target": [
+        "AppImage"
+      ]
+    }
+  }
+}

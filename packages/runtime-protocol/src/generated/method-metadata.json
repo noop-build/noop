@@ -1,0 +1,87 @@
+{
+  "protocolVersion": "1",
+  "protocolRelease": "2026-07-26.v1",
+  "protocolDigest": "0a2b67c1308024edfab910036651ce86d1ce929bb4d7736dd755dbd3d1b59a16",
+  "limits": {
+    "maxFrameBytes": 1048576,
+    "maxJsonNestingDepth": 64,
+    "maxBatchEvents": 128,
+    "maxBatchItems": 128,
+    "maxInFlightRequests": 32,
+    "maxUnacknowledgedEvents": 2048
+  },
+  "methods": [
+    {
+      "method": "initialize",
+      "direction": "worker_to_app_server_request",
+      "paramsType": "RuntimeInitializeParams",
+      "resultType": "RuntimeInitializeResult",
+      "requiresInitialize": false,
+      "experimental": false
+    },
+    {
+      "method": "initialized",
+      "direction": "worker_to_app_server_notification",
+      "paramsType": "RuntimeInitializedParams",
+      "resultType": "NoResponse",
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "command/dispatch",
+      "direction": "app_server_to_worker_request",
+      "paramsType": "RuntimeCommandDispatchParams",
+      "resultType": "RuntimeCommandDispatchResult",
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "event/batch",
+      "direction": "worker_to_app_server_request",
+      "paramsType": "RuntimeEventBatchParams",
+      "resultType": "RuntimeEventBatchResult",
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "runtime/snapshot",
+      "direction": "app_server_to_worker_request",
+      "paramsType": "RuntimeSnapshotParams",
+      "resultType": "RuntimeSnapshotResult",
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "runtime/heartbeat",
+      "direction": "worker_to_app_server_notification",
+      "paramsType": "RuntimeHeartbeatParams",
+      "resultType": "NoResponse",
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "runtime/status",
+      "direction": "worker_to_app_server_notification",
+      "paramsType": "RuntimeStatusParams",
+      "resultType": "NoResponse",
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "runtime/drain",
+      "direction": "app_server_to_worker_request",
+      "paramsType": "RuntimeDrainParams",
+      "resultType": "RuntimeDrainResult",
+      "requiresInitialize": true,
+      "experimental": false
+    },
+    {
+      "method": "runtime/shutdown",
+      "direction": "app_server_to_worker_request",
+      "paramsType": "RuntimeShutdownParams",
+      "resultType": "RuntimeShutdownResult",
+      "requiresInitialize": true,
+      "experimental": false
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "noop-bot",
+  "version": "0.1.0",
+  "description": "Installs Noop Desktop: bots that run on your own coding agents",
+  "license": "MIT",
+  "homepage": "https://noop.build",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/noop-build/noop.git",
+    "directory": "installer"
+  },
+  "type": "module",
+  "bin": {
+    "noop-bot": "bin/noop-bot.mjs"
+  },
+  "files": [
+    "bin"
+  ],
+  "engines": {
+    "node": ">=20"
+  }
+}

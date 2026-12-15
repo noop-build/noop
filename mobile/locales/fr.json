@@ -1,0 +1,9 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Autorisez Noop à utiliser l'appareil photo pour scanner des QR codes.",
+    "NSLocalNetworkUsageDescription": "Noop se connecte à l'application sur votre ordinateur via votre LAN.",
+    "NSMicrophoneUsageDescription": "Autorisez Noop à utiliser votre micro pour la dictée vocale, transcrite sur ce téléphone ou sur votre ordinateur associé.",
+    "NSPhotoLibraryAddUsageDescription": "Autorisez Noop à enregistrer des images de vos sessions dans Photos.",
+    "NSPhotoLibraryUsageDescription": "Autorisez Noop à joindre des photos de votre photothèque à une session de terminal sur votre ordinateur appairé."
+  }
+}

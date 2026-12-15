@@ -1,0 +1,24 @@
+{
+  "name": "@noop-build/app-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@noop-build/agent-protocol": "workspace:*",
+    "@noop-build/agent-runtime-contracts": "workspace:*",
+    "@noop-build/runtime-protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.12.2",
+    "esbuild": "0.27.5",
+    "typescript": "^5.9.2"
+  },
+  "packageManager": "pnpm@10.33.0"
+}

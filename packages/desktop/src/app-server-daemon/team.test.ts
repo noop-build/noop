@@ -1,0 +1,508 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { EventEmitter } from 'node:events'
+import { chmod, copyFile, mkdir, mkdtemp, readFile, realpath, rename, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { pathToFileURL } from 'node:url'
+import { readAgentHooks } from '../core/agent-hooks'
+import { writeFileAtomic } from '../core/bots/fs-utils'
+import { AiMemoryServer } from '../core/ai-memory'
+import { resolveNoopHome, type NoopHome } from '../core/noop-home'
+import { projectIdForRoot } from '../core/project-id'
+import { spawnSync, type ChildProcess } from 'node:child_process'
+import { DaemonAiMemory } from './ai-memory-host'
+import { AppServerClient } from './client'
+import { startAppServerDaemon, type DaemonRuntimeHost, type StartRuntimeHost } from './daemon'
+import type { AppServerRuntimeConfig } from './protocol'
+
+/**
+ * A headless daemon (no Desktop) running the real runtime host with a fake
+ * `cursor-agent`: no model is called. The fake speaks Cursor's stream-json,
+ * logs what its process got (env, plugin dirs, prompt), and runs `noop-orch`
+ * from its own PATH the way an agent's shell tool would.
+ */
+const FAKE_CURSOR = `#!/usr/bin/env node
+const { spawn } = require('node:child_process')
+const fs = require('node:fs')
+const argv = process.argv.slice(2)
+const prompt = argv[argv.indexOf('-p') + 1] || ''
+const pluginDirs = argv.flatMap((arg, i) => (argv[i - 1] === '--plugin-dir' ? [arg] : []))
+const session = 'conv-' + Math.random().toString(36).slice(2)
+const emit = (event) => fs.writeSync(1, JSON.stringify(event) + '\\n')
+const log = (entry) => fs.appendFileSync(process.env.FAKE_CURSOR_LOG, JSON.stringify(entry) + '\\n')
+const base = { handle: process.env.NOOP_ORCHESTRATION_HANDLE, path: process.env.PATH, pluginDirs, prompt }
+emit({ type: 'system', subtype: 'init', session_id: session })
+const command = prompt.includes('helper finished')
+  ? null
+  : prompt.includes('HELPER-TASK')
+    ? ['done', '--outcome', 'succeeded', '--report', 'helper finished']
+    : prompt.includes('RECRUIT-ME')
+      ? ['recruit', '--bot', 'Helper', '--task', 'HELPER-TASK: tidy the docs']
+      : null
+const finish = () => {
+  emit({ type: 'assistant', message: { content: [{ type: 'text', text: 'ok' }] }, timestamp_ms: Date.now() })
+  process.exit(0)
+}
+if (!command) {
+  log(base)
+  finish()
+} else {
+  const text = 'noop-orch ' + command.map((part) => JSON.stringify(part)).join(' ')
+  emit({ type: 'tool_call', subtype: 'started', call_id: 'c1', tool_call: { shellToolCall: { args: { command: text } } } })
+  const child = spawn('noop-orch', command, { env: { ...process.env, CURSOR_CONVERSATION_ID: session } })
+  let stdout = ''
+  let stderr = ''
+  child.stdout.on('data', (chunk) => (stdout += chunk))
+  child.stderr.on('data', (chunk) => (stderr += chunk))
+  child.on('close', (status) => {
+    log({ ...base, orch: { command: command[0], status, stdout, stderr } })
+    emit({ type: 'tool_call', subtype: 'completed', call_id: 'c1', tool_call: { shellToolCall: { args: { command: text }, result: {} } } })
+    finish()
+  })
+}
+`
+
+type FakeLogEntry = {
+  handle: string
+  path: string
+  pluginDirs: string[]
+  prompt: string
+  orch?: { command: string; status: number; stdout: string; stderr: string }
+}
+
+async function withHome(fn: (home: NoopHome) => Promise<void>) {
+  // Short root: the socket lives under homePath, and unix socket paths are limited to ~104 bytes on macOS.
+  const root = await realpath(await mkdtemp(path.join(process.platform === 'win32' ? os.tmpdir() : '/tmp', 'noopt-')))
+  const env = { ...process.env }
+  try {
+    delete process.env.NOOP_RTK
+    await fn(resolveNoopHome({ env: { NOOP_HOME: root }, homePath: root }))
+  } finally {
+    // The daemon adopts the configured environment as its own.
+    for (const key of Object.keys(process.env)) if (!(key in env)) delete process.env[key]
+    Object.assign(process.env, env)
+    await rm(root, { recursive: true, force: true })
+  }
+}
+
+const host = (overrides: Partial<AppServerRuntimeConfig['host']> = {}): AppServerRuntimeConfig['host'] => ({
+  availableAgentIds: ['cursor'],
+  codexDefaultAccountRef: null,
+  claudeDefaultAccountRef: null,
+  claudeModels: {},
+  cliModels: {},
+  defaultModelRefs: {},
+  projects: [],
+  productBffUrl: null,
+  ...overrides,
+})
+
+async function fakeHarnesses(home: NoopHome) {
+  const fakePi = path.join(home.root, 'fake-pi.mjs')
+  const piBody = '#!/usr/bin/env node\nprocess.exit(0)\n'
+  await writeFile(fakePi, piBody)
+  await chmod(fakePi, 0o755)
+  const fakeCursor = path.join(home.root, 'fake-cursor-agent')
+  await writeFile(fakeCursor, FAKE_CURSOR)
+  await chmod(fakeCursor, 0o755)
+  const logFile = path.join(home.root, 'fake-cursor.log')
+  await writeFile(logFile, '')
+  const config: AppServerRuntimeConfig = {
+    driver: {
+      driverId: 'pi',
+      binary: fakePi,
+      binarySha256: createHash('sha256').update(piBody).digest('hex'),
+      home: path.join(home.root, 'pi-home'),
+    },
+    additionalDrivers: [],
+    universalDrivers: [{ driverId: 'cursor', binary: fakeCursor }],
+    projects: [{ projectId: 'noop-cli', workspaceRoot: home.root }],
+    environment: { ...(process.env as Record<string, string>), FAKE_CURSOR_LOG: logFile },
+    aiMemoryEnabled: false,
+    host: host(),
+  }
+  const entries = async () =>
+    (await readFile(logFile, 'utf8'))
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as FakeLogEntry)
+  return { config, entries }
+}
+
+async function waitFor<T>(what: string, check: () => Promise<T | undefined | null | false>, timeoutMs = 20_000): Promise<T> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    const value = await check()
+    if (value) return value
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  throw new Error(`Timed out waiting for ${what}.`)
+}
+
+async function initialize(client: AppServerClient) {
+  await client.agentRequest('initialize', { protocolVersion: '1', clientInfo: { name: 'noop-exec', version: '0' } })
+  client.notify('initialized', {})
+}
+
+test('a headless bot recruits a teammate through noop-orch, gets its messages, and the team resumes after a daemon restart', async () => {
+  await withHome(async (home) => {
+    const { config, entries } = await fakeHarnesses(home)
+    await writeFileAtomic(home.config.agentHooks, JSON.stringify([{ event: 'UserPromptSubmit', command: 'check-prompt' }]))
+    config.agentHooks = await readAgentHooks(home.config.agentHooks)
+    // No Desktop: the daemon configures itself (as `noop exec` triggers it).
+    const start = () =>
+      startAppServerDaemon({
+        home,
+        discoverRuntimeConfig: async () => config,
+        userInputGraceMs: 0,
+      })
+    let daemon = await start()
+    let client = await AppServerClient.connect(home.run.appServerSocket)
+    await initialize(client)
+    const lead = await client.request('bot/create', { input: { name: 'Lead', charter: 'Leads.', harness: 'cursor', createdBy: 'user' } })
+    const helper = await client.request('bot/create', { input: { name: 'Helper', charter: 'Helps.', harness: 'cursor', createdBy: 'user' } })
+
+    const { threadId: leaderThreadId } = await client.agentRequest<{ threadId: string }>('thread/start', {
+      botId: lead.botId,
+      idempotencyKey: 'lead-1',
+    })
+    // A bot's thread belongs to the bot's project however it starts (here: no projectId, no cwd).
+    const leaderThread = (await client.agentRequest<{ thread: { projectId: string } }>('thread/read', { threadId: leaderThreadId })).thread
+    const leadFolder = await realpath(path.join(home.root, 'bots', lead.botId, 'workspace'))
+    assert.equal(leaderThread.projectId, projectIdForRoot(leadFolder))
+
+    await client.agentRequest('turn/start', {
+      threadId: leaderThreadId,
+      input: { schemaVersion: '1', parts: [{ type: 'text', text: 'RECRUIT-ME a helper' }] },
+      idempotencyKey: 'lead-turn-1',
+    })
+
+    // The leader's shell had noop-orch on PATH and its handle; recruit created the helper's thread.
+    const recruited = await waitFor('the leader to recruit', async () =>
+      (await entries()).find((entry) => entry.orch?.command === 'recruit')
+    )
+    assert.equal(recruited.handle, `thread:${leaderThreadId}`)
+    const binDir = recruited.path.split(path.delimiter)[0]!
+    assert.ok((await stat(path.join(binDir, 'noop-orch'))).isFile())
+    assert.equal(recruited.orch!.status, 0, recruited.orch!.stderr)
+    assert.match(recruited.orch!.stdout, /state=ready/)
+    // The recruit-bots skill rides along as a plugin dir.
+    assert.ok(
+      await stat(path.join(recruited.pluginDirs[0]!, 'skills', 'recruit-bots', 'SKILL.md')).then(() => true),
+      'recruit-bots skill in the plugin dir'
+    )
+    const plugin = recruited.pluginDirs.find((dir) => dir.endsWith(path.join('hooks', 'cursor')))!
+    const cursor = JSON.parse(await readFile(path.join(plugin, 'hooks/hooks.json'), 'utf8'))
+    assert.deepEqual(cursor.hooks.beforeSubmitPrompt, [{ type: 'command', command: 'check-prompt' }])
+    assert.equal(cursor.hooks.preToolUse[0].matcher, 'Shell')
+
+    const snapshot = await client.request('orchestration/snapshot', {})
+    const member = snapshot.parties.find((party) => party.role === 'member')!
+    assert.equal(member.botId, helper.botId)
+    assert.ok(member.threadId)
+    assert.equal((await client.request('bot/list', {})).threadBots[member.threadId!], helper.botId)
+
+    // The helper ran its assignment and reported done; the message reached the leader as its next turn.
+    const helperDone = await waitFor('the helper to report done', async () =>
+      (await entries()).find((entry) => entry.orch?.command === 'done')
+    )
+    assert.equal(helperDone.handle, `thread:${member.threadId}`)
+    assert.equal(helperDone.orch!.status, 0, helperDone.orch!.stderr)
+    await waitFor('team messages to reach the leader', async () =>
+      (await entries()).find((entry) => entry.handle === `thread:${leaderThreadId}` && entry.prompt.includes('helper finished'))
+    )
+
+    // The daemon restarts (crash, `daemon stop`): the team is still there and still works.
+    await waitFor('the leader to settle', async () => {
+      const thread = (await client.agentRequest<{ thread: { status: { state: string } } }>('thread/read', { threadId: leaderThreadId })).thread
+      return thread.status.state !== 'active'
+    })
+    client.close()
+    await daemon.close('test-restart')
+    daemon = await start()
+    client = await AppServerClient.connect(home.run.appServerSocket)
+    await initialize(client)
+    const after = await client.request('orchestration/snapshot', {})
+    assert.equal(after.teams.length, 1)
+    await client.request('orchestration/post-to-team', {
+      teamId: after.teams[0]!.teamId,
+      body: 'HELPER-TASK: one more pass',
+      mentions: ['Helper'],
+    })
+    await waitFor('the helper to report done again', async () =>
+      (await entries()).filter((entry) => entry.orch?.command === 'done' && entry.orch.status === 0).length === 2
+    )
+    await waitFor('the second message to reach the leader', async () =>
+      (await entries()).filter((entry) => entry.handle === `thread:${leaderThreadId}` && entry.prompt.includes('helper finished')).length === 2
+    )
+    client.close()
+    await daemon.close('test')
+  })
+})
+
+test('profile hooks and memory can be turned off independently of the built-in Cursor hooks', async () => {
+  await withHome(async (home) => {
+    // A stub ai-memory: `install-skills` makes a skill, `install-hooks` writes its file, the rest succeed.
+    const stub = path.join(home.root, 'stub-ai-memory')
+    await writeFile(
+      stub,
+      `#!/bin/sh
+case "$1" in
+  install-skills) mkdir -p .agents/skills/memory && echo skill > .agents/skills/memory/SKILL.md ;;
+  install-hooks) for a in "$@"; do if [ "$prev" = "--config-file" ]; then echo plugin > "$a"; fi; prev="$a"; done ;;
+esac
+exit 0
+`
+    )
+    await chmod(stub, 0o755)
+    const configs: AppServerRuntimeConfig[] = []
+    const startRuntimeHost: StartRuntimeHost = async ({ config }) => {
+      configs.push(config)
+      const fake: DaemonRuntimeHost = {
+        createInProcessClient: () => ({
+          request: async ({ id }) => ({ jsonrpc: '2.0', id, result: { threads: [] } }) as never,
+          async notify() {},
+          async waitForEvents() {},
+          async close() {},
+        }),
+        async shutdown() {},
+      }
+      return fake
+    }
+    const daemon = await startAppServerDaemon({
+      home,
+      startRuntimeHost,
+      // A server already answers: the daemon uses it and spawns none.
+      aiMemory: { binary: async () => stub, server: new AiMemoryServer({ health: async () => true }) },
+    })
+    const client = await AppServerClient.connect(home.run.appServerSocket)
+    const warnings: Array<string | null> = []
+    client.on('ai-memory/changed', ({ warning }) => warnings.push(warning))
+    const base: AppServerRuntimeConfig = {
+      driver: {
+        driverId: 'claude',
+        binary: '/bin/false',
+        binarySha256: '0'.repeat(64),
+        home: path.join(home.root, 'claude'),
+        overlay: {
+          settings: { hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'check-shell' }] }] } },
+        },
+      },
+      additionalDrivers: [
+        {
+          driverId: 'codex',
+          binary: '/bin/false',
+          binarySha256: '0'.repeat(64),
+          home: path.join(home.root, 'codex'),
+          accounts: [{ accountRef: 'acct-local-codex', home: path.join(home.root, 'codex-acct'), quotaFile: path.join(home.root, 'q.json'), kind: 'chatgpt' }],
+        },
+      ],
+      universalDrivers: ['cursor', 'copilot', 'aider'].map((driverId) => ({ driverId, binary: '/bin/false' })),
+      projects: [],
+      environment: { ...(process.env as Record<string, string>) },
+      aiMemoryEnabled: true,
+      agentHooks: [{ event: 'PreToolUse', command: 'check-tools' }, { event: 'PreToolUse', command: 'audit-tools' }],
+      host: host(),
+    }
+    assert.equal((await client.request('runtime/configure', { config: base })).state, 'running')
+    const [on] = configs
+    assert.equal(on!.driver.driverId === 'claude' && on!.driver.overlay?.plugins?.[0], path.join(home.aiMemorySkills, '.claude'))
+    const settings = on!.driver.driverId === 'claude' && on!.driver.overlay?.settings
+    assert.match(JSON.stringify(settings), /check-shell.*pre-tool-use.*check-tools.*audit-tools/)
+    const codex = on!.additionalDrivers[0]!
+    assert.ok(codex.driverId === 'codex')
+    const preTool = codex.configOverrides!.filter((entry) => entry.startsWith('hooks.PreToolUse='))
+    assert.equal(preTool.length, 1)
+    assert.match(preTool[0]!, /pre-tool-use.*check-tools.*audit-tools/)
+    assert.equal(on!.universalDrivers[0]!.environment?.NOOP_AI_MEMORY_CURSOR_PLUGIN, home.aiMemoryCursorPlugin)
+    assert.ok((await stat(path.join(home.aiMemoryCursorPlugin, 'hooks', 'hooks.json'))).isFile())
+    assert.ok(on!.universalDrivers[0]!.hookPluginDir)
+    const copilot = JSON.parse(await readFile(path.join(on!.universalDrivers[1]!.hookPluginDir!, 'hooks.json'), 'utf8'))
+    assert.deepEqual(copilot.hooks.PreToolUse.map((entry: { command: string }) => entry.command), ['check-tools', 'audit-tools'])
+    assert.deepEqual(on!.universalDrivers[2], base.universalDrivers[2])
+    await waitFor('a memory warning', async () => warnings.length > 0)
+
+    // Memory and user hooks can be disabled independently of Cursor's built-ins.
+    await client.request('runtime/configure', { config: { ...base, aiMemoryEnabled: false } })
+    const off = configs[1]!
+    assert.ok(off.driver.driverId === 'claude')
+    assert.equal(off.driver.overlay?.plugins, undefined)
+    assert.match(JSON.stringify(off.driver.overlay?.settings), /check-shell.*check-tools.*audit-tools/)
+    assert.doesNotMatch(JSON.stringify(off.driver.overlay), /ai-memory/)
+    assert.equal(off.universalDrivers[0]!.environment, undefined)
+    assert.ok(off.universalDrivers[0]!.hookPluginDir)
+    await client.request('runtime/configure', { config: { ...base, aiMemoryEnabled: false, agentHooks: [] } })
+    assert.deepEqual(configs[2]!.driver, base.driver)
+    assert.ok(configs[2]!.universalDrivers[0]!.hookPluginDir)
+    assert.deepEqual(configs[2]!.universalDrivers.slice(1), base.universalDrivers.slice(1))
+    client.close()
+    await daemon.close('test')
+  })
+})
+
+test('Cursor bots get command summaries and post-edit type feedback without Settings, memory or global CLIs', async () => {
+  await withHome(async (home) => {
+    const { config } = await fakeHarnesses(home)
+    const launch = await new DaemonAiMemory({ home, onWarning: () => {} }).apply(config)
+    const dir = launch.universalDrivers[0]!.hookPluginDir!
+    const { hooks } = JSON.parse(await readFile(path.join(dir, 'hooks/hooks.json'), 'utf8'))
+    const cwd = home.root
+    const env = { PATH: [cwd, path.dirname(process.execPath), '/usr/bin', '/bin'].join(path.delimiter) }
+    const run = (event: string, tool: string, input: object) => {
+      const result = spawnSync(hooks[event][0].command, {
+        cwd: dir, shell: true, encoding: 'utf8',
+        env: {
+          ...env,
+          NODE_OPTIONS: `--require="${require.resolve('agentic-node/register')}"`,
+          AGENTIC_NODE_STDOUT: 'compact',
+          AGENTIC_NODE_MAX_LINE_CHARS: '60',
+        },
+        input: JSON.stringify({
+          hook_event_name: event, tool_name: tool, tool_input: input, workspace_roots: [cwd], session_id: 'cursor',
+        }),
+      })
+      assert.equal(result.status, 0, result.stderr)
+      return JSON.parse(result.stdout)
+    }
+    await mkdir(path.join(cwd, 'node_modules'))
+    await symlink(path.dirname(require.resolve('typescript/package.json')), path.join(cwd, 'node_modules/typescript'), 'dir')
+    await symlink(require.resolve('typescript/bin/tsc'), path.join(cwd, 'tsc'))
+    await writeFile(path.join(cwd, 'tsconfig.json'), '{"compilerOptions":{"skipLibCheck":true}}')
+    const file = path.join(cwd, 'api.ts')
+    await writeFile(file, 'const id = 1; const user: string = id\n')
+    const rewritten = run('preToolUse', 'Shell', { command: 'tsc --noEmit' }).updated_input.command
+    assert.match(rewritten, /agentic-node cursor-output tsc --noEmit/)
+    const check = spawnSync(rewritten, { cwd, env, shell: true, encoding: 'utf8' })
+    assert.equal(check.status, 2, check.stderr)
+    assert.match(check.stdout, /TS2322/)
+    const edit = () => run('postToolUse', 'Edit', { file_path: file })
+    assert.match(edit().additional_context, /^\[agentic-ts\] api.ts\n[\s\S]*TS2322/)
+    await writeFile(file, "const id = 'ok'; const user: string = id\n")
+    assert.match(edit().additional_context, /Resolved: 1[\s\S]*id: 1 → "ok"/)
+    assert.deepEqual(edit(), {})
+  })
+})
+
+test('NOOP_RTK enables shell rewrites for the current runtime without replacing Cursor summaries', async () => {
+  await withHome(async (home) => {
+    const { config } = await fakeHarnesses(home)
+    const layer = new DaemonAiMemory({ home, onWarning: () => {} })
+    const bin = path.join(home.root, "Noop's tools")
+    await mkdir(bin)
+    await writeFile(path.join(bin, 'rtk'), `#!/bin/sh
+if [ "$*" = "hook cursor" ]; then
+  echo '{"updated_input":{"command":"rtk git status"}}'
+else
+  echo "compact $*"
+fi
+`, { mode: 0o755 })
+    config.environment.PATH = bin
+    const shell = async (command: string) => {
+      const launch = await layer.apply(config)
+      const dir = launch.universalDrivers[0]!.hookPluginDir!
+      const { hooks } = JSON.parse(await readFile(path.join(dir, 'hooks/hooks.json'), 'utf8'))
+      const result = spawnSync(hooks.preToolUse[0].command, {
+        cwd: home.root, shell: true, encoding: 'utf8', env: { PATH: '/usr/bin:/bin' },
+        input: JSON.stringify({
+          hook_event_name: 'preToolUse', tool_name: 'Shell', tool_input: { command },
+          cwd: '', workspace_roots: [home.root],
+        }),
+      })
+      assert.equal(result.status, 0, result.stderr)
+      return JSON.parse(result.stdout).updated_input?.command
+    }
+    assert.equal(await shell('git status'), undefined)
+    config.environment.NOOP_RTK = '1'
+    const result = spawnSync(await shell('git status'), { shell: true, encoding: 'utf8', env: { PATH: '/usr/bin:/bin' } })
+    assert.equal(result.stdout.trim(), 'compact git status')
+    assert.match(await shell('tsc --noEmit'), /agentic-node cursor-output tsc --noEmit/)
+    config.environment.NOOP_RTK = '0'
+    assert.equal(await shell('git status'), undefined)
+  })
+})
+
+test('Pi and OpenCode run commands in the session folder and honor a PreToolUse veto', async () => {
+  await withHome(async (home) => {
+    const { config } = await fakeHarnesses(home)
+    config.additionalDrivers.push({ ...config.driver, driverId: 'opencode' })
+    config.agentHooks = [
+      { event: 'PreToolUse', command: 'echo "review required" >&2; exit 2' },
+      { event: 'PostToolUse', command: 'cat >> events.jsonl' },
+      { event: 'SessionEnd', command: 'record-end' },
+    ]
+    const launch = await new DaemonAiMemory({ home, onWarning: () => {} }).apply(config)
+    assert.ok(launch.driver.driverId === 'pi')
+    const pi = await import(pathToFileURL(launch.driver.overlay!.extensions![0]!).href)
+    const handlers: Record<string, Function> = {}
+    pi.default({ on: (event: string, handler: Function) => { handlers[event] = handler } })
+    const ctx = { cwd: home.root, sessionManager: { getSessionId: () => 'pi' } }
+    assert.deepEqual(await handlers.tool_call({}, ctx), { block: true, reason: 'review required' })
+    await handlers.tool_result({ toolName: 'read', input: { path: 'README.md' } }, ctx)
+    const driver = launch.additionalDrivers[0]!
+    assert.ok(driver.driverId === 'opencode')
+    const plugin = await import((driver.configOverlay!.plugin as string[])[0]!)
+    const oc = await plugin.default({ directory: home.root })
+    const input = { sessionID: 'opencode', tool: 'read', args: { path: 'README.md' } }
+    await assert.rejects(oc['tool.execute.before'](input, {}), /review required/)
+    await oc['tool.execute.after'](input, {})
+    const events = (await readFile(path.join(home.root, 'events.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line))
+    assert.deepEqual(events, ['pi', 'opencode'].map((session_id) => ({
+      hook_event_name: 'PostToolUse', cwd: home.root, session_id, tool_name: 'read', tool_input: { path: 'README.md' },
+    })))
+    config.agentHooks = [{ event: 'SessionEnd', command: 'record-end' }]
+    const endOnly = await new DaemonAiMemory({ home, onWarning: () => {} }).apply(config)
+    assert.deepEqual(endOnly.additionalDrivers[0], config.additionalDrivers[0])
+  })
+})
+
+test('a rebuilt dev binary replaces the ai-memory server the daemon already runs', async () => {
+  await withHome(async (home) => {
+    const bin = path.join(home.root, 'stub-ai-memory-bin')
+    await writeFile(
+      bin,
+      `#!/bin/sh
+case "$1" in
+  install-skills) mkdir -p .agents/skills/memory && echo skill > .agents/skills/memory/SKILL.md ;;
+  install-hooks) for a in "$@"; do if [ "$prev" = "--config-file" ]; then echo plugin > "$a"; fi; prev="$a"; done ;;
+esac
+exit 0
+`
+    )
+    await chmod(bin, 0o755)
+    const children: Array<EventEmitter & { killed: string[] }> = []
+    let up = false
+    const server = new AiMemoryServer({
+      spawn: () => {
+        const child = Object.assign(new EventEmitter(), {
+          killed: [] as string[],
+          kill(signal: string) {
+            child.killed.push(signal)
+            up = false
+            setImmediate(() => child.emit('exit', null, signal))
+            return true
+          },
+        })
+        children.push(child)
+        up = true
+        return child as unknown as ChildProcess
+      },
+      health: async () => up,
+    })
+    const memory = new DaemonAiMemory({ home, onWarning: () => undefined, binary: async () => bin, server })
+
+    await memory.start(null)
+    await memory.start(null)
+    assert.equal(children.length, 1, 'the same install keeps its server')
+
+    // installAiMemoryDevBuild replaces the binary by a rename.
+    await copyFile(bin, `${bin}.tmp`)
+    await rename(`${bin}.tmp`, bin)
+    await memory.start(null)
+    assert.equal(children.length, 2)
+    assert.deepEqual(children[0]!.killed, ['SIGTERM'])
+    assert.equal(server.running, true)
+    await server.stop()
+  })
+})

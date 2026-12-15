@@ -1,0 +1,518 @@
+{
+  "schemaVersion": 1,
+  "dataset": "frontier-harness-eval",
+  "version": "v1.1.0",
+  "source": "harbor download frontier-harness-eval@v1.1.0",
+  "totalTasks": 62,
+  "tierCounts": {
+    "low": 2,
+    "medium": 29,
+    "high": 14,
+    "extra-hard": 17
+  },
+  "tierRule": {
+    "low": "upstream difficulty = easy",
+    "medium": "upstream difficulty = medium",
+    "high": "upstream difficulty = hard",
+    "extra-hard": "no upstream difficulty label (the 17 tasks with an 8h agent timeout)"
+  },
+  "tierBasis": "Upstream task.toml difficulty label; extra-hard is our own tier for the 17 tasks upstream leaves unlabeled",
+  "tasks": [
+    {
+      "name": "fix-git",
+      "tier": "low",
+      "upstreamDifficulty": "easy",
+      "category": "software-engineering",
+      "expertMinutes": 5,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "prove-plus-comm",
+      "tier": "low",
+      "upstreamDifficulty": "easy",
+      "category": "software-engineering",
+      "expertMinutes": 5,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "adaptive-rejection-sampler",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "scientific-computing",
+      "expertMinutes": 180,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "caffe-cifar-10",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "machine-learning",
+      "expertMinutes": null,
+      "agentTimeoutSec": 3600
+    },
+    {
+      "name": "chess-best-move",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "games",
+      "expertMinutes": 45,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "code-from-image",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "software-engineering",
+      "expertMinutes": 30,
+      "agentTimeoutSec": 1200
+    },
+    {
+      "name": "constraints-scheduling",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "personal-assistant",
+      "expertMinutes": 15,
+      "agentTimeoutSec": 1200
+    },
+    {
+      "name": "dna-insert",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "scientific-computing",
+      "expertMinutes": 30,
+      "agentTimeoutSec": 1800
+    },
+    {
+      "name": "filter-js-from-html",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "security",
+      "expertMinutes": 45,
+      "agentTimeoutSec": 1800
+    },
+    {
+      "name": "gcode-to-text",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "file-operations",
+      "expertMinutes": 60,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "hf-model-inference",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "data-science",
+      "expertMinutes": 20,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "kv-store-grpc",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "software-engineering",
+      "expertMinutes": 15,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "large-scale-text-editing",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "file-operations",
+      "expertMinutes": 40,
+      "agentTimeoutSec": 1200
+    },
+    {
+      "name": "log-summary-date-ranges",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "data-processing",
+      "expertMinutes": 75,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "mailman",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "system-administration",
+      "expertMinutes": 60,
+      "agentTimeoutSec": 1800
+    },
+    {
+      "name": "merge-diff-arc-agi-task",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "debugging",
+      "expertMinutes": 20,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "mteb-leaderboard",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "data-science",
+      "expertMinutes": 5,
+      "agentTimeoutSec": 3600
+    },
+    {
+      "name": "nginx-request-logging",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "system-administration",
+      "expertMinutes": 20,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "openssl-selfsigned-cert",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "security",
+      "expertMinutes": 20,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "polyglot-c-py",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "software-engineering",
+      "expertMinutes": 20,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "portfolio-optimization",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "optimization",
+      "expertMinutes": 120,
+      "agentTimeoutSec": 3600
+    },
+    {
+      "name": "pypi-server",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "software-engineering",
+      "expertMinutes": 60,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "pytorch-model-cli",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "model-training",
+      "expertMinutes": 30,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "pytorch-model-recovery",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "model-training",
+      "expertMinutes": 15,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "regex-log",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "data-processing",
+      "expertMinutes": 45,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "rstan-to-pystan",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "data-science",
+      "expertMinutes": 180,
+      "agentTimeoutSec": 1800
+    },
+    {
+      "name": "schemelike-metacircular-eval",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "software-engineering",
+      "expertMinutes": 300,
+      "agentTimeoutSec": 2400
+    },
+    {
+      "name": "sqlite-db-truncate",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "debugging",
+      "expertMinutes": 60,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "sqlite-with-gcov",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "system-administration",
+      "expertMinutes": 30,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "tune-mjcf",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "scientific-computing",
+      "expertMinutes": 30,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "vulnerable-secret",
+      "tier": "medium",
+      "upstreamDifficulty": "medium",
+      "category": "security",
+      "expertMinutes": 20,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "cancel-async-tasks",
+      "tier": "high",
+      "upstreamDifficulty": "hard",
+      "category": "software-engineering",
+      "expertMinutes": 120,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "circuit-fibsqrt",
+      "tier": "high",
+      "upstreamDifficulty": "hard",
+      "category": "software-engineering",
+      "expertMinutes": 960,
+      "agentTimeoutSec": 3600
+    },
+    {
+      "name": "dna-assembly",
+      "tier": "high",
+      "upstreamDifficulty": "hard",
+      "category": "scientific-computing",
+      "expertMinutes": 60,
+      "agentTimeoutSec": 1800
+    },
+    {
+      "name": "feal-linear-cryptanalysis",
+      "tier": "high",
+      "upstreamDifficulty": "hard",
+      "category": "mathematics",
+      "expertMinutes": 960,
+      "agentTimeoutSec": 1800
+    },
+    {
+      "name": "fix-code-vulnerability",
+      "tier": "high",
+      "upstreamDifficulty": "hard",
+      "category": "security",
+      "expertMinutes": 120,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "fix-ocaml-gc",
+      "tier": "high",
+      "upstreamDifficulty": "hard",
+      "category": "software-engineering",
+      "expertMinutes": 1440,
+      "agentTimeoutSec": 3600
+    },
+    {
+      "name": "install-windows-3.11",
+      "tier": "high",
+      "upstreamDifficulty": "hard",
+      "category": "system-administration",
+      "expertMinutes": 300,
+      "agentTimeoutSec": 3600
+    },
+    {
+      "name": "make-doom-for-mips",
+      "tier": "high",
+      "upstreamDifficulty": "hard",
+      "category": "software-engineering",
+      "expertMinutes": 480,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "model-extraction-relu-logits",
+      "tier": "high",
+      "upstreamDifficulty": "hard",
+      "category": "mathematics",
+      "expertMinutes": 480,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "path-tracing-reverse",
+      "tier": "high",
+      "upstreamDifficulty": "hard",
+      "category": "software-engineering",
+      "expertMinutes": 120,
+      "agentTimeoutSec": 1800
+    },
+    {
+      "name": "polyglot-rust-c",
+      "tier": "high",
+      "upstreamDifficulty": "hard",
+      "category": "software-engineering",
+      "expertMinutes": 180,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "sam-cell-seg",
+      "tier": "high",
+      "upstreamDifficulty": "hard",
+      "category": "data-science",
+      "expertMinutes": 600,
+      "agentTimeoutSec": 7200
+    },
+    {
+      "name": "sparql-university",
+      "tier": "high",
+      "upstreamDifficulty": "hard",
+      "category": "data-querying",
+      "expertMinutes": 800,
+      "agentTimeoutSec": 900
+    },
+    {
+      "name": "video-processing",
+      "tier": "high",
+      "upstreamDifficulty": "hard",
+      "category": "video-processing",
+      "expertMinutes": 400,
+      "agentTimeoutSec": 3600
+    },
+    {
+      "name": "batched-eval-parity",
+      "tier": "extra-hard",
+      "upstreamDifficulty": null,
+      "category": "ML",
+      "expertMinutes": 1440,
+      "agentTimeoutSec": 28800
+    },
+    {
+      "name": "bun-sourcemap-leak",
+      "tier": "extra-hard",
+      "upstreamDifficulty": null,
+      "category": "Software",
+      "expertMinutes": 90,
+      "agentTimeoutSec": 28800
+    },
+    {
+      "name": "cargo-flight-dispatch",
+      "tier": "extra-hard",
+      "upstreamDifficulty": null,
+      "category": "Operations",
+      "expertMinutes": 150,
+      "agentTimeoutSec": 28800
+    },
+    {
+      "name": "embedding-drift-monitor",
+      "tier": "extra-hard",
+      "upstreamDifficulty": null,
+      "category": "ML",
+      "expertMinutes": 300,
+      "agentTimeoutSec": 28800
+    },
+    {
+      "name": "foodstuff-beta-activity",
+      "tier": "extra-hard",
+      "upstreamDifficulty": null,
+      "category": "Science",
+      "expertMinutes": 90,
+      "agentTimeoutSec": 28800
+    },
+    {
+      "name": "freecad-impeller",
+      "tier": "extra-hard",
+      "upstreamDifficulty": null,
+      "category": "Hardware",
+      "expertMinutes": 120,
+      "agentTimeoutSec": 28800
+    },
+    {
+      "name": "glycan-ms2-elucidation",
+      "tier": "extra-hard",
+      "upstreamDifficulty": null,
+      "category": "Science",
+      "expertMinutes": 300,
+      "agentTimeoutSec": 28800
+    },
+    {
+      "name": "gsea-proteomics",
+      "tier": "extra-hard",
+      "upstreamDifficulty": null,
+      "category": "Science",
+      "expertMinutes": 240,
+      "agentTimeoutSec": 28800
+    },
+    {
+      "name": "html-js-filter",
+      "tier": "extra-hard",
+      "upstreamDifficulty": null,
+      "category": "Security",
+      "expertMinutes": 45,
+      "agentTimeoutSec": 28800
+    },
+    {
+      "name": "intrastat-meldung",
+      "tier": "extra-hard",
+      "upstreamDifficulty": null,
+      "category": "Operations",
+      "expertMinutes": 180,
+      "agentTimeoutSec": 28800
+    },
+    {
+      "name": "music-harmony",
+      "tier": "extra-hard",
+      "upstreamDifficulty": null,
+      "category": "Media",
+      "expertMinutes": 60,
+      "agentTimeoutSec": 28800
+    },
+    {
+      "name": "mvcc-lsm-compaction",
+      "tier": "extra-hard",
+      "upstreamDifficulty": null,
+      "category": "Software",
+      "expertMinutes": 240,
+      "agentTimeoutSec": 28800
+    },
+    {
+      "name": "ontology-kg-querying",
+      "tier": "extra-hard",
+      "upstreamDifficulty": null,
+      "category": "Software",
+      "expertMinutes": 1200,
+      "agentTimeoutSec": 28800
+    },
+    {
+      "name": "roy-polymorph-cn",
+      "tier": "extra-hard",
+      "upstreamDifficulty": null,
+      "category": "Science",
+      "expertMinutes": 180,
+      "agentTimeoutSec": 28800
+    },
+    {
+      "name": "session-window-debug",
+      "tier": "extra-hard",
+      "upstreamDifficulty": null,
+      "category": "Software",
+      "expertMinutes": 480,
+      "agentTimeoutSec": 28800
+    },
+    {
+      "name": "vpp-loss-divergence",
+      "tier": "extra-hard",
+      "upstreamDifficulty": null,
+      "category": "ML",
+      "expertMinutes": 120,
+      "agentTimeoutSec": 28800
+    },
+    {
+      "name": "wal-recovery-ordering",
+      "tier": "extra-hard",
+      "upstreamDifficulty": null,
+      "category": "Software",
+      "expertMinutes": 360,
+      "agentTimeoutSec": 28800
+    }
+  ]
+}

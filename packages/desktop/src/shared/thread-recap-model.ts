@@ -62,23 +62,6 @@ const MAX_TURN_USER_CHARS = 420
 const MAX_TURN_ASSISTANT_CHARS = 560
 const MAX_FILTERED_TURNS = 16
 
-/**
- * Generates Fibonacci numbers >= 1 (`1, 2, 3, 5, 8, 13, 21, 34, 55, 89...`) up to `limit`.
- */
-export function fibonacciMilestonesUpTo(limit: number): number[] {
-  if (limit < 1) return []
-  const seq: number[] = [1]
-  let a = 1
-  let b = 2
-  while (b <= limit) {
-    seq.push(b)
-    const next = a + b
-    a = b
-    b = next
-  }
-  return seq
-}
-
 export function isFibonacciMilestone(turnNumber: number): boolean {
   if (!Number.isInteger(turnNumber) || turnNumber < 1) return false
   let a = 1

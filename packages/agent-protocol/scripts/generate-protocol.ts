@@ -1,29 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import crypto from 'node:crypto'
 import {
   METHOD_REGISTRY,
-  PROTOCOL_VERSION,
   type AgentProtocolMethodDirection,
 } from '../src/method-registry-data.ts'
-
-const methodMetadata = {
-  protocolVersion: PROTOCOL_VERSION,
-  protocolDigest: crypto
-    .createHash('sha256')
-    .update(JSON.stringify({ version: PROTOCOL_VERSION, methods: METHOD_REGISTRY }))
-    .digest('hex'),
-  methods: METHOD_REGISTRY.map((entry) => ({
-    method: entry.method,
-    direction: entry.direction,
-    paramsType: entry.paramsType,
-    resultType: entry.resultType,
-    serialization: entry.serialization,
-    requiresInitialize: entry.requiresInitialize,
-    experimental: entry.experimental,
-  })),
-}
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url))
 const generatedDirectory = path.resolve(scriptDirectory, '../src/generated')
@@ -239,7 +220,6 @@ const contractDefinitions = Object.fromEntries(
 
 fs.mkdirSync(generatedDirectory, { recursive: true })
 fs.writeFileSync(path.join(generatedDirectory, 'protocol-types.ts'), generatedTypes())
-writeJson('method-metadata.json', methodMetadata)
 writeJson('protocol.schema.json', {
   $id: 'https://noop.build/schemas/agent-protocol.json',
   $schema: 'https://json-schema.org/draft/2020-12/schema',

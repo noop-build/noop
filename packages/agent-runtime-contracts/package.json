@@ -8,9 +8,7 @@
     "./canonical-input": "./src/canonical-input.ts",
     "./canonical-model": "./src/canonical-model.ts",
     "./execution-profile": "./src/execution-profile.ts",
-    "./runtime-contracts": "./src/runtime-contracts.ts",
     "./schema": "./src/schema.ts",
-    "./model-catalog": "./src/model-catalog.ts",
     "./harness-catalog": "./src/harness-catalog.ts",
     "./structured-output": "./src/structured-output.ts"
   },

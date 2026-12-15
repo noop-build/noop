@@ -1,11 +1,8 @@
-import type { AgentProtocolResponse } from '@noop-build/agent-protocol/envelope'
 import {
   createUnifiedAgentProtocolClient,
-  UnifiedAgentProtocolError,
   type UnifiedAgentProtocolClient,
 } from '@noop-build/unified-chat-ui/transport'
 
-export { UnifiedAgentProtocolError as DesktopAgentProtocolError }
 export type DesktopAgentProtocolClient = UnifiedAgentProtocolClient
 
 export function createDesktopAgentProtocolClient(): DesktopAgentProtocolClient {
@@ -50,8 +47,4 @@ export function createDesktopCloudAgentProtocolClient(): DesktopAgentProtocolCli
         ),
     },
   })
-}
-
-export function asAgentProtocolResponse(value: unknown) {
-  return value as AgentProtocolResponse
 }

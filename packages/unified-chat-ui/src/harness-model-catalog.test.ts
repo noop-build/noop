@@ -8,14 +8,13 @@ import { getHarnessModelChoices, resolveAccountModelRef } from './catalog'
 import { deriveContextUsageSummary } from './composer-model'
 import {
   buildHarnessModelIndex,
-  canonicalIdForModelRef,
   catalogAgentModels,
   findCatalogModel,
   formatModelTokenCount,
   groupModelChoicesByProvider,
   mergeAgentModels,
   modelCapabilityBadges,
-  modelRefFromCanonicalId,
+  parseCanonicalModelId,
   toComposerModelChoices,
 } from './harness-model-catalog'
 
@@ -168,20 +167,14 @@ test('findCatalogModel resolves native ids, canonical ids and thread modelRefs',
   assert.equal(findCatalogModel(index, 'grok', 'anything'), null)
 })
 
-test('canonical ids and stored refs map both ways', () => {
-  const index = buildHarnessModelIndex(ENTRIES)
-  const canonical = canonicalIdForModelRef(index, 'opencode', 'sub2api/gpt-6-luna')
-  assert.equal(canonical, 'opencode/sub2api/sub2api/gpt-6-luna')
-  assert.deepEqual(modelRefFromCanonicalId(canonical!), {
-    harness: 'opencode',
-    model: 'sub2api/gpt-6-luna',
-  })
-  assert.deepEqual(modelRefFromCanonicalId('cursor/cursor/auto-smart[optimize_for=cost]'), {
+test('canonical ids parse into harness, provider and model', () => {
+  assert.deepEqual(parseCanonicalModelId('cursor/cursor/auto-smart[optimize_for=cost]'), {
     harness: 'cursor',
+    provider: 'cursor',
     model: 'auto-smart[optimize_for=cost]',
   })
-  assert.equal(modelRefFromCanonicalId('not-canonical'), null)
-  assert.equal(modelRefFromCanonicalId('a//b'), null)
+  assert.equal(parseCanonicalModelId('not-canonical'), null)
+  assert.equal(parseCanonicalModelId('a//b'), null)
 })
 
 test('formatModelTokenCount renders compact badge labels', () => {

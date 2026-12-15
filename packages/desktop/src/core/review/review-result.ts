@@ -192,9 +192,3 @@ export function parseReviewResult(text: string): ReviewResult {
     overall_confidence_score: clamp01(parsed.overall_confidence_score, 0.5),
   }
 }
-
-export function groupFindingsByPriority(findings: ReviewFinding[]): Record<ReviewPriority, ReviewFinding[]> {
-  const groups: Record<ReviewPriority, ReviewFinding[]> = { 0: [], 1: [], 2: [], 3: [] }
-  for (const finding of findings) groups[finding.priority].push(finding)
-  return groups
-}

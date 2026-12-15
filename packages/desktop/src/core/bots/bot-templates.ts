@@ -60,7 +60,3 @@ export const BOT_TEMPLATES: readonly BotTemplate[] = [
     suggestedHarness: 'claude',
   },
 ]
-
-export function getBotTemplate(templateId: string) {
-  return BOT_TEMPLATES.find((template) => template.templateId === templateId) ?? null
-}

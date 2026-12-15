@@ -4,7 +4,6 @@ import path from 'node:path'
 import type { DownloadItem, Session, WebContents } from 'electron'
 import { app, clipboard, shell, webContents } from 'electron'
 import type {
-  DesktopBrowserElementContext,
   DesktopBrowserDownload,
 } from '../shared/desktop-api'
 import {

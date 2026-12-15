@@ -30,14 +30,6 @@ export function parseCanonicalModelId(
   }
 }
 
-/** The ref the composer stores for a canonical id: the harness-native model id. */
-export function modelRefFromCanonicalId(
-  id: string
-): { harness: string; model: string } | null {
-  const parsed = parseCanonicalModelId(id)
-  return parsed ? { harness: parsed.harness, model: parsed.model } : null
-}
-
 /**
  * The value the composer stores and sends for a catalog model. A harness's own
  * default row (`model: 'default'` under `provider === harness`: OpenCode's
@@ -147,15 +139,6 @@ export function findCatalogModel(
     if (slash < 0) return null
     candidate = candidate.slice(slash + 1)
   }
-}
-
-/** Canonical catalog id for a stored ref, or null when the catalog does not list it. */
-export function canonicalIdForModelRef(
-  index: HarnessModelIndex,
-  harness: string,
-  ref: string | null | undefined
-): string | null {
-  return findCatalogModel(index, harness, ref)?.id ?? null
 }
 
 /** Compact token count for badges: `400K`, `1M`, `1.5M`, `8K`. */

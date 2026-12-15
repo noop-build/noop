@@ -5,7 +5,6 @@ import path from 'node:path'
 import test from 'node:test'
 import {
   agentCliModelsCacheKey,
-  DesktopAgentCliModels,
   parseAcpSessionModels,
   parseCursorModels,
   parseGrokModels,
@@ -160,42 +159,24 @@ test('parses an ACP session/new model select; currentValue is the default', () =
   )
 })
 
-test('re-reads a lane only when its cache key changes (file stats, env names)', async () => {
+test('the lane cache key changes with file stats and env names', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'noop-cli-models-test-'))
   try {
     const authFile = path.join(dir, 'auth.json')
     await writeFile(authFile, '{}')
-    let reads = 0
-    let notify: () => void = () => undefined
-    const models = new DesktopAgentCliModels({
-      onChange: () => notify(),
-      readers: {
-        grok: async () => {
-          reads++
-          return [{ id: 'grok-4.7', displayName: 'grok-4.7', isDefault: true }]
-        },
-      } as never,
-    })
-    const refresh = async (env: NodeJS.ProcessEnv = {}) => {
-      const cacheKey = await agentCliModelsCacheKey({
+    const key = (env: NodeJS.ProcessEnv = {}) =>
+      agentCliModelsCacheKey({
         parts: ['grok'],
         env,
         envNames: ['XAI_API_KEY'],
         files: [authFile],
       })
-      const changed = new Promise<void>((resolve) => (notify = resolve))
-      models.refresh([{ id: 'grok', agentId: 'grok', binaryPath: '/bin/grok', env, cacheKey }])
-      await Promise.race([changed, new Promise((resolve) => setTimeout(resolve, 50))])
-    }
-    await refresh()
-    await refresh()
-    assert.equal(reads, 1, 'unchanged key does not re-read')
+    const first = await key()
+    assert.equal(await key(), first, 'unchanged inputs keep the key')
     await utimes(authFile, new Date(), new Date(Date.now() + 5_000))
-    await refresh()
-    assert.equal(reads, 2, 'touching a fingerprinted file re-reads')
-    await refresh({ XAI_API_KEY: 'value-is-not-part-of-the-key' })
-    assert.equal(reads, 3, 'a provider key appearing re-reads')
-    assert.equal(models.get('grok')?.models[0]?.id, 'grok-4.7')
+    const touched = await key()
+    assert.notEqual(touched, first, 'touching a fingerprinted file changes the key')
+    assert.notEqual(await key({ XAI_API_KEY: 'value-is-not-part-of-the-key' }), touched, 'a provider key appearing changes the key')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

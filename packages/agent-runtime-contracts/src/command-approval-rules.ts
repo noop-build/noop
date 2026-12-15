@@ -371,13 +371,6 @@ export function addCommandApprovalRule(
   return { file: { version: 1, rules: [...file.rules, rule] }, rule }
 }
 
-export function removeCommandApprovalRule(
-  file: CommandApprovalRulesFile,
-  ruleId: string
-): CommandApprovalRulesFile {
-  return { version: 1, rules: file.rules.filter((rule) => rule.id !== ruleId) }
-}
-
 /**
  * The "always allow" choices the App Server appends to a command approval.
  * Empty when the command cannot be bounded by a safe prefix.

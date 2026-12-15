@@ -431,7 +431,6 @@ export type NoopDesktopApi = {
     startDeviceLogin(): Promise<DesktopCodexAuthStatus>
     cancelDeviceLogin(): Promise<DesktopCodexAuthStatus>
     copyDeviceLoginUrl(): Promise<void>
-    openDeviceLogin(): Promise<void>
     popupDeviceLoginBrowsers(): Promise<void>
     reauth(accountRef: string): Promise<DesktopCodexAuthStatus>
     setDefault(accountRef: string): Promise<DesktopCodexAuthStatus>
@@ -510,11 +509,9 @@ export type NoopDesktopApi = {
     onThreadStarted(listener: () => void): () => void
   }
   auth: {
-    getLoginUrl(): Promise<string>
     openLogin(): Promise<void>
     getStatus(): Promise<DesktopAuthStatus>
     onStatusChange(listener: (status: DesktopAuthStatus) => void): () => void
-    refreshSession(): Promise<boolean>
     signOut(): Promise<void>
   }
   workspace: {

@@ -120,14 +120,6 @@ class CodexAppServerRequestError extends Error {
   }
 }
 
-export class DesktopCodexCompatibilityError extends Error {
-  readonly code = 'codex_app_server_incompatible'
-
-  constructor() {
-    super('Selected Codex does not support the required app-server protocol.')
-  }
-}
-
 function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
@@ -529,12 +521,6 @@ export class DesktopCodexLoginController {
       }
       return this.status()
     } catch (error) {
-      if (
-        error instanceof CodexAppServerRequestError &&
-        error.code === -32601
-      ) {
-        throw new DesktopCodexCompatibilityError()
-      }
       this.current = { state: 'idle' }
       return this.status()
     } finally {

@@ -6,8 +6,6 @@ import {
   type AgentHarnessAvailability,
   type AgentHarnessCatalogEntry,
   type AgentHarnessId,
-  type AgentHarnessManagement,
-  type AgentProtocolKind,
 } from '@noop-build/unified-agent-runtime/catalog'
 
 export const DESKTOP_LOCAL_AGENT_IDS = AGENT_HARNESS_IDS
@@ -23,9 +21,7 @@ export function isDesktopThemeId(value: unknown): value is DesktopThemeId {
     value === 'light' || value === 'warm' || value === 'dark' || value === 'dim'
   )
 }
-export type DesktopLocalAgentManagement = AgentHarnessManagement
 export type DesktopLocalAgentAvailability = AgentHarnessAvailability
-export type DesktopLocalAgentProtocolKind = AgentProtocolKind
 export type DesktopLocalAgentCatalogEntry = AgentHarnessCatalogEntry
 
 export const DESKTOP_LOCAL_AGENT_CATALOG: readonly DesktopLocalAgentCatalogEntry[] =

@@ -23,13 +23,6 @@ export type AgentClientCapabilities = {
   experimentalCapabilities: string[]
 }
 
-export type AgentProtocolLimits = {
-  maxFrameBytes: number
-  maxNestingDepth: number
-  maxBatchItems: number
-  maxInFlightRequests: number
-}
-
 export type ArtifactContent = {
   artifactRef: ArtifactRef
   mediaType: string

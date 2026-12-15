@@ -77,7 +77,6 @@ export type HostMcpCredentials = Record<string, HostMcpServerCredentials>
 
 /** Paths under $NOOP_HOME. */
 export const HOST_MCP_LIST_FILE = ['mcp', 'servers.v1.json'] as const
-export const HOST_MCP_CREDENTIALS_FILE = ['mcp', 'credentials.v1.enc'] as const
 
 /** A workspace's key in `HostMcpWorkspaces`: its catalog project id, else `folder:<absolute path>`. */
 export function hostMcpWorkspaceKey(projectId: string | null | undefined, root: string): string {

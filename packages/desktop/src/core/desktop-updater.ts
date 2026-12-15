@@ -138,27 +138,6 @@ export type DesktopUpdaterController = {
   install: () => Promise<DesktopUpdateStatus>
 }
 
-export function resolveDesktopTestUpdateFeedUrl(
-  env: NodeJS.ProcessEnv = process.env
-): string | null {
-  const candidate = env.NOOP_DESKTOP_UPDATE_FEED_URL?.trim()
-  if (env.TEST_MANAGED_RUNTIME !== 'true' || !candidate) return null
-
-  let url: URL
-  try {
-    url = new URL(candidate)
-  } catch {
-    throw new Error('Desktop test update feed URL is invalid.')
-  }
-  if (
-    !['http:', 'https:'].includes(url.protocol) ||
-    !['127.0.0.1', '::1', 'localhost'].includes(url.hostname)
-  ) {
-    throw new Error('Desktop test update feed must use a loopback HTTP URL.')
-  }
-  return url.toString()
-}
-
 export function createDesktopUpdaterController(
   options: DesktopUpdaterControllerOptions
 ): DesktopUpdaterController {

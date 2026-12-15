@@ -50,7 +50,6 @@ export const EOUT = 'cubic-bezier(.2,.7,.25,1)'
 export const FLOW = 'cubic-bezier(.6,.2,.4,.8)'
 export const STEP = 'step-end'
 
-export const rnd = (a: number, b: number) => a + Math.random() * (b - a)
 export const pick = <T>(arr: readonly T[]): T => arr[(Math.random() * arr.length) | 0]
 export const sign = () => (Math.random() < 0.5 ? -1 : 1)
 export const O = ([x, y]: readonly number[]) => `transform-origin:${x}px ${y}px`

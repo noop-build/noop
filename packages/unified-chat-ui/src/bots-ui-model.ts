@@ -22,8 +22,6 @@ export const BOT_FORM_CHARTER_MAX = 4_000
 export const BOT_FORM_INTRO_MAX = 140
 export const BOT_FORM_CAPABILITY_MAX = 40
 export const BOT_FORM_CAPABILITIES_MAX = 20
-/** Characters between two MEMORY.md / USER.md entries (`\n§\n`). */
-export const MEMORY_DELIMITER_LENGTH = 3
 
 export const CHARTER_PLACEHOLDER =
   'Who this bot is and how it works. For example: "Reviews pull requests for bugs and security issues. Ranks each finding P0–P3, cites file and line, and stays terse."'

@@ -13,7 +13,6 @@ import {
   driverAllowOnceChoice,
   findMatchingCommandRule,
   parseCommandApprovalRulesFile,
-  removeCommandApprovalRule,
   validateCommandPrefix,
 } from './command-approval-rules.js'
 
@@ -118,8 +117,6 @@ test('persists, scopes, matches and removes rules', () => {
   assert.equal(findMatchingCommandRule(reloaded.rules, 'pnpm test', '/repo/b'), null)
   assert.equal(findMatchingCommandRule(reloaded.rules, 'git status', '/repo/b')?.id, 'rule-2')
   assert.equal(findMatchingCommandRule(reloaded.rules, 'git statusx', '/repo/b'), null)
-  const removed = removeCommandApprovalRule(reloaded, 'rule-2')
-  assert.equal(findMatchingCommandRule(removed.rules, 'git status', '/repo/b'), null)
 })
 
 test('parsing drops banned or malformed stored rules', () => {

@@ -8,12 +8,6 @@ import {
 } from "@noop-build/unified-chat-ui";
 import { useBots } from "../hooks/useBots";
 
-export {
-  AvatarCluster,
-  confirmAndStopParty,
-  isStoppableParty,
-} from "@noop-build/unified-chat-ui";
-
 /** The bot's own memory entries from main, reloaded whenever the bot or the user writes to it. */
 const subscribeBotMemory: SubscribeBotMemory = (botId, onEntries) => {
   const load = () =>

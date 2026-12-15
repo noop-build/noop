@@ -9,7 +9,6 @@ import type {
 } from './canonical-model.js'
 import type { ExecutionProfile } from './execution-profile.js'
 
-export const AGENT_RUNTIME_CONTRACT_VERSION = '1' as const
 export const DRIVER_CONTRACT_VERSION = '1' as const
 
 export type RuntimeCommand =
@@ -150,22 +149,12 @@ export type RuntimeEventBatch = {
   cursor: RuntimeCursor
   events: RuntimeEvent[]
 }
-export type RuntimeCheckpoint = {
-  sessionId: string
-  cursor: string
-  committedAt: string
-}
 
 export type RuntimeLifecycleState =
   | 'starting'
   | 'running'
   | 'draining'
   | 'stopped'
-export type RuntimeErrorCode =
-  | 'runtime_not_initialized'
-  | 'session_not_found'
-  | 'generation_fence_mismatch'
-  | 'driver_unavailable'
 
 export type AgentEvent = {
   eventId: string
@@ -441,44 +430,6 @@ export type RuntimeEventEnvelope = {
   sessionId: string
   occurredAt: string
   agentEvent: CanonicalRuntimeAgentEvent
-}
-
-export type RuntimeCommandEnvelope = {
-  runtimeId: string
-  generation: number
-  commandId: string
-  command: RuntimeCommand
-}
-
-export type RuntimeEventBatchEnvelope = {
-  runtimeId: string
-  generation: number
-  fromSequence: number
-  throughSequence: number
-  events: Array<
-    Omit<RuntimeEventEnvelope, 'sequence'> & { eventSequence: number }
-  >
-}
-
-export type RuntimeEventAck = {
-  type: 'event/ack'
-  runtimeId: string
-  generation: number
-  throughSequence: number
-}
-
-export type RuntimeInitializeHandshake = {
-  runtimeId: string
-  generation: number
-  secret?: string
-  resumeToken?: string
-  replayCursor: number
-}
-
-export type RuntimeHeartbeat = {
-  runtimeId: string
-  generation: number
-  occurredAt: string
 }
 
 export function createRuntimeGeneration(

@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { truncateMiddle } from '../orchestration-prompts'
 
 // Structurally compatible with DriverReviewTarget in
 // @noop-build/agent-runtime-contracts (runtime-contracts.ts).
@@ -36,18 +37,6 @@ export function describeReviewTarget(target: ReviewTarget): string {
     case 'custom':
       return 'Uncommitted changes in the working tree, reviewed with custom instructions.'
   }
-}
-
-// Local copy of the head+tail cut from agent-runtime-contracts' truncateMiddle:
-// that package ships ESM-only TypeScript source, which the CommonJS main
-// process build cannot value-import.
-function truncateMiddle(text: string, maxChars: number): string {
-  if (text.length <= maxChars) return text
-  const marker = (omitted: number) => `\n…[${omitted} chars truncated]…\n`
-  const budget = Math.max(0, maxChars - marker(text.length).length)
-  const head = Math.floor(budget / 2)
-  const tail = budget - head
-  return `${text.slice(0, head)}${marker(text.length - head - tail)}${text.slice(text.length - tail)}`
 }
 
 async function uncommittedDiff(cwd: string, exec: GitExec): Promise<string> {

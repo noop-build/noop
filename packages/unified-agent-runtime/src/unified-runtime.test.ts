@@ -5,7 +5,6 @@ import {
   getHarnessModelChoices,
   isAgentHarnessId,
   resolveAccountModelRef,
-  resolveAgentIdFromAccountRef,
 } from './catalog.js'
 import { createUnifiedAgentRuntime } from './unified-runtime.js'
 
@@ -127,9 +126,6 @@ describe('@noop-build/unified-agent-runtime', () => {
     // No list read: keep an earlier pick, else send no model (the CLI's default).
     assert.equal(resolveAccountModelRef('agent:grok', { grok: 'grok-4.7' }, { agentModels }), 'grok-4.7')
     assert.equal(resolveAccountModelRef('opencode:copilot', {}, {}), null)
-    assert.equal(resolveAgentIdFromAccountRef('agent:hermes'), 'hermes')
-    assert.equal(resolveAgentIdFromAccountRef('opencode:copilot'), 'opencode')
-    assert.equal(resolveAgentIdFromAccountRef('claude:local'), 'claude')
   })
 
   it('co-hosts multiple drivers behind AgentDriverRouter via createUnifiedAgentRuntime', () => {

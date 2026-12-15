@@ -99,7 +99,6 @@ const THEME_LABELS: Record<DesktopThemeId, string> = {
 }
 import {
   codexAccountBadge,
-  codexPlanTierLabel,
   codexProfileKindLabel,
   topCodexModelName,
 } from '../../shared/codex-profile-copy'

@@ -18,7 +18,3 @@ export function defaultAccountRefAfterAdding(
 ) {
   return currentDefault ?? addedAccountRef
 }
-
-export function isManagedCodexAccountRef(accountRef: string) {
-  return accountRef === OPENAI_API_KEY_ACCOUNT_REF
-}

@@ -1020,22 +1020,3 @@ export function resolveAccountModelRef(
       ? 'codex/openai/gpt-6-luna'
       : null
 }
-
-export function resolveAgentIdFromAccountRef(
-  accountRef: string | null | undefined,
-  fallbackAgentId: AgentHarnessId = 'codex'
-): AgentHarnessId {
-  if (!accountRef) return fallbackAgentId
-  if (accountRef.startsWith('claude:')) return 'claude'
-  if (accountRef === 'opencode:copilot' || accountRef.startsWith('opencode:')) {
-    return 'opencode'
-  }
-  if (accountRef.startsWith('pi:')) return 'pi'
-  if (accountRef.startsWith('hermes:')) return 'hermes'
-  if (accountRef.startsWith('copilot:')) return 'copilot'
-  if (accountRef.startsWith('agent:')) {
-    const candidate = accountRef.slice('agent:'.length)
-    if (isAgentHarnessId(candidate)) return candidate
-  }
-  return 'codex'
-}

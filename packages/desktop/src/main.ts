@@ -1,7 +1,7 @@
 import path from 'node:path'
 import os from 'node:os'
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 import {
@@ -115,7 +115,6 @@ import {
 } from './core/renderer-trust'
 import {
   createDesktopUpdaterController,
-  resolveDesktopTestUpdateFeedUrl,
   type DesktopUpdaterController
 } from './core/desktop-updater'
 import { resolveDesktopWindowPresentation } from './core/window-presentation'
@@ -245,7 +244,6 @@ let cloudProjectController: DesktopCloudProjectController | null = null
 let nativeAuth: DesktopNativeAuthController | null = null
 let desktopLoginEnabled = false
 let productBffUrl: string | null = null
-let selectedCodexRuntime: DesktopCodexRuntime | null = null
 let selectedAgentRuntime:
   | { driverId: 'codex'; runtime: DesktopCodexRuntime }
   | { driverId: 'opencode'; runtime: DesktopOpenCodeRuntime }
@@ -367,7 +365,7 @@ function applyCliModelLanes(
   for (const harness of changed) void modelCatalog.invalidate({ harness })
 }
 
-/** A CLI lane's list in the old DesktopAgentCliModels shape, read from the catalog. */
+/** A CLI lane's list as a DesktopAgentCliModelsEntry, read from the catalog. */
 function cliModelsEntry(laneId: string): DesktopAgentCliModelsEntry | undefined {
   // Not installed: no list (the lane is dropped, as before).
   if (!cliModelLaneInputs.get(laneId)?.binaryPath) return undefined
@@ -1232,7 +1230,6 @@ async function configureSelectedCodexRuntime(runtime: DesktopCodexRuntime) {
   await openCodeAccessController?.dispose()
   openCodeAccessController = null
   publishOpenCodeAccessStatus()
-  selectedCodexRuntime = runtime
   selectedAgentRuntime = { driverId: 'codex', runtime }
   const previousLoginController = codexLoginController
   const previousAccountManager = codexAccountManager
@@ -1281,7 +1278,6 @@ async function configureSelectedOpenCodeRuntime(
   await codexAccountManager?.cancelLogin().catch(() => undefined)
   codexAccountManager = null
   await openCodeAccessController?.dispose()
-  selectedCodexRuntime = null
   selectedAgentRuntime = { driverId: 'opencode', runtime }
   await mkdir(runtime.home, { recursive: true, mode: 0o700 })
   const controller = new DesktopOpenCodeAccessController({
@@ -1756,7 +1752,7 @@ async function syncManagedCodexProfiles() {
 }
 
 async function syncCodexAccountRuntimeConfig() {
-  const manager = requireCodexAccountManager()
+  requireCodexAccountManager()
   if (!agentRuntimeConfig || agentRuntimeConfig.driver.driverId !== 'codex') {
     throw new Error('Codex runtime is not configured.')
   }
@@ -2446,24 +2442,17 @@ function registerIpcHandlers() {
     'desktop:browser-import-cookies',
     async (event, pageId: unknown) => {
       assertTrustedSender(event)
-      const testFixture =
-        process.env.TEST_MANAGED_RUNTIME === 'true'
-          ? process.env.NOOP_DESKTOP_COOKIE_IMPORT_FIXTURE?.trim()
-          : undefined
-      let filePath = testFixture
-      if (!filePath) {
-        const window = BrowserWindow.fromWebContents(event.sender)
-        if (!window) throw new Error('Desktop browser window is unavailable.')
-        const result = await dialog.showOpenDialog(window, {
-          title: 'Import browser cookies',
-          properties: ['openFile'],
-          filters: [{ name: 'Cookie JSON', extensions: ['json'] }]
-        })
-        if (result.canceled || !result.filePaths[0]) {
-          return { imported: 0, rejected: 0, cancelled: true }
-        }
-        filePath = result.filePaths[0]
+      const window = BrowserWindow.fromWebContents(event.sender)
+      if (!window) throw new Error('Desktop browser window is unavailable.')
+      const result = await dialog.showOpenDialog(window, {
+        title: 'Import browser cookies',
+        properties: ['openFile'],
+        filters: [{ name: 'Cookie JSON', extensions: ['json'] }]
+      })
+      if (result.canceled || !result.filePaths[0]) {
+        return { imported: 0, rejected: 0, cancelled: true }
       }
+      const filePath = result.filePaths[0]
       const bytes = await readFile(filePath)
       if (bytes.byteLength > 2 * 1024 * 1024) {
         throw new Error('Browser cookie import is too large.')
@@ -2890,10 +2879,6 @@ function registerIpcHandlers() {
     assertTrustedSender(event)
     clipboard.writeText(requireActiveCodexLoginUrl())
   })
-  ipcMain.handle('desktop:open-codex-device-login', async (event) => {
-    assertTrustedSender(event)
-    await shell.openExternal(requireActiveCodexLoginUrl())
-  })
   ipcMain.handle(
     'desktop:popup-codex-device-login-browsers',
     async (event) => {
@@ -3194,12 +3179,6 @@ function registerIpcHandlers() {
     }
   )
 
-  ipcMain.handle('desktop:get-auth-url', async (event) => {
-    assertTrustedSender(event)
-    if (!nativeAuth) throw new Error('Desktop auth is not ready.')
-    return await nativeAuth.prepareLoginUrl()
-  })
-
   ipcMain.handle('desktop:open-login', async (event) => {
     assertTrustedSender(event)
     if (!nativeAuth) throw new Error('Desktop auth is not ready.')
@@ -3216,11 +3195,6 @@ function registerIpcHandlers() {
       }
     }
     return nativeAuth.getStatus()
-  })
-
-  ipcMain.handle('desktop:refresh-auth-session', async (event) => {
-    assertTrustedSender(event)
-    return (await nativeAuth?.refreshSession()) ?? false
   })
 
   ipcMain.handle('desktop:sign-out', async (event) => {
@@ -3963,10 +3937,6 @@ async function bootstrap() {
     .catch(() => undefined)
 
   registerRendererProtocol()
-  const testUpdateFeedUrl = resolveDesktopTestUpdateFeedUrl()
-  if (app.isPackaged && testUpdateFeedUrl) {
-    autoUpdater.setFeedURL({ provider: 'generic', url: testUpdateFeedUrl })
-  }
   desktopUpdater = createDesktopUpdaterController({
     enabled: app.isPackaged,
     updater: autoUpdater,
@@ -4001,7 +3971,6 @@ async function bootstrap() {
   })
   desktopUpdater.start()
   void startFileAccessPromptWatch()
-  void completeManagedUpdateRelaunch().catch(() => undefined)
 
   const deepLinkArg = process.argv.find((arg) =>
     arg.startsWith(`${DESKTOP_APP_SCHEME}://`)
@@ -4026,25 +3995,6 @@ async function startFileAccessPromptWatch() {
       mainWindow.webContents.send('desktop:file-access-prompted')
     }
   })
-}
-
-async function completeManagedUpdateRelaunch() {
-  const expectedVersion =
-    process.env.TEST_MANAGED_RUNTIME === 'true'
-      ? process.env.NOOP_DESKTOP_EXPECT_UPDATED_VERSION?.trim()
-      : undefined
-  if (!expectedVersion || app.getVersion() !== expectedVersion) return
-
-  await agentRuntimeStart
-  const runtime = agentRuntimeStatus
-  if (runtime.state !== 'running') {
-    throw new Error('Updated Desktop runtime did not become ready.')
-  }
-  await writeFile(
-    path.join(app.getPath('userData'), 'update-e2e-relaunch.json'),
-    `${JSON.stringify({ version: app.getVersion(), runtime: runtime.state })}\n`
-  )
-  setImmediate(() => app.quit())
 }
 
 function publicDesktopAgentInventory() {

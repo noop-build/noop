@@ -83,23 +83,6 @@ export type AiMemoryEnv = {
 }
 
 const string = (): CanonicalJsonSchema => ({ type: 'string' })
-const token = (): CanonicalJsonSchema => ({
-  type: 'string',
-  minLength: 1,
-  pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]*$',
-})
-const opaqueRef = (): CanonicalJsonSchema => ({
-  type: 'string',
-  minLength: 3,
-  pattern: '^[a-z][a-z0-9-]*:[A-Za-z0-9][A-Za-z0-9._-]*$',
-})
-const modelRef = (): CanonicalJsonSchema => ({
-  type: 'string',
-  minLength: 3,
-  pattern: '^[a-z][a-z0-9-]*(?::|/)[A-Za-z0-9][A-Za-z0-9._/-]*$',
-})
-const integer = (): CanonicalJsonSchema => ({ type: 'integer' })
-const literal = (value: string): CanonicalJsonSchema => ({ const: value })
 const array = (items: CanonicalJsonSchema): CanonicalJsonSchema => ({
   type: 'array',
   items,
@@ -125,50 +108,3 @@ export const BOT_HARNESS_CONFIG_SCHEMA = object({
     settingSources: array({ enum: ['user', 'project', 'local'] }),
   }),
 }, ['claude'])
-
-export const EXECUTION_PROFILE_SCHEMA = object(
-  {
-    profileVersion: literal(EXECUTION_PROFILE_VERSION),
-    driver: object(
-      {
-        driverId: string(),
-        requiredContractVersion: string(),
-        configRef: opaqueRef(),
-      },
-      ['driverId', 'requiredContractVersion']
-    ),
-    modelRef: modelRef(),
-    workspaceRef: opaqueRef(),
-    approvalPolicy: object(
-      {
-        policyRef: token(),
-        reviewerRef: opaqueRef(),
-      },
-      ['policyRef']
-    ),
-    toolGrants: array(opaqueRef()),
-    mcpServerRefs: array(opaqueRef()),
-    credentialRefs: array(opaqueRef()),
-    budget: object(
-      {
-        maxTokens: integer(),
-        maxMilliseconds: integer(),
-      }
-    ),
-    instructions: string(),
-    harnessConfig: BOT_HARNESS_CONFIG_SCHEMA,
-    aiMemoryEnv: object(
-      { AI_MEMORY_WORKSPACE: string(), AI_MEMORY_PROJECT: string(), AI_MEMORY_HOME: string() },
-      ['AI_MEMORY_WORKSPACE', 'AI_MEMORY_PROJECT', 'AI_MEMORY_HOME']
-    ),
-  },
-  [
-    'profileVersion',
-    'driver',
-    'workspaceRef',
-    'approvalPolicy',
-    'toolGrants',
-    'mcpServerRefs',
-    'credentialRefs',
-  ]
-)

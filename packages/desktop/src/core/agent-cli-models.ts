@@ -509,15 +509,6 @@ export const AGENT_CLI_MODEL_READERS: Record<CliModelListAgentId, AgentCliModels
     ),
 }
 
-const AGENT_LABELS: Record<CliModelListAgentId, string> = {
-  opencode: 'OpenCode',
-  grok: 'Grok',
-  cursor: 'Cursor Agent',
-  pi: 'Pi',
-  copilot: 'GitHub Copilot',
-  hermes: 'Hermes',
-}
-
 /** One list to keep current: an agent lane, read with the binary, env and cwd its driver uses. */
 export type AgentCliModelsInput = {
   /** The agent id, or `agent:accountRef` for agents listed per account (Copilot). */
@@ -528,68 +519,6 @@ export type AgentCliModelsInput = {
   cwd?: string
   /** Changes whenever the account, its auth/config files or the binary change (see agentCliModelsCacheKey). */
   cacheKey: string
-}
-
-/**
- * In-memory model lists per agent lane, read in the background from each CLI.
- * A lane is read again only when its cache key changes. Lists are never persisted.
- */
-export class DesktopAgentCliModels {
-  #entries = new Map<string, DesktopAgentCliModelsEntry>()
-  #keys = new Map<string, string>()
-
-  constructor(
-    private readonly args: {
-      onChange: () => void
-      readers?: Record<CliModelListAgentId, AgentCliModelsReader>
-    }
-  ) {}
-
-  get(id: string): DesktopAgentCliModelsEntry | undefined {
-    return this.#entries.get(id)
-  }
-
-  /** Reads the lanes whose cache key changed; a lane with no binary (not installed) is dropped. */
-  refresh(inputs: ReadonlyArray<AgentCliModelsInput>) {
-    const readers = this.args.readers ?? AGENT_CLI_MODEL_READERS
-    const stale = inputs.filter((input) => {
-      if (!input.binaryPath) {
-        // Dropping a list still needs a publish, so it counts as stale.
-        const had = this.#keys.has(input.id) || this.#entries.has(input.id)
-        this.#keys.delete(input.id)
-        this.#entries.delete(input.id)
-        return had
-      }
-      return this.#keys.get(input.id) !== input.cacheKey
-    })
-    if (stale.length === 0) return
-    void Promise.all(
-      stale.map(async (input) => {
-        const { id, agentId, binaryPath, env, cwd, cacheKey } = input
-        if (!binaryPath) return
-        this.#keys.set(id, cacheKey)
-        let entry: DesktopAgentCliModelsEntry
-        try {
-          const models = await readers[agentId]({ binaryPath, env, ...(cwd ? { cwd } : {}) })
-          entry = {
-            models,
-            error:
-              models.length > 0 ? null : `${AGENT_LABELS[agentId]} reported no available models.`,
-          }
-        } catch (error) {
-          entry = {
-            models: [],
-            error:
-              error instanceof Error && error.message
-                ? error.message
-                : `Could not read ${AGENT_LABELS[agentId]} models.`,
-          }
-        }
-        // A newer key started another read meanwhile; that read's result wins.
-        if (this.#keys.get(id) === cacheKey) this.#entries.set(id, entry)
-      })
-    ).then(() => this.args.onChange())
-  }
 }
 
 /**

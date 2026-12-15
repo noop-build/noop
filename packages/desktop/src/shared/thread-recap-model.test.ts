@@ -4,7 +4,6 @@ import type { ThreadReadResponse } from '@noop-build/agent-protocol/generated' w
 import {
   buildDeterministicFilteredRecap,
   computeThreadRecapMilestone,
-  fibonacciMilestonesUpTo,
   filterThreadForRecap,
   isFibonacciMilestone,
   largestFibonacciMilestone,
@@ -87,10 +86,6 @@ function makeTurn(
 }
 
 test('Fibonacci milestone sequence follows 1, 2, 3, 5, 8, 13, 21, 34', () => {
-  assert.deepEqual(
-    fibonacciMilestonesUpTo(40),
-    [1, 2, 3, 5, 8, 13, 21, 34]
-  )
   assert.equal(isFibonacciMilestone(1), true)
   assert.equal(isFibonacciMilestone(2), true)
   assert.equal(isFibonacciMilestone(3), true)

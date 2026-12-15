@@ -120,11 +120,6 @@ let cachedShellPath: Promise<ShellPathResult> | null = null
 let cachedWindowsPersistedPath: Promise<WindowsPersistedPathReadResult> | null =
   null
 
-export function _resetDeepAgentDiscoveryCacheForTest(): void {
-  cachedShellPath = null
-  cachedWindowsPersistedPath = null
-}
-
 export async function discoverDeepAgents(
   options: DeepAgentDiscoveryOptions = {}
 ): Promise<DeepAgentDiscoveryResult> {

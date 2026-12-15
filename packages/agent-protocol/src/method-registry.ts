@@ -1,4 +1,3 @@
-import crypto from 'node:crypto'
 import {
   METHOD_REGISTRY,
   PROTOCOL_VERSION,
@@ -14,22 +13,6 @@ export type {
 export { PROTOCOL_VERSION }
 
 export type AgentProtocolMethod = (typeof METHOD_REGISTRY)[number]['method']
-
-export const methodMetadata = {
-  protocolVersion: PROTOCOL_VERSION,
-  protocolDigest: protocolDigest(),
-  methods: METHOD_REGISTRY.map((entry) => ({
-    method: entry.method,
-    direction: entry.direction,
-    paramsType: entry.paramsType,
-    resultType: entry.resultType,
-    serialization: entry.serialization,
-    requiresInitialize: entry.requiresInitialize,
-    experimental: entry.experimental,
-  })),
-}
-
-export const PROTOCOL_DIGEST = methodMetadata.protocolDigest
 
 export function findMethod(method: string) {
   return METHOD_REGISTRY.find((entry) => entry.method === method) ?? null
@@ -159,11 +142,4 @@ function collectSchemaIssues(
       }
     }
   }
-}
-
-function protocolDigest() {
-  return crypto
-    .createHash('sha256')
-    .update(JSON.stringify({ version: PROTOCOL_VERSION, methods: METHOD_REGISTRY }))
-    .digest('hex')
 }

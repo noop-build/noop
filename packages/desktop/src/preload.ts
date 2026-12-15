@@ -236,8 +236,6 @@ const noopDesktopApi: NoopDesktopApi = {
       ) as Promise<DesktopCodexAuthStatus>,
     copyDeviceLoginUrl: () =>
       ipcRenderer.invoke('desktop:copy-codex-device-login') as Promise<void>,
-    openDeviceLogin: () =>
-      ipcRenderer.invoke('desktop:open-codex-device-login') as Promise<void>,
     popupDeviceLoginBrowsers: () =>
       ipcRenderer.invoke(
         'desktop:popup-codex-device-login-browsers'
@@ -458,8 +456,6 @@ const noopDesktopApi: NoopDesktopApi = {
     },
   },
   auth: {
-    getLoginUrl: () =>
-      ipcRenderer.invoke('desktop:get-auth-url') as Promise<string>,
     openLogin: () => ipcRenderer.invoke('desktop:open-login') as Promise<void>,
     getStatus: () =>
       ipcRenderer.invoke(
@@ -477,8 +473,6 @@ const noopDesktopApi: NoopDesktopApi = {
         ipcRenderer.removeListener('desktop:auth-status-changed', wrapped)
       }
     },
-    refreshSession: () =>
-      ipcRenderer.invoke('desktop:refresh-auth-session') as Promise<boolean>,
     signOut: () => ipcRenderer.invoke('desktop:sign-out') as Promise<void>,
   },
   workspace: {

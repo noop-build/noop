@@ -3,7 +3,6 @@ import test from 'node:test'
 import {
   buildReviewInput,
   buildReviewPrompt,
-  groupFindingsByPriority,
   parseReviewResult,
   REVIEW_DIFF_MAX_CHARS,
   REVIEW_RUBRIC,
@@ -159,9 +158,6 @@ test('parseReviewResult: clamps priority and confidence, drops malformed finding
     ]
   )
   assert.equal(result.overall_correctness, 'patch is incorrect')
-  const groups = groupFindingsByPriority(result.findings)
-  assert.equal(groups[0].length, 2)
-  assert.equal(groups[3].length, 1)
 })
 
 function fakeHost(overrides: Partial<ReviewHost> = {}) {

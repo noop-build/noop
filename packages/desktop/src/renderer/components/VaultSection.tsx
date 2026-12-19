@@ -142,7 +142,7 @@ function VaultPanel({ busy, setBusy }: { busy: boolean; setBusy(value: boolean):
       <Dialog.Description className="px-5 pb-4 text-xs leading-relaxed text-muted-foreground">
         {kind === 'env' ? 'Choose a trusted API origin. When an agent makes a request, you can allow it once or always allow that agent to use this key on this origin.'
           : kind === 'payment' ? 'Noop asks every time before filling a card in Noop Browser. You submit the payment. Noop does not store the security code.'
-          : kind === 'login' ? 'Allow an agent to fill this login once or always on the saved HTTPS site. You submit the form.'
+          : kind === 'login' ? 'Allow an agent to sign in once or always on the saved HTTPS site. Noop submits the login, then the agent can continue working.'
           : kind === 'contact' ? 'Allow an agent to read specific fields once or always. Other fields still need your approval.'
           : 'Agents can search names, hints, sites and card endings. You control access to contact details, form fills and APIs.'}
       </Dialog.Description>

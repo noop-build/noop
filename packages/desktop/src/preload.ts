@@ -523,8 +523,8 @@ const noopDesktopApi: NoopDesktopApi = {
     },
   },
   browser: {
-    automate: (input) =>
-      ipcRenderer.invoke('desktop:browser-automate', input) as Promise<unknown>,
+    automate: (input, threadId) =>
+      ipcRenderer.invoke('desktop:browser-automate', input, threadId) as Promise<unknown>,
     register: (input) =>
       ipcRenderer.invoke('desktop:browser-register', input) as Promise<void>,
     unregister: (pageId) =>

@@ -6,7 +6,7 @@ export type VaultApiAuth = 'bearer' | 'x-api-key'
 export type VaultApproval = 'deny' | 'once' | 'always'
 /** Derived by the daemon from the verified main agent, never from CLI flags. */
 export type VaultAgent = { id: string; label: string }
-export type VaultGrant = VaultAgent & { fields?: ContactField[] }
+export type VaultGrant = VaultAgent & { fields?: ContactField[]; signIn?: true }
 
 /** The Settings view. Passwords, card numbers and env values are write-only. */
 export type VaultItem = { id: string; label: string; hint: string } & (
@@ -34,7 +34,8 @@ export type VaultRequest =
   | { action: 'search'; query: string }
   | ({ caller: string; agent: VaultAgent; id: string } & (
       | { action: 'contact'; fields: string[] }
-      | { action: 'fill'; origin: string }
+      | { action: 'fill'; origin: string; threadId: string }
+      | { action: 'browser'; threadId: string; input: { operation: string; selector?: string; value?: string } }
       | { action: 'request'; method: string; path: string; body?: string }
     ))
 

@@ -679,7 +679,7 @@ export function DesktopApp() {
       void (async () => {
         try {
           const input = browserAutomationInput(toolCall)
-          const result = await window.noopDesktop.browser.automate(input)
+          const result = await window.noopDesktop.browser.automate(input, selectedThreadId)
           await workspace.respondTool(toolCall, {
             success: true,
             content: [{ type: 'text', text: JSON.stringify(result ?? null) }],
@@ -699,7 +699,7 @@ export function DesktopApp() {
         }
       })()
     }
-  }, [workspace.pendingBrowserTools, workspace.respondTool])
+  }, [workspace.pendingBrowserTools, workspace.respondTool, selectedThreadId])
 
   // Universal Fork handler: creates a SIBLING node under the source conversation's parent
   // (or directly under the Project Root Node if the source is an initial conversation).

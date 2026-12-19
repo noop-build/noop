@@ -241,6 +241,7 @@ test('Vault permissions follow the verified bot instance across chats and ignore
     const original = await identity('one')
     assert.equal(await identity('two'), original)
     assert.equal(await identity('two', ['fill', '--id', 'login', '--origin', 'https://example.test']), original)
+    assert.equal(await identity('two', ['browser', '--id', 'login', '--operation', 'snapshot']), original)
     assert.equal(await identity('two', ['contact', '--id', 'person', '--fields', 'email']), original)
     await bots.deleteBot(first.botId)
     const replacement = await create()

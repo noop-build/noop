@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import type { WebContents } from 'electron'
+import { DesktopBrowserGuestManager } from './browser-guest-manager'
 import type { VaultApproval } from '../shared/vault'
 import { VaultStore, type VaultFill } from './vault'
 
@@ -96,12 +98,14 @@ test('Login access stays with one agent, account and origin and never returns cr
   const store = open()
   const origin = 'https://accounts.example.test'
   const [login] = await store.save({ kind: 'login', label: 'Work', hint: '', origin, username: 'test-user', secret: 'private-password' })
-  const request = { action: 'fill' as const, id: login.id, agent: reports, caller: 'chat one', origin }
+  const request = { action: 'fill' as const, id: login.id, agent: reports, caller: 'chat one', threadId: 'one', origin }
   const fills: VaultFill[] = []
   let decision: VaultApproval = 'once'
   const access = {
     confirm: async (message: string, detail: string, allowAlways: boolean) => {
       assert.ok(allowAlways && message.includes(origin) && message.includes(reports.label))
+      assert.match(message, /sign in/)
+      assert.match(detail, /submit the login/)
       assert.match(detail, /test-user/)
       assert.doesNotMatch(detail, /private-password|replacement/)
       return decision
@@ -111,13 +115,22 @@ test('Login access stays with one agent, account and origin and never returns cr
       fills.push(values)
     },
   }
-  await store.request(request, access)
+  const once = await store.request(request, access)
+  assert.equal(once.submitted, true)
   decision = 'deny'
+  await assert.rejects(store.request(request, access), /declined/)
+  // A fill-only permission cannot silently authorize submitting a password.
+  const file = path.join(directory, (await readdir(directory))[0])
+  const entries = JSON.parse(storage.decryptString(await readFile(file)))
+  entries[0].item.allowedAgents = [reports]
+  await writeFile(file, storage.encryptString(JSON.stringify(entries)))
   await assert.rejects(store.request(request, access), /declined/)
   decision = 'always'
   await store.request(request, access)
   decision = 'deny'
-  const receipt = await open().request({ ...request, caller: 'chat two' }, access)
+  const receipt = await open().request({ ...request, caller: 'chat two', threadId: 'two' }, access)
+  assert.equal(receipt.submitted, true)
+  assert.match(String(receipt.next), /continue the task/)
   assert.doesNotMatch(JSON.stringify(receipt), /test-user|private-password/)
   await assert.rejects(store.request({ ...request, origin: 'https://other.example.test' }, access), /different website/)
   await assert.rejects(store.request({ ...request, agent: { ...reports, id: 'other' } }, access), /declined/)
@@ -129,6 +142,50 @@ test('Login access stays with one agent, account and origin and never returns cr
   await store.save({ ...login, secret: 'replacement' })
   decision = 'deny'
   await assert.rejects(store.request(request, access), /declined/)
+})
+
+test('Only the initiating chat can continue in its signed-in tab, and a payment never unlocks it', async () => {
+  const manager = new DesktopBrowserGuestManager()
+  const origin = 'https://accounts.example.test'
+  const owner = { id: 1 } as WebContents
+  let url = origin + '/login'
+  const guest = {
+    hostWebContents: owner,
+    isDestroyed: () => false,
+    isLoadingMainFrame: () => false,
+    getURL: () => url,
+    executeJavaScriptInIsolatedWorld: async () => true,
+    executeJavaScript: async () => 'Reports',
+  } as unknown as WebContents
+  const register = (id: string, contents: WebContents) => {
+    manager['guests'].set(id, { ownerId: owner.id, profileId: 'default', contents })
+    manager.setActive(owner, id)
+  }
+  register('reports', guest)
+  const request = { action: 'fill', agent: reports, id: 'work', threadId: 'one', caller: 'chat one', origin } as const
+  const browser = { ...request, action: 'browser', input: { operation: 'read' } } as const
+  const read = () => manager.automate(browser.input, browser.threadId, browser)
+  await assert.rejects(read(), /active Noop Browser tab/)
+  const login = manager.prepareVaultFill(origin, request)({ kind: 'login', username: 'test-user', password: 'private' })
+  await assert.rejects(manager.automate({ operation: 'screenshot' }, 'one'), /under user control/)
+  await login
+  assert.deepEqual(await read(), { text: 'Reports' })
+  await assert.rejects(manager.automate(browser.input, 'two'), /original chat/)
+  assert.throws(() => manager.prepareVaultFill(origin, { ...request, threadId: 'two' }), /another chat/)
+  await assert.rejects(manager.automate(browser.input, 'one', { ...browser, agent: { ...reports, id: 'other' } }), /active Noop Browser tab/)
+  url = 'https://other.example.test/'
+  await assert.rejects(read(), /HTTPS site/)
+  url = origin + '/reports'
+  register('other', { ...guest } as WebContents)
+  await assert.rejects(read(), /active Noop Browser tab/)
+  manager.setActive(owner, 'reports')
+  manager.endVaultLogin(request.id, reports.id)
+  await assert.rejects(read(), /under user control/)
+  manager.setActive(owner, 'other')
+  const pending = manager.prepareVaultFill(origin, request)
+  await manager.prepareVaultFill(origin, request)({ kind: 'payment', number: '4242424242424242', expiry: '12/31' })
+  await assert.rejects(pending({ kind: 'login', username: 'test-user', password: 'private' }), /page changed/)
+  await assert.rejects(manager.automate({ operation: 'keyboard', key: 'Enter' }, 'one'), /under user control/)
 })
 
 test('Payment fills always require a fresh one-time approval', async t => {
@@ -155,11 +212,13 @@ test('Payment fills always require a fresh one-time approval', async t => {
       fills.push(values)
     },
   }
-  const request = { action: 'fill', id: card.id, agent: reports, origin, caller: 'test' } as const
+  const request = { action: 'fill', id: card.id, agent: reports, threadId: 'test', origin, caller: 'test' } as const
   await assert.rejects(store.request({ ...request, id: login.id }, access), /different website/)
   await assert.rejects(store.request({ ...request, origin: 'http://checkout.example.test' }, access), /HTTPS/)
   const result = await store.request(request, access)
   assert.equal(result.filled, true)
+  assert.equal(result.submitted, false)
+  assert.match(String(result.next), /Stop here/)
   assert.doesNotMatch(JSON.stringify(result), /42424242|12\/31/)
   await assert.rejects(store.request(request, access), /declined/)
   await assert.rejects(store.request(request, { ...access, confirm: async () => 'always' }), /declined/)

@@ -5,6 +5,7 @@ import type { DownloadItem, Session, WebContents } from 'electron'
 import { app, clipboard, shell, webContents } from 'electron'
 import { fillVaultPage } from './vault-fill'
 import type { VaultFill } from './vault'
+import type { VaultRequest } from '../shared/vault'
 import type {
   DesktopBrowserDownload,
 } from '../shared/desktop-api'
@@ -44,23 +45,41 @@ export class DesktopBrowserGuestManager {
   private activePageId: string | null = null
   private readonly certificateGrants = new Set<string>()
   private readonly userOnly = new WeakSet<WebContents>()
+  private readonly vaultLogins = new WeakMap<WebContents, { origin: string; threadId: string; id: string; agentId: string }>()
 
-  prepareVaultFill(origin: string) {
+  endVaultLogin(id?: string, agentId?: string) {
+    for (const { contents } of this.guests.values()) {
+      const login = this.vaultLogins.get(contents)
+      if (!login || (id && id !== login.id) || (agentId && agentId !== login.agentId)) continue
+      this.vaultLogins.delete(contents)
+      this.userOnly.add(contents)
+    }
+  }
+
+  prepareVaultFill(origin: string, request: Extract<VaultRequest, { action: 'fill' }>) {
     const pageId = this.activePageId
     const guest = pageId && this.guests.get(pageId)?.contents
     if (!pageId || !guest || guest.isDestroyed() || this.certificateGrants.has(pageId) ||
         !guest.getURL() || new URL(guest.getURL()).origin !== origin) {
       throw new Error('Open the specified HTTPS site in the active Noop Browser tab before filling.')
     }
+    if (this.userOnly.has(guest)) throw new Error('This Vault tab is under user control.')
+    const previous = this.vaultLogins.get(guest)
+    if (previous && previous.threadId !== request.threadId) throw new Error('This Vault tab belongs to another chat.')
     const url = guest.getURL()
     return async (values: VaultFill) => {
-      if (this.activePageId !== pageId || this.guests.get(pageId)?.contents !== guest ||
+      if (this.userOnly.has(guest) || this.vaultLogins.get(guest) !== previous ||
+          this.activePageId !== pageId || this.guests.get(pageId)?.contents !== guest ||
           this.certificateGrants.has(pageId) || guest.isDestroyed() || guest.getURL() !== url) {
         throw new Error('The active page changed. No details were filled.')
       }
       // Block agent input and screenshots before putting credentials into the DOM.
       this.userOnly.add(guest)
+      if (values.kind === 'login') {
+        this.vaultLogins.set(guest, { origin, threadId: request.threadId, id: request.id, agentId: request.agent.id })
+      }
       await fillVaultPage(guest, origin, values)
+      if (values.kind === 'login' && this.vaultLogins.has(guest)) this.userOnly.delete(guest)
     }
   }
 
@@ -117,32 +136,54 @@ export class DesktopBrowserGuestManager {
     this.activePageId = pageId
   }
 
-  async automate(input: unknown) {
+  async automate(input: unknown, threadId: string | null, request?: Extract<VaultRequest, { action: 'browser' }>) {
     const automation = normalizeBrowserAutomationInput(input)
-    const registered = this.activePageId
-      ? this.guests.get(this.activePageId)
-      : undefined
-    if (!registered || registered.contents.isDestroyed()) {
+    const pageId = this.activePageId
+    const registered = pageId && this.guests.get(pageId)
+    if (!pageId || !registered || registered.contents.isDestroyed()) {
       throw new Error('No active Desktop browser page is available.')
     }
     const guest = registered.contents
     if (this.userOnly.has(guest)) {
       throw new Error('This Vault tab is under user control. Open another tab to resume automation.')
     }
+    const login = this.vaultLogins.get(guest)
+    if (request && (!login || login.id !== request.id || login.agentId !== request.agent.id)) {
+      throw new Error('Return to the active Noop Browser tab signed in with this login.')
+    }
+    if (login) {
+      if (login.threadId !== threadId || new URL(guest.getURL()).origin !== login.origin || this.certificateGrants.has(pageId)) {
+        throw new Error('This sign-in is limited to its original chat and HTTPS site.')
+      }
+      const ready = await guest.executeJavaScriptInIsolatedWorld(1001, [{
+        code: `!Array.from(document.querySelectorAll('input[autocomplete~="one-time-code" i],input[name="captcha" i],iframe[title*="captcha challenge" i]')).some(node => node.getClientRects().length)`,
+      }]).catch(() => false)
+      if (this.userOnly.has(guest) || this.activePageId !== pageId || this.vaultLogins.get(guest) !== login) {
+        throw new Error('The active Vault tab changed.')
+      }
+      if (ready !== true) {
+        throw new Error('Wait for the user to finish verification in Noop Browser. Do not enter codes or retry sign-in.')
+      }
+    }
+    // WebContents can defer script execution across a navigation. Check again in the target document.
+    const evaluate = (code: string) => guest.executeJavaScript(login
+      ? `if (location.origin !== ${JSON.stringify(login.origin)}) throw new Error("The signed-in page changed."); ${code}`
+      : code, true)
     if (automation.operation === 'navigate') {
+      if (login && new URL(automation.url).origin !== login.origin) throw new Error('This sign-in is limited to the saved site.')
       await guest.loadURL(automation.url)
       return { url: guest.getURL() }
     }
     if (automation.operation === 'snapshot') {
-      return await guest.executeJavaScript(`(() => Array.from(document.querySelectorAll('a,button,input,textarea,select,[role]')).slice(0,200).map((node, index) => ({ index, tag: node.tagName.toLowerCase(), role: node.getAttribute('role'), name: (node.getAttribute('aria-label') || node.textContent || node.getAttribute('placeholder') || '').trim().slice(0,200), selector: node.id ? '#' + CSS.escape(node.id) : node.tagName.toLowerCase() + ':nth-of-type(' + (Array.from(node.parentElement?.children || []).filter(item => item.tagName === node.tagName).indexOf(node) + 1) + ')' })))()`, true)
+      return await evaluate(`(() => Array.from(document.querySelectorAll('a,button,input,textarea,select,[role]')).slice(0,200).map((node, index) => ({ index, tag: node.tagName.toLowerCase(), role: node.getAttribute('role'), name: (node.getAttribute('aria-label') || node.textContent || node.getAttribute('placeholder') || '').trim().slice(0,200), selector: node.id ? '#' + CSS.escape(node.id) : node.tagName.toLowerCase() + ':nth-of-type(' + (Array.from(node.parentElement?.children || []).filter(item => item.tagName === node.tagName).indexOf(node) + 1) + ')' })))()`)
     }
     if (automation.operation === 'click') {
-      const clicked = await guest.executeJavaScript(`(() => { const node = document.querySelector(${JSON.stringify(automation.selector)}); if (!(node instanceof HTMLElement)) return false; node.click(); return true })()`, true)
+      const clicked = await evaluate(`(() => { const node = document.querySelector(${JSON.stringify(automation.selector)}); if (!(node instanceof HTMLElement)) return false; node.click(); return true })()`)
       if (!clicked) throw new Error('Browser click target was not found.')
       return { clicked: true }
     }
     if (automation.operation === 'fill') {
-      const filled = await guest.executeJavaScript(`(() => { const node = document.querySelector(${JSON.stringify(automation.selector)}); if (!(node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement)) return false; const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(node), 'value')?.set; setter?.call(node, ${JSON.stringify(automation.value)}); node.dispatchEvent(new Event('input', { bubbles: true })); node.dispatchEvent(new Event('change', { bubbles: true })); return true })()`, true)
+      const filled = await evaluate(`(() => { const node = document.querySelector(${JSON.stringify(automation.selector)}); if (!(node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement)) return false; const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(node), 'value')?.set; setter?.call(node, ${JSON.stringify(automation.value)}); node.dispatchEvent(new Event('input', { bubbles: true })); node.dispatchEvent(new Event('change', { bubbles: true })); return true })()`)
       if (!filled) throw new Error('Browser fill target was not found.')
       return { filled: true }
     }
@@ -152,14 +193,13 @@ export class DesktopBrowserGuestManager {
       return { key: automation.key }
     }
     if (automation.operation === 'scroll') {
-      await guest.executeJavaScript(
-        `window.scrollBy(${automation.x}, ${automation.y})`,
-        true
+      await evaluate(
+        `window.scrollBy(${automation.x}, ${automation.y})`
       )
       return { x: automation.x, y: automation.y }
     }
     if (automation.operation === 'read') {
-      const text = await guest.executeJavaScript(`(() => { const node = ${automation.selector ? `document.querySelector(${JSON.stringify(automation.selector)})` : 'document.body'}; return node?.textContent || '' })()`, true)
+      const text = await evaluate(`(() => { const node = ${automation.selector ? `document.querySelector(${JSON.stringify(automation.selector)})` : 'document.body'}; return node?.textContent || '' })()`)
       return { text: redactBrowserText(text, 20_000) }
     }
     if (automation.operation === 'screenshot') {

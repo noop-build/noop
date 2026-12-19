@@ -533,7 +533,7 @@ export type NoopDesktopApi = {
     ): () => void
   }
   browser: {
-    automate(input: DesktopBrowserAutomationInput): Promise<unknown>
+    automate(input: DesktopBrowserAutomationInput, threadId: string | null): Promise<unknown>
     register(input: {
       pageId: string
       webContentsId: number

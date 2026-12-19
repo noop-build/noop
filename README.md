@@ -98,10 +98,15 @@ a cheap model.
   item's Vault entry. **Payment cards always require approval for each fill.**
 
   Saved access to a login covers only that account on its exact HTTPS origin.
-  Changing the site, username or password clears access. Filling works on
-  standard top-level forms in the active Noop Browser tab. You submit the
-  form. For contacts, agents can read only the approved fields. Editing a
-  field clears access to that field.
+  Changing the site, username or password clears access. With either approval,
+  Noop submits a recognized sign-in form in the active Noop Browser tab. The
+  form must use HTTPS POST to the same origin. The initiating chat can
+  continue in the same tab on that site using `noop-orch vault browser`.
+  Revoking access stops automation in that tab. It does not sign you out of
+  the site. You handle extra verification and unsupported forms. For cards,
+  Noop only fills the details and leaves the tab under your control. You
+  submit the payment. For contacts, agents can read only the approved
+  fields. Editing a field clears access to that field.
 
   To use an API key, set a trusted HTTPS origin and choose Bearer or X-API-Key.
   Leave the origin blank to disable API calls. Saved permission covers GET

@@ -2289,17 +2289,23 @@ function registerIpcHandlers() {
     await vault.copyEnv(id, value => clipboard.writeText(value))
     return true
   })
-  ipcMain.handle('desktop:vault-save', (event, draft: VaultDraft) => {
+  ipcMain.handle('desktop:vault-save', async (event, draft: VaultDraft) => {
     assertTrustedSender(event)
-    return vault.save(draft)
+    const items = await vault.save(draft)
+    if (draft.kind === 'login' && draft.id) desktopBrowserGuests.endVaultLogin(draft.id)
+    return items
   })
-  ipcMain.handle('desktop:vault-remove', (event, id: string) => {
+  ipcMain.handle('desktop:vault-remove', async (event, id: string) => {
     assertTrustedSender(event)
-    return vault.remove(id)
+    const items = await vault.remove(id)
+    desktopBrowserGuests.endVaultLogin(id)
+    return items
   })
-  ipcMain.handle('desktop:vault-revoke', (event, id: string, agentId: string) => {
+  ipcMain.handle('desktop:vault-revoke', async (event, id: string, agentId: string) => {
     assertTrustedSender(event)
-    return vault.revoke(id, agentId)
+    const items = await vault.revoke(id, agentId)
+    desktopBrowserGuests.endVaultLogin(id, agentId)
+    return items
   })
   // ---- model catalog IPC ----
   ipcMain.handle('desktop:models-list', (event, params: unknown) => {
@@ -2328,9 +2334,9 @@ function registerIpcHandlers() {
           : null
     }
   })
-  ipcMain.handle('desktop:browser-automate', async (event, input: unknown) => {
+  ipcMain.handle('desktop:browser-automate', async (event, input: unknown, threadId: string | null) => {
     assertTrustedSender(event)
-    return await desktopBrowserGuests.automate(input)
+    return await desktopBrowserGuests.automate(input, threadId)
   })
   ipcMain.handle('desktop:browser-register', (event, input: unknown) => {
     assertTrustedSender(event)
@@ -3993,7 +3999,12 @@ async function bootstrap() {
   registerIpcHandlers()
   createMainWindow()
   if (nativeAuth) {
+    let vaultOwner = nativeAuth.getStatus().user?.id
     nativeAuth.onStatusChange((status) => {
+      if (status.user?.id !== vaultOwner) {
+        desktopBrowserGuests.endVaultLogin()
+        vaultOwner = status.user?.id
+      }
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('desktop:auth-status-changed', status)
       }
@@ -4181,7 +4192,8 @@ function connectAppServer() {
     onConnected: async (client, reconnect) => {
       client.onVaultRequest = request => vault.request(request, {
         confirm: confirmVaultAccess,
-        prepareFill: origin => desktopBrowserGuests.prepareVaultFill(origin),
+        prepareFill: (origin, owner) => desktopBrowserGuests.prepareVaultFill(origin, owner),
+        browser: owner => desktopBrowserGuests.automate(owner.input, owner.threadId, owner),
       })
       client.on('bot/changed', (snapshot) => publishBots(snapshot))
       client.on('memory/event', (memoryEvent) => {

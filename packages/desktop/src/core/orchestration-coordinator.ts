@@ -873,14 +873,22 @@ export class DesktopOrchestrationCoordinator {
         if (action === 'contact') {
           return vault({ action, caller, agent, id, fields: requireFlag(flags, 'fields').split(',').map(field => field.trim()) })
         }
-        if (action === 'fill') return vault({ action, caller, agent, id, origin: requireFlag(flags, 'origin') })
+        if (action === 'fill') return vault({ action, caller, agent, id, threadId, origin: requireFlag(flags, 'origin') })
+        if (action === 'browser') {
+          const operation = requireFlag(flags, 'operation')
+          if (!['snapshot', 'read', 'click', 'fill'].includes(operation)) throw new Error('Use snapshot, read, click or fill.')
+          return vault({
+            action, caller, agent, id, threadId,
+            input: { operation, selector: optionalFlag(flags, 'selector'), value: operation === 'fill' ? requireFlag(flags, 'value') : undefined },
+          })
+        }
         if (action === 'request') {
           return vault({
             action, caller, agent, id, method: requireFlag(flags, 'method'), path: requireFlag(flags, 'path'),
             body: optionalFlag(flags, 'body'),
           })
         }
-        throw new Error('Usage: noop-orch vault search|contact|fill|request. See noop-orch help.')
+        throw new Error('Usage: noop-orch vault search|contact|fill|browser|request. See noop-orch help.')
       }
       case 'usage': {
         if (args[0] !== 'claude') throw new Error('Usage: noop-orch usage claude')

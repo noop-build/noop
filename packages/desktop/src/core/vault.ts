@@ -16,7 +16,8 @@ export type VaultFill =
 
 type VaultAccess = {
   confirm(message: string, detail: string, allowAlways: boolean): Promise<VaultApproval>
-  prepareFill(origin: string): (values: VaultFill) => Promise<void>
+  prepareFill(origin: string, request: Extract<VaultRequest, { action: 'fill' }>): (values: VaultFill) => Promise<void>
+  browser?(request: Extract<VaultRequest, { action: 'browser' }>): Promise<unknown>
 }
 
 function website(value: string) {
@@ -150,8 +151,16 @@ export class VaultStore {
       throw error
     }
     try {
-      const entries = JSON.parse(this.storage.decryptString(bytes))
-      if (Array.isArray(entries)) return entries
+      const entries: Entry[] = JSON.parse(this.storage.decryptString(bytes))
+      if (Array.isArray(entries)) {
+        for (const { item } of entries) {
+          // Permission to fill a password alone never authorizes submitting it.
+          if (item.kind === 'login' && item.allowedAgents) {
+            item.allowedAgents = item.allowedAgents.filter(grant => grant.signIn === true)
+          }
+        }
+        return entries
+      }
     } catch {
       // Decryption and JSON errors must never include stored values.
     }
@@ -236,9 +245,11 @@ export class VaultStore {
       if (saved && (item.kind !== 'contact' || fields?.every(field => saved.fields?.includes(field)))) return
       const decision = await access.confirm(message, `Requested by ${request.caller}\n\n${detail}`, item.kind !== 'payment')
       if (decision === 'always' && item.kind !== 'payment') {
-        const grant = fields
-          ? { ...agent, fields: CONTACT_FIELDS.filter(field => fields.includes(field) || saved?.fields?.includes(field)) }
-          : agent
+        const grant = {
+          ...agent,
+          ...(item.kind === 'login' && { signIn: true as const }),
+          ...(fields && { fields: CONTACT_FIELDS.filter(field => fields.includes(field) || saved?.fields?.includes(field)) }),
+        }
         const others = item.allowedAgents?.filter(existing => existing.id !== agent.id) ?? []
         await this.#change(item.id, current => {
           checkUnchanged(current)
@@ -263,23 +274,31 @@ export class VaultStore {
     if (request.action === 'request' && item.kind === 'env' && secret) {
       return requestVaultApi(item, secret, request, confirm)
     }
+    if (request.action === 'browser' && item.kind === 'login' && secret && access.browser) {
+      const result = await access.browser(request)
+      if (JSON.stringify(result)?.includes(JSON.stringify(secret).slice(1, -1))) {
+        throw new Error('Noop withheld a page result containing the password.')
+      }
+      return { result }
+    }
     if (request.action === 'fill' && secret && (item.kind === 'payment' || item.kind === 'login')) {
       const { origin } = website(text(request.origin, 2048))
       if (item.kind === 'login' && origin !== item.origin) throw new Error('This login belongs to a different website.')
-      const fill = access.prepareFill(origin)
-      const payment = item.kind === 'payment'
-      if (payment) {
+      const fill = access.prepareFill(origin, request)
+      if (item.kind === 'payment') {
         await confirm(`Fill card ending in ${item.last4} on ${origin}?`,
           `“${item.label}” · The website can read the filled values. Only you should submit payment.`)
-      } else {
-        await confirm(`Allow ${agent.label} to fill “${item.label}” on ${origin}?`,
-          `Always allow lets this agent fill the login for ${item.username} on this site again without asking. ` +
-          'The website can read the filled values. Noop will not submit the form. Revoke access in Settings → Vault.')
+        await fill({ kind: 'payment', number: secret, expiry: item.expiry })
+        return { filled: true, submitted: false, origin, next: 'Stop here. Only the user can submit payment.' }
       }
-      await fill(payment
-        ? { kind: 'payment', number: secret, expiry: item.expiry }
-        : { kind: 'login', username: item.username, password: secret })
-      return { filled: true, origin, next: 'Stop here. The user controls this tab and submits the form.' }
+      await confirm(`Allow ${agent.label} to sign in to ${origin} using “${item.label}”?`,
+        `Noop will submit the login for ${item.username}. The agent can continue working in the signed-in tab. ` +
+        'Always allow lets this agent sign in again without asking. Revoke access in Settings → Vault.')
+      await fill({ kind: 'login', username: item.username, password: secret })
+      return {
+        filled: true, submitted: true, origin,
+        next: `Check the sign-in result with noop-orch vault browser --id ${item.id} --operation snapshot and continue the task. For verification or a failed login, ask the user to take over. Do not resubmit.`,
+      }
     }
     throw new Error('That action is not available for this item. Vault cannot reveal secret values.')
   }

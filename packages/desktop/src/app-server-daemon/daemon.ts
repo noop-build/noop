@@ -233,10 +233,19 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
     onWarning: (warning) => broadcast('ai-memory/changed', { warning }),
     ...options.aiMemory,
   })
-  const orchestration = new OrchestrationHost({
+  const schedules = new DailyMessages(
+    stateDirectory,
+    (method, params) => method === 'turn/start'
+      ? orchestration.coordinator.withUserTurn(String(params.threadId), () => internalCall(method, params))
+      : internalCall(method, params),
+    async id => Boolean((await sidebar.get()).archivedThreadIds[id])
+  )
+  await schedules.load()
+  const orchestration: OrchestrationHost = new OrchestrationHost({
     home,
     stateDirectory,
     bots,
+    schedules,
     sidebar,
     sidebarChanged: (state) => broadcast('sidebar/changed', state),
     broadcast,
@@ -252,14 +261,6 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
     ...(options.userInputGraceMs !== undefined ? { userInputGraceMs: options.userInputGraceMs } : {}),
   })
   await orchestration.initialize()
-  const schedules = new DailyMessages(
-    stateDirectory,
-    (method, params) => method === 'turn/start'
-      ? orchestration.coordinator.withUserTurn(String(params.threadId), () => internalCall(method, params))
-      : internalCall(method, params),
-    async id => Boolean((await sidebar.get()).archivedThreadIds[id])
-  )
-  await schedules.load()
 
   // ---- host MCP servers: the list file, the credentials Desktop sends, the relay ----
 

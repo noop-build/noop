@@ -65,8 +65,7 @@ export const MUTATING_CLI_COMMANDS = new Set([
 export function isMutatingCliCommand(command: string, args: string[], flags: CliFlags): boolean {
   if (flags.help === true) return false
   if (MUTATING_CLI_COMMANDS.has(command)) return true
-  // `memory list` only reads.
-  if (command === 'memory') return args[0] !== 'list'
+  if (command === 'memory' || command === 'schedule') return args[0] !== 'list'
   // `labels` without `--set` only reads.
   if (command === 'labels') return flags.set !== undefined
   // `intro` without `--set` only reads.

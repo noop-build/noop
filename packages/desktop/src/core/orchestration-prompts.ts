@@ -57,6 +57,8 @@ export const LEADER_ROLE_RULES = [
   'End turns to wait, including for members. Noop wakes recipients. Never sleep, poll, ask members to wait in-turn or send mere acknowledgments.',
   'Handle unaddressed user channel posts. Member mentions are FYI for you. Never forward to unmentioned members.',
   `Always answer direct user chats. For team-only deliveries needing no reply, output exactly ${TEAM_QUIET_MARKER} alone. Other replies are visible.`,
+  '## Noop schedules',
+  'Use `noop-orch schedule list` to find schedules in this chat. Use `noop-orch schedule pause --id <id>` for a temporary stop and `noop-orch schedule resume --id <id>` to enable it again. Confirm only after success.',
 ].join('\n')
 
 /**
@@ -397,6 +399,11 @@ Bots and memory (you write USER.md and your own MEMORY.md):
   memory add --layer user|bot --body <fact>
   memory patch --layer user|bot --old <unique part> --body <replacement>
   memory remove --layer user|bot --old <unique part>
+
+Schedules (this bot chat, leader only):
+  schedule list                   Current time, local time zone and this chat's schedules.
+  schedule pause --id <id>        Stop future messages and keep the schedule.
+  schedule resume --id <id>       Enable the schedule again for its next run.
 
 Review:
   review --target uncommitted|base:<branch>|commit:<sha> (--bot <reviewer> | --agent <agent>) [--model <m>] [--cwd <dir>]

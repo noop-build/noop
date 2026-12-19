@@ -83,6 +83,8 @@ a cheap model.
   bot on a different agent. The bot you talk to leads the team and gives you
   the final answer. Each team appears under Groups, with a channel you can
   post in.
+- **Schedules.** Select **Pause** or **Resume** on a daily message in Schedules,
+  or ask the bot in the same chat. Pausing keeps the message and its timing.
 - **Repository work.** A team member running inside the repository makes the
   code changes. By default it works in its own git worktree on a new branch,
   so your checkout stays untouched. Noop never merges or deletes that branch.

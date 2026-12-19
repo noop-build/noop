@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
+import { DailyMessages } from '../app-server-daemon/schedules'
 import { DesktopBotService } from './bots'
 import { DesktopOrchestrationCoordinator, LOOP_GUARD_LIMIT } from './orchestration-coordinator'
 import { formatLeaderNextStep } from './orchestration-prompts'
@@ -43,7 +44,9 @@ async function createTeamHarness() {
   let launches = 0
   const coordinator = new DesktopOrchestrationCoordinator({ stateDirectory, onChange: () => undefined, userInputGraceMs: 0 })
   coordinator.setBots(bots)
+  const schedules = new DailyMessages(stateDirectory, async () => ({}), async () => false)
   coordinator.setHooks({
+    schedules,
     async launchWorkerSession({ prompt, instructions }) {
       launches += 1
       const threadId = `member-${launches}`
@@ -106,6 +109,7 @@ async function createTeamHarness() {
     dir,
     root,
     bots,
+    schedules,
     coordinator,
     threads,
     interrupted,
@@ -123,6 +127,20 @@ async function createTeamHarness() {
     },
   }
 }
+
+test('a bot can pause and resume a daily schedule only in its own chat', async t => {
+  const h = await createTeamHarness()
+  t.after(() => h.dispose())
+  const [original] = await h.schedules.save({ threadId: 'lead', time: '10:00', text: 'Review training', enabled: true })
+  const flags = { id: original.id }
+  const schedule = (action: string) => h.cli('thread:lead', 'schedule', flags, [action])
+  await h.bots.setThreadBot('other', 'noop')
+  await assert.rejects(h.cli('thread:other', 'schedule', flags, ['pause']), /not found in this chat/)
+  assert.equal((await schedule('pause')).enabled, false)
+  assert.deepEqual((await schedule('list')).rows, [{ ...original, enabled: false }])
+  await schedule('resume')
+  assert.deepEqual((await schedule('list')).rows, [original])
+})
 
 test('recruit starts a team of bots; the real CLI and skill speak the new commands', async () => {
   const h = await createTeamHarness()

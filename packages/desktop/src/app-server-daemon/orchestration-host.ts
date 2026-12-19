@@ -15,6 +15,7 @@ import { createAgentProtocolReviewHost, resolveReviewCwd, runReview, type Review
 import type { SidebarState, SidebarStore } from '../core/sidebar-store'
 import { DesktopThreadRecapService } from '../core/thread-recap-service'
 import type { AppServerDaemonNotification, AppServerDaemonNotifications, HostContext } from './protocol'
+import type { DailyMessages } from './schedules'
 import { watchWithRetry, type EventWatchInput } from './watch-retry'
 
 /** One Agent Protocol call on the daemon's own connection to the runtime; protocol errors throw. */
@@ -150,6 +151,7 @@ export class OrchestrationHost {
   #hooks(): OrchestrationActionHooks {
     const deps = this.#deps
     return {
+      schedules: deps.schedules,
       launchWorkerSession: async ({ projectId, cwd, accountRef, modelRef, prompt, idempotencyKey, watch, instructions, harnessConfig, aiMemoryEnv }) => {
         // Only Codex dispatches come without an accountRef; the runtime refuses a Codex thread without one.
         const resolvedAccountRef = accountRef ?? this.#host()?.codexDefaultAccountRef ?? null
@@ -383,6 +385,7 @@ export type OrchestrationHostDeps = {
   home: NoopHome
   stateDirectory: string
   bots: DesktopBotService
+  schedules: DailyMessages
   sidebar: SidebarStore
   /** Tells every client about a sidebar change the coordinator made (a pinned title). */
   sidebarChanged(state: SidebarState): void

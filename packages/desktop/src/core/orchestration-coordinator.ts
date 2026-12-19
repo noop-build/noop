@@ -14,6 +14,7 @@ import type {
   TeamPartyStatus,
 } from '@noop-build/agent-runtime-contracts' with { 'resolution-mode': 'import' }
 import { isDesktopLocalAgentId, type DesktopLocalAgentId } from '../shared/local-agents'
+import type { DailyMessage, MessageDraft } from '../shared/schedules'
 import {
   CLI_LISTED_MODEL_AGENT_IDS,
   getAgentCliModelChoices,
@@ -81,6 +82,10 @@ export const LIMIT_RESET_UNKNOWN = 'unknown'
 export type OrchestrationTurnStatus = 'completed' | 'failed' | 'interrupted' | 'cancelled'
 
 export type OrchestrationActionHooks = {
+  schedules?: {
+    list(): DailyMessage[]
+    save(draft: MessageDraft): Promise<DailyMessage[]>
+  }
   /** Starts a new thread and, when `prompt` is set, its first turn. With `watch`, main observes its turns before the first one starts. */
   launchWorkerSession(input: {
     /** The project the thread belongs to: the bot's own project, a member in a work folder included. */
@@ -838,6 +843,8 @@ export class DesktopOrchestrationCoordinator {
         return await this.#handoffCommand(flags)
       case 'memory':
         return await this.#memory(args[0] ?? '', flags)
+      case 'schedule':
+        return await this.#schedule(args[0], flags)
       case 'review':
         return await this.#review(flags, callerCwd)
       default:
@@ -893,6 +900,23 @@ export class DesktopOrchestrationCoordinator {
   }
 
   // ---- commands ----
+
+  async #schedule(action: string, flags: CliFlags): Promise<Receipt> {
+    const caller = this.#caller(flags)
+    this.#assertLeader(caller, 'manage schedules')
+    const schedules = this.#requireHooks().schedules
+    if (!schedules || !caller.botId) throw new Error('Schedules require a Noop bot chat.')
+    const rows = schedules.list().filter(row => row.threadId === caller.threadId)
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+    if (action === 'list') return { now: now(), timeZone, rows }
+    if (action !== 'pause' && action !== 'resume') throw new Error('Usage: noop-orch schedule list|pause|resume. See noop-orch help.')
+    const id = requireFlag(flags, 'id')
+    const row = rows.find(schedule => schedule.id === id)
+    if (!row) throw new Error('Schedule not found in this chat.')
+    const enabled = action === 'resume'
+    await schedules.save({ ...row, enabled })
+    return { id, enabled, time: row.time, timeZone }
+  }
 
   async #botsCommand(flags: CliFlags): Promise<Receipt> {
     const caller = this.#caller(flags)

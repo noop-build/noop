@@ -1,4 +1,4 @@
-export const VAULT_KINDS = ['login', 'payment', 'contact', 'env'] as const
+export const VAULT_KINDS = ['login', 'passkey', 'payment', 'contact', 'env'] as const
 export type VaultKind = (typeof VAULT_KINDS)[number]
 export const CONTACT_FIELDS = ['name', 'email', 'phone', 'address'] as const
 export type ContactField = (typeof CONTACT_FIELDS)[number]
@@ -8,9 +8,10 @@ export type VaultApproval = 'deny' | 'once' | 'always'
 export type VaultAgent = { id: string; label: string }
 export type VaultGrant = VaultAgent & { fields?: ContactField[]; signIn?: true }
 
-/** The Settings view. Passwords, card numbers and env values are write-only. */
+/** The Settings view excludes passwords, TOTP keys and codes, card numbers and env values. */
 export type VaultItem = { id: string; label: string; hint: string } & (
-  | { kind: 'login'; origin: string; username: string; allowedAgents?: VaultGrant[] }
+  | { kind: 'login'; origin: string; username: string; allowedAgents?: VaultGrant[]; hasTotp?: boolean; totpAllowedAgents?: VaultAgent[] }
+  | { kind: 'passkey'; origin: string; signInUrl: string }
   | { kind: 'payment'; last4: string; expiry: string }
   | ({ kind: 'contact'; allowedAgents?: VaultGrant[] } & Record<ContactField, string>)
   | { kind: 'env'; origin?: string; auth?: VaultApiAuth; allowedAgents?: VaultGrant[] }
@@ -24,6 +25,9 @@ export type VaultDraft = {
   origin?: string
   auth?: VaultApiAuth
   username?: string
+  signInUrl?: string
+  totp?: string
+  removeTotp?: boolean
   expiry?: string
   /** Empty when keeping an existing password, card number or env value. */
   secret?: string
@@ -35,6 +39,7 @@ export type VaultRequest =
   | ({ caller: string; agent: VaultAgent; id: string } & (
       | { action: 'contact'; fields: string[] }
       | { action: 'fill'; origin: string; threadId: string }
+      | { action: 'passkey'; threadId: string }
       | { action: 'browser'; threadId: string; input: { operation: string; selector?: string; value?: string } }
       | { action: 'request'; method: string; path: string; body?: string }
     ))

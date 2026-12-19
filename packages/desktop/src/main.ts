@@ -79,6 +79,7 @@ import {
 } from './core/copilot-account-manager'
 import { AgentApiKeyStore, withAgentApiKeys } from './core/agent-api-key-store'
 import { VaultStore } from './core/vault'
+import { VaultPasskeyBrowser } from './core/vault-passkey'
 import type { VaultApproval, VaultDraft } from './shared/vault'
 import { HostMcpError } from './core/mcp-servers/errors'
 import { defaultBotName } from './core/bots/default-bot-name'
@@ -396,6 +397,7 @@ function sanitizeModelsListParams(input: unknown): ModelsListParams {
 let copilotAccountManager: DesktopCopilotAccountManager | null = null
 let agentApiKeys: AgentApiKeyStore | null = null
 let vault: VaultStore
+const passkeyBrowser = new VaultPasskeyBrowser()
 let hostMcp: HostMcpService | null = null
 /** The last readiness check per agent; in memory only, shown on the agent rows. */
 const agentReadiness = new Map<DesktopLocalAgentId, DesktopAgentReadiness>()
@@ -2293,17 +2295,19 @@ function registerIpcHandlers() {
     assertTrustedSender(event)
     const items = await vault.save(draft)
     if (draft.kind === 'login' && draft.id) desktopBrowserGuests.endVaultLogin(draft.id)
+    if (draft.kind === 'passkey' && draft.id) await passkeyBrowser.end(draft.id)
     return items
   })
   ipcMain.handle('desktop:vault-remove', async (event, id: string) => {
     assertTrustedSender(event)
     const items = await vault.remove(id)
     desktopBrowserGuests.endVaultLogin(id)
+    await passkeyBrowser.end(id)
     return items
   })
-  ipcMain.handle('desktop:vault-revoke', async (event, id: string, agentId: string) => {
+  ipcMain.handle('desktop:vault-revoke', async (event, id: string, agentId: string, scope?: 'totp') => {
     assertTrustedSender(event)
-    const items = await vault.revoke(id, agentId)
+    const items = await vault.revoke(id, agentId, scope)
     desktopBrowserGuests.endVaultLogin(id, agentId)
     return items
   })
@@ -4003,6 +4007,7 @@ async function bootstrap() {
     nativeAuth.onStatusChange((status) => {
       if (status.user?.id !== vaultOwner) {
         desktopBrowserGuests.endVaultLogin()
+        void passkeyBrowser.end()
         vaultOwner = status.user?.id
       }
       if (mainWindow && !mainWindow.isDestroyed()) {
@@ -4090,6 +4095,7 @@ app.on('before-quit', (event) => {
 })
 
 async function stopDesktopRuntimeGraph() {
+  await passkeyBrowser.end()
   modelCatalog.dispose()
   for (const sub of cloudAgentProtocolSubscriptions.values()) sub.controller.abort()
   cloudAgentProtocolSubscriptions.clear()
@@ -4193,6 +4199,8 @@ function connectAppServer() {
       client.onVaultRequest = request => vault.request(request, {
         confirm: confirmVaultAccess,
         prepareFill: (origin, owner) => desktopBrowserGuests.prepareVaultFill(origin, owner),
+        passkey: (owner, url) => passkeyBrowser.signIn(owner, url),
+        passkeyBrowser: owner => passkeyBrowser.automate(owner),
         browser: owner => desktopBrowserGuests.automate(owner.input, owner.threadId, owner),
       })
       client.on('bot/changed', (snapshot) => publishBots(snapshot))

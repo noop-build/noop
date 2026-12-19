@@ -67,7 +67,7 @@ export class DesktopBrowserGuestManager {
     const previous = this.vaultLogins.get(guest)
     if (previous && previous.threadId !== request.threadId) throw new Error('This Vault tab belongs to another chat.')
     const url = guest.getURL()
-    return async (values: VaultFill) => {
+    return async (values: VaultFill, issueTotp?: () => Promise<string>) => {
       if (this.userOnly.has(guest) || this.vaultLogins.get(guest) !== previous ||
           this.activePageId !== pageId || this.guests.get(pageId)?.contents !== guest ||
           this.certificateGrants.has(pageId) || guest.isDestroyed() || guest.getURL() !== url) {
@@ -78,7 +78,21 @@ export class DesktopBrowserGuestManager {
       if (values.kind === 'login') {
         this.vaultLogins.set(guest, { origin, threadId: request.threadId, id: request.id, agentId: request.agent.id })
       }
-      await fillVaultPage(guest, origin, values)
+      const session = this.vaultLogins.get(guest)
+      await fillVaultPage(guest, origin, values, issueTotp && (async () => {
+        const target = guest.getURL()
+        const check = () => {
+          if (guest.isDestroyed() || this.activePageId !== pageId || this.guests.get(pageId)?.contents !== guest ||
+              this.certificateGrants.has(pageId) || this.vaultLogins.get(guest) !== session ||
+              guest.getURL() !== target || new URL(target).origin !== origin) {
+            throw new Error('The sign-in page changed. No code was entered.')
+          }
+        }
+        check()
+        const code = await issueTotp()
+        check()
+        return code
+      }))
       if (values.kind === 'login' && this.vaultLogins.has(guest)) this.userOnly.delete(guest)
     }
   }
@@ -156,7 +170,7 @@ export class DesktopBrowserGuestManager {
         throw new Error('This sign-in is limited to its original chat and HTTPS site.')
       }
       const ready = await guest.executeJavaScriptInIsolatedWorld(1001, [{
-        code: `!Array.from(document.querySelectorAll('input[autocomplete~="one-time-code" i],input[name="captcha" i],iframe[title*="captcha challenge" i]')).some(node => node.getClientRects().length)`,
+        code: `!Array.from(document.querySelectorAll('input[autocomplete~="one-time-code" i],input[name="otp" i],input[name="totp" i],input[name="captcha" i],iframe[title*="captcha challenge" i]')).some(node => node.getClientRects().length)`,
       }]).catch(() => false)
       if (this.userOnly.has(guest) || this.activePageId !== pageId || this.vaultLogins.get(guest) !== login) {
         throw new Error('The active Vault tab changed.')

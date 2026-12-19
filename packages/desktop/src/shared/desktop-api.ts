@@ -706,7 +706,7 @@ export type NoopDesktopApi = {
     copyEnv(id: string): Promise<boolean>
     save(draft: VaultDraft): Promise<VaultItem[]>
     remove(id: string): Promise<VaultItem[]>
-    revoke(id: string, agentId: string): Promise<VaultItem[]>
+    revoke(id: string, agentId: string, scope?: 'totp'): Promise<VaultItem[]>
   }
   // --- bot sidebar layout (docs/design/bot-sidebar.md §5.2) ---
   schedules: {

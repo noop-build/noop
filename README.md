@@ -88,10 +88,12 @@ a cheap model.
   the task to the same chat when it is due. Keep Noop running and your
   computer awake. Select **Pause** or **Resume** in Schedules, or ask the
   bot in the same chat. Pausing keeps the message and its timing.
-- **Vault.** In **Settings → Open Vault**, save logins, payment cards,
+- **Vault.** In **Settings → Open Vault**, save logins, passkey sign-in pages, payment cards,
   contacts and env secrets on this device. Local agents can search item
   names, hints, websites and the last four digits of a card. Keep private
   information out of names and hints. Only verified main agents can use items.
+  Noop verifies Codex, Claude Code, Cursor, Pi and OpenCode. Other harnesses
+  and subagents can search the catalog but cannot sign in or use a signed-in tab.
   Choose **Allow once** for the current request or **Always allow** for future
   requests by the same bot on the same harness, including in new chats.
   Without a bot, access stays in the current chat. Revoke an agent in the
@@ -103,9 +105,26 @@ a cheap model.
   form must use HTTPS POST to the same origin. The initiating chat can
   continue in the same tab on that site using `noop-orch vault browser`.
   Revoking access stops automation in that tab. It does not sign you out of
-  the site. You handle extra verification and unsupported forms. For cards,
-  Noop only fills the details and leaves the tab under your control. You
-  submit the payment. For contacts, agents can read only the approved
+  the site. You handle additional verification and unsupported forms.
+
+  To add **TOTP**, edit a login and enter its Base32 setup key or
+  `otpauth://totp/` link. Noop asks separately before using a code on a
+  recognized sign-in form or the following verification page. You can allow
+  one use, remember permission for that agent, or revoke it independently.
+  Replacing the setup key clears TOTP permissions. Neither the key nor the
+  code is part of the agent's Vault response.
+
+  For an existing **system passkey**, add the site's direct HTTPS sign-in
+  URL under **Passkeys**. With your approval, Noop opens a separate temporary
+  Google Chrome window. Choose the passkey on the site and verify with your
+  provider. The agent waits for WebAuthn to finish, then checks the result
+  and continues in that window on the same origin. Close it to end access.
+  This requires Chrome and a compatible passkey provider. Noop stores the
+  sign-in URL and never imports the private key. Cross-origin redirects and
+  popup-based sign-ins require manual handling.
+
+  For cards, Noop fills the details and leaves the tab under your control.
+  You submit the payment. For contacts, agents can read only the approved
   fields. Editing a field clears access to that field.
 
   To use an API key, set a trusted HTTPS origin and choose Bearer or X-API-Key.

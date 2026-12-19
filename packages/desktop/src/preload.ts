@@ -867,7 +867,7 @@ const noopDesktopApi: NoopDesktopApi = {
     copyEnv: id => ipcRenderer.invoke('desktop:vault-copy-env', id),
     save: draft => ipcRenderer.invoke('desktop:vault-save', draft),
     remove: id => ipcRenderer.invoke('desktop:vault-remove', id),
-    revoke: (id, agentId) => ipcRenderer.invoke('desktop:vault-revoke', id, agentId),
+    revoke: (id, agentId, scope) => ipcRenderer.invoke('desktop:vault-revoke', id, agentId, scope),
   },
   schedules: {
     list: () => ipcRenderer.invoke('desktop:schedule-list'),

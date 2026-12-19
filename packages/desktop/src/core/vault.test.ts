@@ -3,10 +3,13 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { EventEmitter } from 'node:events'
 import type { WebContents } from 'electron'
 import { DesktopBrowserGuestManager } from './browser-guest-manager'
 import type { VaultApproval } from '../shared/vault'
 import { VaultStore, type VaultFill } from './vault'
+import { parseVaultTotp } from './vault-totp'
+import { VaultPasskeyBrowser } from './vault-passkey'
 
 const reports = { id: 'bot:reports:one:codex', label: 'Reports · Codex' }
 
@@ -142,6 +145,122 @@ test('Login access stays with one agent, account and origin and never returns cr
   await store.save({ ...login, secret: 'replacement' })
   decision = 'deny'
   await assert.rejects(store.request(request, access), /declined/)
+})
+
+test('TOTP supports RFC 6238 and keeps its one-time and persistent grants separate from passwords', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'noop-vault-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const open = () => new VaultStore(directory, storage, () => 'user')
+  const store = open()
+  const origin = 'https://accounts.example.test'
+  const seed = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'
+  const totp = 'otpauth://totp/Test?secret=' + seed + '&digits=8&period=30&algorithm=SHA1'
+  assert.equal(parseVaultTotp(totp).generate({ timestamp: 59_000 }), '94287082')
+  assert.throws(() => parseVaultTotp('otpauth://hotp/Test?secret=' + seed + '&counter=1'), /valid Base32/)
+  const draft = { kind: 'login' as const, label: 'Work', hint: '', origin, username: 'user', secret: 'test-password', totp }
+  await assert.rejects(store.save({ ...draft, hint: seed }), /out of fields/)
+  const [login] = await store.save(draft)
+  const request = { action: 'fill' as const, origin, agent: reports, caller: 'chat one', id: login.id, threadId: 'one' }
+  const prompts: string[] = []
+  let decision: VaultApproval = 'once'
+  let code = ''
+  const access = {
+    confirm: async (message: string, detail: string, remember: boolean): Promise<VaultApproval> => {
+      assert.ok(remember && message.includes(origin) && !detail.includes(seed))
+      prompts.push(message.includes('TOTP') ? 'totp' : 'login')
+      return message.includes('TOTP') ? decision : 'always'
+    },
+    prepareFill: () => async (_: VaultFill, issue?: () => Promise<string>) => {
+      assert.ok(issue)
+      code = await issue()
+      assert.match(code, /^\d{8}$/)
+      await assert.rejects(issue(), /already been used/)
+    },
+  }
+  const receipt = await store.request(request, access)
+  const search = await store.request({ action: 'search', query: 'totp' }, access)
+  assert.equal(search.count, 1)
+  assert.doesNotMatch(JSON.stringify([login, receipt, search]), new RegExp(seed + '|' + code))
+  assert.deepEqual(prompts.splice(0), ['login', 'totp'])
+  decision = 'deny'
+  await assert.rejects(store.request(request, access), /declined/)
+  assert.deepEqual(prompts.splice(0), ['totp'])
+  decision = 'always'
+  await store.request(request, access)
+  assert.deepEqual(prompts.splice(0), ['totp'])
+  decision = 'deny'
+  await open().request({ ...request, threadId: 'two' }, access)
+  assert.deepEqual(prompts, [])
+  const browser = { ...request, action: 'browser' as const, input: { operation: 'read' } }
+  await assert.rejects(store.request(browser, { ...access, browser: async () => ({ text: code }) }), /withheld/)
+  await store.revoke(login.id, reports.id, 'totp')
+  await assert.rejects(store.request(request, access), /declined/)
+  assert.deepEqual(prompts.splice(0), ['totp'])
+  decision = 'always'
+  await store.request(request, access)
+  await store.save({ ...login, totp: 'JBSW Y3DP EHPK 3PXP' })
+  decision = 'deny'
+  await assert.rejects(store.request(request, access), /declined/)
+  const [removed] = await store.save({ ...login, removeTotp: true })
+  assert.ok(removed.kind === 'login' && !removed.hasTotp && !removed.totpAllowedAgents && removed.allowedAgents?.length)
+})
+
+test('System passkey waits for verification and scopes continuation to the requesting agent, chat and site', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'noop-vault-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const store = new VaultStore(directory, storage, () => undefined)
+  const signInUrl = 'https://accounts.example.test/login'
+  const draft = { kind: 'passkey' as const, label: 'Work', hint: '', signInUrl }
+  await assert.rejects(store.save({ ...draft, signInUrl: signInUrl + '?token=a' }), /query/)
+  const [passkey] = await store.save(draft)
+  const request = { action: 'passkey' as const, id: passkey.id, agent: reports, caller: 'chat one', threadId: 'one' }
+  let url = signInUrl
+  let ready = Promise.withResolvers<string>()
+  const page = Object.assign(new EventEmitter(), {
+    url: () => url, isClosed: () => false, goto: async (target: string) => {
+      assert.equal(target, signInUrl)
+      return { ok: () => true }
+    },
+    evaluateOnNewDocument: async (_: unknown, origin: string, marker: string) => {
+      assert.equal(origin, new URL(signInUrl).origin)
+      ready.resolve(marker)
+    },
+    waitForNetworkIdle: async () => {},
+    evaluate: async () => 'Report opened',
+  })
+  const browser = new VaultPasskeyBrowser(async () => ({
+    pages: async () => [page], close: async () => { page.emit('close') },
+  }) as never)
+  const access = {
+    confirm: async (_: string, __: string, remember: boolean): Promise<VaultApproval> => {
+      assert.equal(remember, false)
+      return 'once'
+    },
+    prepareFill: () => assert.fail('No password required'),
+    passkey: browser.signIn.bind(browser),
+    passkeyBrowser: browser.automate.bind(browser),
+  }
+  const read = { ...request, action: 'browser' as const, input: { operation: 'read' } }
+  await assert.rejects(store.request(request, { ...access, confirm: async () => 'deny' }), /declined/)
+  const notify = (text: string) => page.emit('console', { type: () => 'debug', text: () => text })
+  const cancelled = store.request(request, access)
+  notify((await ready.promise) + ':cancel')
+  await assert.rejects(cancelled, /verification did not finish/)
+  await assert.rejects(store.request(read, access), /verified passkey window/)
+  ready = Promise.withResolvers<string>()
+  const pending = store.request(request, access)
+  const signal = await ready.promise
+  notify('untrusted page text')
+  await assert.rejects(store.request(read, access), /verified passkey window/)
+  notify(signal)
+  assert.equal((await pending).verified, true)
+  assert.deepEqual(await store.request(read, access), { result: { text: 'Report opened' } })
+  await assert.rejects(store.request({ ...read, threadId: 'two' }, access), /original chat/)
+  await assert.rejects(store.request({ ...read, agent: { ...reports, id: 'other' } }, access), /original chat/)
+  url = 'https://other.example.test'
+  await assert.rejects(store.request(read, access), /original chat/)
+  await browser.end(passkey.id)
+  await assert.rejects(store.request(read, access), /verified passkey window/)
 })
 
 test('Only the initiating chat can continue in its signed-in tab, and a payment never unlocks it', async () => {

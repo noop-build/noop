@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Dialog } from 'radix-ui'
 import {
-  ChevronDown, ChevronLeft, ChevronRight, Copy, CreditCard, KeyRound, LockKeyhole,
+  ChevronDown, ChevronLeft, ChevronRight, Copy, CreditCard, Fingerprint, KeyRound, LockKeyhole,
   Search, Terminal, Trash2, UserRound, Vault, X,
 } from 'lucide-react'
 import { ipcErrorMessage } from '@noop-build/unified-chat-ui'
@@ -15,6 +15,7 @@ import { VAULT_KINDS, type VaultDraft, type VaultItem, type VaultKind } from '..
 
 const categories = {
   login: { title: 'Logins', item: 'login', icon: KeyRound },
+  passkey: { title: 'Passkeys', item: 'passkey', icon: Fingerprint },
   payment: { title: 'Payments', item: 'payment card', icon: CreditCard },
   contact: { title: 'Contact info', item: 'contact', icon: UserRound },
   env: { title: 'Env secrets', item: 'env secret', icon: Terminal },
@@ -24,7 +25,8 @@ function subtitle(item: VaultItem) {
   switch (item.kind) {
     case 'contact': return item.name || item.email || item.phone || item.address
     case 'payment': return `•••• ${item.last4} · Expires ${item.expiry}`
-    case 'login': return `${new URL(item.origin).host} · ${item.username}`
+    case 'login': return `${new URL(item.origin).host} · ${item.username}${item.hasTotp ? ' · TOTP' : ''}`
+    case 'passkey': return `${new URL(item.origin).host} · System passkey`
     case 'env': return item.origin ? `${new URL(item.origin).host} · ••••••••` : '••••••••'
   }
 }
@@ -38,7 +40,7 @@ export function VaultSection() {
       <div>
         <h2 className="text-[13px] font-semibold text-foreground">Vault</h2>
         <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-          Save logins, cards, contact info and env secrets for your local agents.
+          Manage logins, passkeys, cards, contact info and env secrets for your local agents.
         </p>
       </div>
       <Dialog.Root open={open} onOpenChange={value => { if (!busy) setOpen(value) }}>
@@ -85,11 +87,11 @@ function VaultPanel({ busy, setBusy }: { busy: boolean; setBusy(value: boolean):
       setBusy(false)
     }
   }
-  const revoke = async (id: string, agentId: string) => {
+  const revoke = async (id: string, agentId: string, scope?: 'totp') => {
     setBusy(true)
     setError('')
     try {
-      const updated = await window.noopDesktop.vault.revoke(id, agentId)
+      const updated = await window.noopDesktop.vault.revoke(id, agentId, scope)
       setItems(updated)
       const current = updated.find(row => row.id === id)
       setEditor(current ? { kind: current.kind, item: current } : null)
@@ -142,7 +144,8 @@ function VaultPanel({ busy, setBusy }: { busy: boolean; setBusy(value: boolean):
       <Dialog.Description className="px-5 pb-4 text-xs leading-relaxed text-muted-foreground">
         {kind === 'env' ? 'Choose a trusted API origin. When an agent makes a request, you can allow it once or always allow that agent to use this key on this origin.'
           : kind === 'payment' ? 'Noop asks every time before filling a card in Noop Browser. You submit the payment. Noop does not store the security code.'
-          : kind === 'login' ? 'Allow an agent to sign in once or always on the saved HTTPS site. Noop submits the login, then the agent can continue working.'
+          : kind === 'login' ? 'Allow an agent to sign in once or always on this site. Passwords and TOTP codes have separate permissions.'
+          : kind === 'passkey' ? 'Save the sign-in page for an existing system passkey. Verify in a separate Chrome window and the agent will continue there. Close the window to end access.'
           : kind === 'contact' ? 'Allow an agent to read specific fields once or always. Other fields still need your approval.'
           : 'Agents can search names, hints, sites and card endings. You control access to contact details, form fills and APIs.'}
       </Dialog.Description>
@@ -155,14 +158,14 @@ function VaultPanel({ busy, setBusy }: { busy: boolean; setBusy(value: boolean):
             event.preventDefault()
             if (busy || removing) return
             const data = Object.fromEntries(new FormData(event.currentTarget))
-            void change({ id: item?.id, kind, ...data } as VaultDraft)
+            void change({ id: item?.id, kind, ...data, removeTotp: data.removeTotp === 'on' } as VaultDraft)
           }}
         >
           <fieldset className="grid gap-3 text-xs font-medium" disabled={busy || removing}>
             <label className="grid gap-1.5">
               {kind === 'env' ? 'Variable name' : 'Item name'}
               <Input name="label" required maxLength={200} defaultValue={item?.label}
-                placeholder={{ login: 'Work account', contact: 'Home', payment: 'Travel card', env: 'SERVICE_API_KEY' }[kind]} />
+                placeholder={{ login: 'Work account', passkey: 'Work passkey', contact: 'Home', payment: 'Travel card', env: 'SERVICE_API_KEY' }[kind]} />
             </label>
             {kind === 'login' && (
               <>
@@ -174,7 +177,15 @@ function VaultPanel({ busy, setBusy }: { busy: boolean; setBusy(value: boolean):
                 </label>
               </>
             )}
-            {kind === 'contact' ? (
+            {kind === 'passkey' ? (
+              <label className="grid gap-1.5">HTTPS sign-in URL
+                <Input name="signInUrl" required maxLength={2048} spellCheck={false} placeholder="https://example.com/login"
+                  defaultValue={item?.kind === 'passkey' ? item.signInUrl : ''} />
+                <span className="text-[11px] font-normal text-muted-foreground">
+                  Use a direct link without a query or fragment. Requires Google Chrome and a compatible passkey provider. Your private key stays with the provider.
+                </span>
+              </label>
+            ) : kind === 'contact' ? (
               <>
                 <label className="grid gap-1.5">Full name<Input name="name" defaultValue={item?.kind === 'contact' ? item.name : ''} /></label>
                 <div className="grid grid-cols-2 gap-3">
@@ -190,6 +201,20 @@ function VaultPanel({ busy, setBusy }: { busy: boolean; setBusy(value: boolean):
                   inputMode={kind === 'payment' ? 'numeric' : undefined}
                   placeholder={item?.kind === 'payment' ? `•••• ${item.last4} · Leave blank to keep` : item ? 'Leave blank to keep the saved value' : ''} />
               </label>
+            )}
+            {kind === 'login' && (
+              <div className="grid gap-1.5">
+                <label className="grid gap-1.5">TOTP setup key {item?.kind === 'login' && item.hasTotp ? '· Saved' : '(optional)'}
+                  <Input name="totp" type="password" autoComplete="off" spellCheck={false} maxLength={4096}
+                    placeholder={item?.kind === 'login' && item.hasTotp ? 'Leave blank to keep the saved key' : 'Base32 setup key or otpauth://totp/ link'} />
+                </label>
+                <p className="text-[11px] font-normal text-muted-foreground">
+                  Noop generates and submits codes locally when the site asks for one. Agents cannot read the setup key or code.
+                </p>
+                {item?.kind === 'login' && item.hasTotp && (
+                  <label className="flex items-center gap-2 font-normal"><input type="checkbox" name="removeTotp" />Remove TOTP and its permissions on save</label>
+                )}
+              </div>
             )}
             {kind === 'payment' && (
               <label className="grid gap-1.5">Expiration date
@@ -222,10 +247,11 @@ function VaultPanel({ busy, setBusy }: { busy: boolean; setBusy(value: boolean):
                 <p className="text-[11px] font-normal text-muted-foreground">Leave the origin blank to disable API calls. Use an HTTPS domain without a path.</p>
               </div>
             )}
-            {item && item.kind !== 'payment' && !!item.allowedAgents?.length && (
+            {item && item.kind !== 'payment' && item.kind !== 'passkey' && !!item.allowedAgents?.length && (
               <div className="grid gap-1.5 rounded-lg border border-border-subtle bg-inset px-3 py-2.5">
                 <h3 className="break-all font-semibold">
-                  {item.kind === 'contact' ? 'Always allowed for this contact' : `Always allowed on ${item.origin}`}
+                  {item.kind === 'contact' ? 'Always allowed for this contact'
+                    : item.kind === 'login' ? `Always allowed to use the password on ${item.origin}` : `Always allowed on ${item.origin}`}
                 </h3>
                 {item.allowedAgents.map(agent => (
                   <div key={agent.id} className="flex items-center justify-between gap-3">
@@ -244,6 +270,19 @@ function VaultPanel({ busy, setBusy }: { busy: boolean; setBusy(value: boolean):
                       ? 'Changing the website, username or password clears these permissions.'
                       : 'Changing the key, origin or authentication clears these permissions.'}
                 </p>
+              </div>
+            )}
+            {item?.kind === 'login' && !!item.totpAllowedAgents?.length && (
+              <div className="grid gap-1.5 rounded-lg border border-border-subtle bg-inset px-3 py-2.5">
+                <h3 className="break-all font-semibold">Always allowed to use TOTP on {item.origin}</h3>
+                {item.totpAllowedAgents.map(agent => (
+                  <div key={agent.id} className="flex items-center justify-between gap-3">
+                    <span className="min-w-0 break-words font-normal">{agent.label}</span>
+                    <Button type="button" size="sm" variant="outline" aria-label={`Revoke TOTP access for ${agent.label}`}
+                      onClick={() => void revoke(item.id, agent.id, 'totp')}>Revoke</Button>
+                  </div>
+                ))}
+                <p className="text-[11px] font-normal text-muted-foreground">Changing or removing the setup key clears TOTP access.</p>
               </div>
             )}
             <label className="grid gap-1.5">Hint for agents (optional)

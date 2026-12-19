@@ -202,6 +202,7 @@ test('no handle: only help and Vault search are allowed, including with a forged
       ['skills', 'get', 'orchestration'], ['team'], ['whoami'], ['inbox'], ['stop', '--all', '--from', 'thread:lead'],
       ['vault', 'contact', '--id', 'x', '--fields', 'email'],
       ['vault', 'fill', '--id', 'x', '--origin', 'https://example.test', '--from', 'thread:lead'],
+      ['vault', 'passkey', '--id', 'x'],
       ['vault', 'request', '--id', 'x', '--method', 'GET', '--path', '/v1/models'],
     ]) {
       assert.match(await h.cliError(null, {}, ...args), /NOOP_ORCHESTRATION_HANDLE is not set/)
@@ -241,6 +242,7 @@ test('Vault permissions follow the verified bot instance across chats and ignore
     const original = await identity('one')
     assert.equal(await identity('two'), original)
     assert.equal(await identity('two', ['fill', '--id', 'login', '--origin', 'https://example.test']), original)
+    assert.equal(await identity('two', ['passkey', '--id', 'work']), original)
     assert.equal(await identity('two', ['browser', '--id', 'login', '--operation', 'snapshot']), original)
     assert.equal(await identity('two', ['contact', '--id', 'person', '--fields', 'email']), original)
     await bots.deleteBot(first.botId)
@@ -248,6 +250,42 @@ test('Vault permissions follow the verified bot instance across chats and ignore
     assert.equal(replacement.botId, first.botId)
     await bots.setThreadBot('one', replacement.botId)
     assert.notEqual(await identity('one'), original)
+  } finally {
+    await h.dispose()
+  }
+})
+
+test('Every verified harness can sign in and continue through the same Vault CLI', async () => {
+  const drivers = ['codex', 'claude', 'cursor', 'opencode', 'pi']
+  const h = await createGuardHarness(Object.fromEntries(drivers.map(driverId => [driverId, {
+    driverId, busy: true, nativeSessionId: driverId, activeTurnId: 'turn',
+  }])))
+  try {
+    await h.reportTurnSession('thread:cursor', 'turn', 'cursor')
+    for (const driver of drivers) {
+      const handle = 'thread:' + driver
+      for (const args of [
+        ['fill', '--id', 'login', '--origin', 'https://example.test'],
+        ['passkey', '--id', 'work'],
+        ['browser', '--id', 'work', '--operation', 'snapshot'],
+      ]) {
+        const command = 'noop-orch vault ' + args.join(' ')
+        const itemId = driver + '-' + args[0]
+        h.threads.get(driver)!.inFlightCommands = [{ itemId, command }]
+        const env: Record<string, string> = {}
+        if (driver === 'codex') Object.assign(env, { CODEX_THREAD_ID: driver, CODEX_TOOL_CALL_ID: itemId })
+        if (driver === 'pi') env.PI_SESSION_ID = driver
+        if (driver === 'opencode') env.OPENCODE_SESSION_ID = driver
+        if (driver === 'cursor') env.CURSOR_CONVERSATION_ID = driver
+        if (driver === 'claude') {
+          const grant = await h.coordinator.claudePreToolUse({ handle, agentId: null, toolUseId: itemId, sessionId: driver, command })
+          assert.ok('command' in grant && grant.command)
+          env.NOOP_ORCH_CALL = grant.command.split('\n')[0].split('=')[1]
+        }
+        const { stdout } = await h.cli(handle, env, 'vault', ...args, '--json')
+        assert.equal(JSON.parse(stdout).result.agent.id, 'chat:' + driver + ':' + driver)
+      }
+    }
   } finally {
     await h.dispose()
   }
@@ -646,6 +684,7 @@ test('harnesses without a native proof (ACP, unknown) stay read-only', async () 
       assert.match(denied, /harness has no native main-agent proof; it may only run read-only commands/)
       assert.match(await h.cliError(handle, {}, 'vault', 'contact', '--id', 'x', '--fields', 'email'), /no native main-agent proof/)
       assert.match(await h.cliError(handle, {}, 'vault', 'request', '--id', 'x', '--method', 'GET', '--path', '/'), /no native main-agent proof/)
+      assert.match(await h.cliError(handle, {}, 'vault', 'passkey', '--id', 'x'), /no native main-agent proof/)
       await h.cli(handle, {}, 'whoami')
     }
     assert.equal(h.coordinator.snapshot().teams.length, 0)

@@ -5,18 +5,21 @@ import { isDeepStrictEqual } from 'node:util'
 import { isFileMissing, writePrivate, type SafeStorage } from './account-registry-store'
 import { createSerialQueue } from './bots/fs-utils'
 import { requestVaultApi } from './vault-api'
+import { parseVaultTotp } from './vault-totp'
 import {
   CONTACT_FIELDS, type ContactField, type VaultApproval, type VaultDraft, type VaultItem, type VaultRequest,
 } from '../shared/vault'
 
-type Entry = { item: VaultItem; secret?: string }
+type Entry = { item: VaultItem; secret?: string; totp?: string }
 export type VaultFill =
   | { kind: 'login'; username: string; password: string }
   | { kind: 'payment'; number: string; expiry: string }
 
 type VaultAccess = {
   confirm(message: string, detail: string, allowAlways: boolean): Promise<VaultApproval>
-  prepareFill(origin: string, request: Extract<VaultRequest, { action: 'fill' }>): (values: VaultFill) => Promise<void>
+  prepareFill(origin: string, request: Extract<VaultRequest, { action: 'fill' }>): (values: VaultFill, issueTotp?: () => Promise<string>) => Promise<void>
+  passkey?(request: Extract<VaultRequest, { action: 'passkey' }>, url: string): Promise<void>
+  passkeyBrowser?(request: Extract<VaultRequest, { action: 'browser' }>): Promise<unknown>
   browser?(request: Extract<VaultRequest, { action: 'browser' }>): Promise<unknown>
 }
 
@@ -50,6 +53,11 @@ function entryFor(draft: VaultDraft, previous?: Entry): Entry {
   const label = text(draft.label)
   if (!label) throw new Error('Give the item a name.')
   const base = { id, label, hint }
+  if (draft.kind === 'passkey') {
+    const url = website(text(draft.signInUrl, 2048))
+    if (url.search || url.hash) throw new Error('Use a stable HTTPS sign-in URL without a query or fragment.')
+    return { item: { ...base, kind: 'passkey', origin: url.origin, signInUrl: url.href } }
+  }
   if (draft.kind === 'contact') {
     const name = text(draft.name)
     const email = text(draft.email, 320)
@@ -78,9 +86,27 @@ function entryFor(draft: VaultDraft, previous?: Entry): Entry {
       if (old?.kind === 'login' && old.origin !== origin && !draft.secret) {
         throw new Error('Enter the password again for the new website.')
       }
-      const allowedAgents = old?.kind === 'login' && old.origin === origin && old.username === username && previous?.secret === secret
-        ? old.allowedAgents : undefined
-      return { item: { ...base, kind: 'login', origin, username, allowedAgents }, secret }
+      const unchanged = old?.kind === 'login' && old.origin === origin && old.username === username && previous?.secret === secret
+      if (previous?.totp && old?.kind === 'login' && (old.origin !== origin || old.username !== username)
+          && !draft.totp && !draft.removeTotp) {
+        throw new Error('Remove or re-enter the TOTP setup key for the new account.')
+      }
+      const setup = draft.removeTotp ? undefined : draft.totp || previous?.totp
+      const otp = setup ? parseVaultTotp(setup) : undefined
+      const totp = otp?.toString()
+      if (otp) {
+        const seed = otp.secret.base32
+        if ([label, hint, origin].some(value => value.replace(/[\s-]/g, '').toUpperCase().includes(seed))) {
+          throw new Error('Keep the TOTP setup key out of fields shared with agents.')
+        }
+      }
+      return {
+        item: {
+          ...base, kind: 'login', origin, username, allowedAgents: unchanged ? old.allowedAgents : undefined,
+          hasTotp: !!totp, totpAllowedAgents: unchanged && totp && totp === previous?.totp ? old.totpAllowedAgents : undefined,
+        },
+        secret, totp,
+      }
     }
     case 'payment': {
       const number = secret.replace(/[ -]/g, '')
@@ -115,7 +141,8 @@ function searchable({ item }: Entry) {
   const { id, kind, label, hint } = item
   const summary = { id, kind, label, hint }
   switch (item.kind) {
-    case 'login': return { ...summary, origin: item.origin }
+    case 'login': return { ...summary, origin: item.origin, hasTotp: !!item.hasTotp }
+    case 'passkey': return { ...summary, origin: item.origin }
     case 'payment': return { ...summary, last4: item.last4 }
     case 'contact': return { ...summary, fields: CONTACT_FIELDS.filter(field => item[field]) }
     case 'env': return item.origin ? { ...summary, origin: item.origin, auth: item.auth } : summary
@@ -188,9 +215,13 @@ export class VaultStore {
     return this.#change(id, () => undefined)
   }
 
-  revoke(id: string, agentId: string) {
+  revoke(id: string, agentId: string, scope?: 'totp') {
     return this.#change(id, entry => {
-      if (!entry || entry.item.kind === 'payment') throw new Error('This item has no saved permissions.')
+      if (!entry || entry.item.kind === 'payment' || entry.item.kind === 'passkey') throw new Error('This item has no saved permissions.')
+      if (scope === 'totp' && entry.item.kind === 'login') {
+        entry.item.totpAllowedAgents = entry.item.totpAllowedAgents?.filter(agent => agent.id !== agentId)
+        return entry
+      }
       entry.item.allowedAgents = entry.item.allowedAgents?.filter(agent => agent.id !== agentId)
       return entry
     })
@@ -227,7 +258,8 @@ export class VaultStore {
       const query = text(request.query, 500).toLowerCase()
       if (!query) throw new Error('Specify a name, website, hint or item type.')
       const rows = entries.map(searchable).filter(row =>
-        [row.kind, row.label, row.hint, 'origin' in row ? row.origin : '', 'last4' in row ? row.last4 : '']
+        [row.kind, row.label, row.hint, 'origin' in row ? row.origin : '', 'last4' in row ? row.last4 : '',
+          'hasTotp' in row && row.hasTotp ? 'totp' : '']
           .some(value => value.toLowerCase().includes(query)))
       return { count: rows.length, rows }
     }
@@ -235,26 +267,37 @@ export class VaultStore {
     if (!entry) throw new Error('Vault item not found.')
     const { item, secret } = entry
     const { agent } = request
-    const saved = item.kind === 'payment' ? undefined : item.allowedAgents?.find(grant => grant.id === agent.id)
+    let authorizedEntry = entry
     const checkUnchanged = (current?: Entry) => {
-      if (this.#file() !== file || !isDeepStrictEqual(current, entry)) {
+      if (this.#file() !== file || !isDeepStrictEqual(current, authorizedEntry)) {
         throw new Error('Vault item changed. No access was granted.')
       }
     }
-    const confirm = async (message: string, detail: string, fields?: ContactField[]) => {
-      if (saved && (item.kind !== 'contact' || fields?.every(field => saved.fields?.includes(field)))) return
-      const decision = await access.confirm(message, `Requested by ${request.caller}\n\n${detail}`, item.kind !== 'payment')
-      if (decision === 'always' && item.kind !== 'payment') {
+    const confirm = async (message: string, detail: string, scope?: ContactField[] | 'totp') => {
+      const item = authorizedEntry.item
+      const fields = Array.isArray(scope) ? scope : undefined
+      const canRemember = item.kind !== 'payment' && item.kind !== 'passkey'
+      const saved = canRemember ? item.allowedAgents?.find(grant => grant.id === agent.id) : undefined
+      if (scope === 'totp' && item.kind === 'login') {
+        checkUnchanged((await this.#serial(() => this.#read(file))).find(candidate => candidate.item.id === item.id))
+        if (item.totpAllowedAgents?.some(grant => grant.id === agent.id)) return
+      } else if (saved && (item.kind !== 'contact' || fields?.every(field => saved.fields?.includes(field)))) return
+      const decision = await access.confirm(message, `Requested by ${request.caller}\n\n${detail}`, canRemember)
+      if (decision === 'always' && canRemember) {
         const grant = {
           ...agent,
           ...(item.kind === 'login' && { signIn: true as const }),
           ...(fields && { fields: CONTACT_FIELDS.filter(field => fields.includes(field) || saved?.fields?.includes(field)) }),
         }
         const others = item.allowedAgents?.filter(existing => existing.id !== agent.id) ?? []
+        const next = scope === 'totp' && item.kind === 'login'
+          ? { ...item, totpAllowedAgents: [...(item.totpAllowedAgents ?? []), agent] }
+          : { ...item, allowedAgents: [...others, grant] }
         await this.#change(item.id, current => {
           checkUnchanged(current)
-          return { ...entry, item: { ...item, allowedAgents: [...others, grant] } }
+          return { ...entry, item: next }
         }, file)
+        authorizedEntry = { ...entry, item: next }
         if (file !== this.#file()) throw new Error('Vault account changed.')
         return
       }
@@ -274,10 +317,23 @@ export class VaultStore {
     if (request.action === 'request' && item.kind === 'env' && secret) {
       return requestVaultApi(item, secret, request, confirm)
     }
+    if (item.kind === 'passkey' && request.action === 'passkey' && access.passkey) {
+      await confirm(`Allow ${agent.label} to continue after you sign in to ${item.origin}?`,
+        'Choose the passkey on the sign-in page and verify in the separate Chrome window. This chat can read and interact with that site after verification. Close the window to end access.')
+      await access.passkey(request, item.signInUrl)
+      return { verified: true, origin: item.origin, next: `Check the result with noop-orch vault browser --id ${item.id} --operation snapshot and continue the task. Never submit payment.` }
+    }
+    if (item.kind === 'passkey' && request.action === 'browser' && access.passkeyBrowser) {
+      return { result: await access.passkeyBrowser(request) }
+    }
     if (request.action === 'browser' && item.kind === 'login' && secret && access.browser) {
       const result = await access.browser(request)
-      if (JSON.stringify(result)?.includes(JSON.stringify(secret).slice(1, -1))) {
-        throw new Error('Noop withheld a page result containing the password.')
+      const output = JSON.stringify(result) ?? ''
+      const otp = entry.totp && parseVaultTotp(entry.totp)
+      if (output.includes(JSON.stringify(secret).slice(1, -1)) ||
+          (otp && (output.toUpperCase().includes(otp.secret.base32) || output.includes(otp.generate()) ||
+            output.includes(otp.generate({ timestamp: Date.now() - otp.period * 1000 }))))) {
+        throw new Error('Noop withheld a page result containing login details.')
       }
       return { result }
     }
@@ -294,7 +350,16 @@ export class VaultStore {
       await confirm(`Allow ${agent.label} to sign in to ${origin} using “${item.label}”?`,
         `Noop will submit the login for ${item.username}. The agent can continue working in the signed-in tab. ` +
         'Always allow lets this agent sign in again without asking. Revoke access in Settings → Vault.')
-      await fill({ kind: 'login', username: item.username, password: secret })
+      const totp = entry.totp
+      let issued = false
+      const issueTotp = totp ? async () => {
+        if (issued) throw new Error('A code has already been used for this sign-in.')
+        issued = true
+        await confirm(`Allow ${agent.label} to use a TOTP code on ${origin}?`,
+          `Noop will submit a sign-in code for ${item.username}. Always allow covers future sign-ins with this account and setup key. Revoke TOTP access in Settings → Vault.`, 'totp')
+        return parseVaultTotp(totp).generate()
+      } : undefined
+      await fill({ kind: 'login', username: item.username, password: secret }, issueTotp)
       return {
         filled: true, submitted: true, origin,
         next: `Check the sign-in result with noop-orch vault browser --id ${item.id} --operation snapshot and continue the task. For verification or a failed login, ask the user to take over. Do not resubmit.`,

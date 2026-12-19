@@ -595,13 +595,10 @@ export function codexProfileLabel(account: {
 }
 
 const MODEL_RANK = [
-  'gpt-6-astra',
-  'gpt-6-sol',
+  'gpt-6.3-astra',
+  'gpt-6.2-sol',
+  'gpt-6.1-terra',
   'gpt-6-luna',
-  'gpt-5.6-sol',
-  'gpt-5.6-terra',
-  'gpt-5.6-luna',
-  'gpt-5.5',
 ]
 
 function modelRank(model: string) {
@@ -673,7 +670,6 @@ export function defaultLunaCodexModel<
   const allowed = filterLunaOrBelowCodexModels(models)
   return (
     allowed.find((m) => modelSlug(m).toLowerCase().includes('gpt-6-luna')) ??
-    allowed.find((m) => modelSlug(m).toLowerCase().includes('gpt-5.6-luna')) ??
     allowed.find((m) => modelSlug(m).toLowerCase().includes('luna')) ??
     allowed[0]
   )
@@ -705,7 +701,10 @@ export const BLOCKED_MODEL_FAMILIES: readonly string[] = [
   'claude-4',
   'claude-4-5',
   'claude-4-6',
-  // GPT named lines: keep gpt-6.1-sol, gpt-6.1-terra, gpt-6-luna, gpt-6-astra.
+  // GPT named lines: keep gpt-6.3-astra, gpt-6.2-sol, gpt-6.1-terra, gpt-6-luna.
+  'gpt-6-2-astra',
+  'gpt-6-astra',
+  'gpt-6-1-sol',
   'gpt-6-sol',
   'gpt-5-6-sol',
   'gpt-5-6-terra',

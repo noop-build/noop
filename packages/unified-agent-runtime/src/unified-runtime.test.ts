@@ -91,13 +91,13 @@ describe('@noop-build/unified-agent-runtime', () => {
     // Rows as main reads them from an agent CLI's list command (fixture, no model call).
     const piModels = [
       { id: 'github-copilot/claude-opus-5', displayName: 'Claude Opus 5', isDefault: false },
-      { id: 'github-copilot/gpt-6.1-sol', displayName: 'GPT-6.1 Sol', isDefault: true },
+      { id: 'github-copilot/gpt-6.2-sol', displayName: 'GPT-6.2 Sol', isDefault: true },
       { id: 'github-copilot/gpt-6-luna', displayName: 'GPT-6 Luna', isDefault: false },
     ]
     const agentModels = { pi: piModels, grok: [] }
     assert.equal(
       getHarnessModelChoices('pi', { agentModels }).find((choice) => choice.isDefault)?.id,
-      'github-copilot/gpt-6.1-sol'
+      'github-copilot/gpt-6.2-sol'
     )
     assert.deepEqual(
       getHarnessModelChoices('pi', { agentModels, testModelCap: 'luna' }).map(
@@ -113,7 +113,7 @@ describe('@noop-build/unified-agent-runtime', () => {
     )
     assert.equal(
       resolveAccountModelRef('agent:pi', { pi: 'gone-model' }, { agentModels }),
-      'github-copilot/gpt-6.1-sol'
+      'github-copilot/gpt-6.2-sol'
     )
     assert.equal(
       resolveAccountModelRef(

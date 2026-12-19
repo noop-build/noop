@@ -95,7 +95,7 @@ test('parses Pi RPC models with the current model as the default; no login is em
       data: {
         models: [
           { id: 'claude-haiku-4.5', name: 'Claude Haiku 4.5', provider: 'github-copilot' },
-          { id: 'gpt-6.1-sol', name: 'GPT-6.1 Sol', provider: 'github-copilot' },
+          { id: 'gpt-6.2-sol', name: 'GPT-6.2 Sol', provider: 'github-copilot' },
         ],
       },
     }),
@@ -104,13 +104,13 @@ test('parses Pi RPC models with the current model as the default; no login is em
       type: 'response',
       command: 'get_state',
       success: true,
-      data: { model: { id: 'gpt-6.1-sol', provider: 'github-copilot' } },
+      data: { model: { id: 'gpt-6.2-sol', provider: 'github-copilot' } },
     }),
     '',
   ].join('\n')
   assert.deepEqual(parsePiRpcModels(stdout), [
     { id: 'github-copilot/claude-haiku-4.5', displayName: 'Claude Haiku 4.5', isDefault: false },
-    { id: 'github-copilot/gpt-6.1-sol', displayName: 'GPT-6.1 Sol', isDefault: true },
+    { id: 'github-copilot/gpt-6.2-sol', displayName: 'GPT-6.2 Sol', isDefault: true },
   ])
   const signedOut = [
     '{"id":"noop-models","type":"response","command":"get_available_models","success":true,"data":{"models":[]}}',

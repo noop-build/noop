@@ -43,6 +43,10 @@ test('isBlockedModel blocks superseded generations across CLI id styles', () => 
     'kimi-k2.7-code-preview',
     'glm-5.2',
     'glm-5.2-flash',
+    'gpt-6.1-sol',
+    'gpt-6-astra',
+    'gpt-6.2-astra',
+    'gpt-6.2-astra-high',
   ]) {
     assert.equal(isBlockedModel(id), true, id)
   }
@@ -59,9 +63,10 @@ test('isBlockedModel keeps the newest generation and other lines', () => {
     'grok-4.7',
     'grok-4.7-build-fast',
     'gpt-6.1-terra',
-    'gpt-6.1-sol',
+    'gpt-6.2-sol',
+    'gpt-6.2-sol-high',
     'gpt-6-luna',
-    'gpt-6-astra',
+    'gpt-6.3-astra',
     'gemini-3.8-flash-low',
     'gemini-4-hydrogen',
     'kimi-k3',

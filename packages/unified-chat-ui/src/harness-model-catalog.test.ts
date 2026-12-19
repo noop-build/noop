@@ -138,14 +138,14 @@ test('the blocklist and luna cap still apply to catalog-fed lists', () => {
       status: 'ready',
       models: [
         model('opencode', 'github-copilot', 'github-copilot/claude-haiku-4.5'),
-        model('opencode', 'sub2api', 'sub2api/gpt-6.1-sol', { isDefault: true }),
+        model('opencode', 'sub2api', 'sub2api/gpt-6.2-sol', { isDefault: true }),
         model('opencode', 'sub2api', 'sub2api/gpt-6-luna'),
       ],
     },
   ])
   assert.deepEqual(
     getHarnessModelChoices('opencode', { agentModels }).map((c) => c.id),
-    ['sub2api/gpt-6.1-sol', 'sub2api/gpt-6-luna']
+    ['sub2api/gpt-6.2-sol', 'sub2api/gpt-6-luna']
   )
   assert.deepEqual(getHarnessModelChoices('opencode', { agentModels, testModelCap: 'luna' }), [
     { id: 'sub2api/gpt-6-luna', displayName: 'sub2api/gpt-6-luna', isDefault: true },

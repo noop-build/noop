@@ -861,20 +861,20 @@ export class DesktopOrchestrationCoordinator {
         const { botId, threadId } = this.#caller(flags)
         const caller = botId ? `${botId} (chat ${threadId})` : `chat ${threadId}`
         const id = requireFlag(flags, 'id')
+        const driver = verified?.driverId
+        if (!driver || !isDesktopLocalAgentId(driver)) throw new Error('Vault access requires a verified main agent.')
+        const harness = desktopLocalAgentCatalogEntry(driver).name
+        const bot = botId ? await this.#bots?.bots.get(botId) : null
+        if (botId && !bot) throw new Error('The requesting bot no longer exists.')
+        // A deleted bot's slug can be reused. Its creation time belongs to the original instance.
+        const agent = bot
+          ? { id: `bot:${bot.botId}:${bot.createdAt}:${driver}`, label: `${bot.name} · ${harness} (all bot chats)` }
+          : { id: `chat:${threadId}:${driver}`, label: `${harness} · chat ${threadId}` }
         if (action === 'contact') {
-          return vault({ action, caller, id, fields: requireFlag(flags, 'fields').split(',').map(field => field.trim()) })
+          return vault({ action, caller, agent, id, fields: requireFlag(flags, 'fields').split(',').map(field => field.trim()) })
         }
-        if (action === 'fill') return vault({ action, caller, id, origin: requireFlag(flags, 'origin') })
+        if (action === 'fill') return vault({ action, caller, agent, id, origin: requireFlag(flags, 'origin') })
         if (action === 'request') {
-          const driver = verified?.driverId
-          if (!driver || !isDesktopLocalAgentId(driver)) throw new Error('Vault API calls require a verified main agent.')
-          const harness = desktopLocalAgentCatalogEntry(driver).name
-          const bot = botId ? await this.#bots?.bots.get(botId) : null
-          if (botId && !bot) throw new Error('The requesting bot no longer exists.')
-          // A deleted bot's slug can be reused. Its creation time belongs to the original instance.
-          const agent = bot
-            ? { id: `bot:${bot.botId}:${bot.createdAt}:${driver}`, label: `${bot.name} · ${harness} (all bot chats)` }
-            : { id: `chat:${threadId}:${driver}`, label: `${harness} · chat ${threadId}` }
           return vault({
             action, caller, agent, id, method: requireFlag(flags, 'method'), path: requireFlag(flags, 'path'),
             body: optionalFlag(flags, 'body'),

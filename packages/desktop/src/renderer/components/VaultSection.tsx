@@ -91,7 +91,8 @@ function VaultPanel({ busy, setBusy }: { busy: boolean; setBusy(value: boolean):
     try {
       const updated = await window.noopDesktop.vault.revoke(id, agentId)
       setItems(updated)
-      setEditor({ kind: 'env', item: updated.find(row => row.id === id) })
+      const current = updated.find(row => row.id === id)
+      setEditor(current ? { kind: current.kind, item: current } : null)
     } catch (cause) {
       setError(ipcErrorMessage(cause, 'Could not revoke access.'))
     } finally {
@@ -140,9 +141,9 @@ function VaultPanel({ busy, setBusy }: { busy: boolean; setBusy(value: boolean):
       </header>
       <Dialog.Description className="px-5 pb-4 text-xs leading-relaxed text-muted-foreground">
         {kind === 'env' ? 'Choose a trusted API origin. When an agent makes a request, you can allow it once or always allow that agent to use this key on this origin.'
-          : kind === 'payment' ? 'Noop asks before filling a card in Noop Browser. You submit the payment. Noop does not store the security code.'
-          : kind === 'login' ? 'Noop asks before filling this login on the exact HTTPS website you save.'
-          : kind === 'contact' ? 'Agents need your approval to read specific contact details.'
+          : kind === 'payment' ? 'Noop asks every time before filling a card in Noop Browser. You submit the payment. Noop does not store the security code.'
+          : kind === 'login' ? 'Allow an agent to fill this login once or always on the saved HTTPS site. You submit the form.'
+          : kind === 'contact' ? 'Allow an agent to read specific fields once or always. Other fields still need your approval.'
           : 'Agents can search names, hints, sites and card endings. You control access to contact details, form fills and APIs.'}
       </Dialog.Description>
       {error && <p className="mx-5 mb-3 text-xs text-destructive" role="alert">{error}</p>}
@@ -221,18 +222,27 @@ function VaultPanel({ busy, setBusy }: { busy: boolean; setBusy(value: boolean):
                 <p className="text-[11px] font-normal text-muted-foreground">Leave the origin blank to disable API calls. Use an HTTPS domain without a path.</p>
               </div>
             )}
-            {item?.kind === 'env' && !!item.allowedAgents?.length && (
+            {item && item.kind !== 'payment' && !!item.allowedAgents?.length && (
               <div className="grid gap-1.5 rounded-lg border border-border-subtle bg-inset px-3 py-2.5">
-                <h3 className="break-all font-semibold">Always allowed on {item.origin}</h3>
+                <h3 className="break-all font-semibold">
+                  {item.kind === 'contact' ? 'Always allowed for this contact' : `Always allowed on ${item.origin}`}
+                </h3>
                 {item.allowedAgents.map(agent => (
                   <div key={agent.id} className="flex items-center justify-between gap-3">
-                    <span className="min-w-0 break-words font-normal">{agent.label}</span>
+                    <div className="grid min-w-0 gap-0.5 break-words font-normal">
+                      <span>{agent.label}</span>
+                      {agent.fields && <span className="text-muted-foreground">{agent.fields.join(', ')}</span>}
+                    </div>
                     <Button type="button" size="sm" variant="outline" aria-label={`Revoke access for ${agent.label}`}
                       onClick={() => void revoke(item.id, agent.id)}>Revoke</Button>
                   </div>
                 ))}
                 <p className="text-[11px] font-normal text-muted-foreground">
-                  Revoking takes effect immediately. Changing the key, origin or authentication clears these permissions.
+                  Revoking takes effect immediately. {item.kind === 'contact'
+                    ? 'Editing a field clears access to that field.'
+                    : item.kind === 'login'
+                      ? 'Changing the website, username or password clears these permissions.'
+                      : 'Changing the key, origin or authentication clears these permissions.'}
                 </p>
               </div>
             )}

@@ -91,18 +91,23 @@ a cheap model.
 - **Vault.** In **Settings → Open Vault**, save logins, payment cards,
   contacts and env secrets on this device. Local agents can search item
   names, hints, websites and the last four digits of a card. Keep private
-  information out of names and hints. Only verified main agents can request
-  contact fields or a login or card fill. You approve each request and
-  submit forms yourself. Filling works on standard top-level HTTPS forms in
-  the active Noop Browser tab. You can copy env values from Settings after
-  confirmation. To use an API key, set a trusted HTTPS origin and choose
-  Bearer or X-API-Key. Leave the origin blank to disable API calls. Verified
-  main agents can request GET or JSON POST calls to the saved service.
-  **Allow once** covers the displayed request. **Always allow** covers all
-  paths and both methods on that origin for this key and agent, including
-  future chats of the same bot on the same harness. For a chat without a
-  bot, access stays in that chat. Revoke an agent in the key's Vault entry.
-  Changing the key, origin or authentication clears saved permissions.
+  information out of names and hints. Only verified main agents can use items.
+  Choose **Allow once** for the current request or **Always allow** for future
+  requests by the same bot on the same harness, including in new chats.
+  Without a bot, access stays in the current chat. Revoke an agent in the
+  item's Vault entry. **Payment cards always require approval for each fill.**
+
+  Saved access to a login covers only that account on its exact HTTPS origin.
+  Changing the site, username or password clears access. Filling works on
+  standard top-level forms in the active Noop Browser tab. You submit the
+  form. For contacts, agents can read only the approved fields. Editing a
+  field clears access to that field.
+
+  To use an API key, set a trusted HTTPS origin and choose Bearer or X-API-Key.
+  Leave the origin blank to disable API calls. Saved permission covers GET
+  and JSON POST calls to all paths on that origin with that key. Changing
+  the key, origin or authentication clears access. You can copy env values
+  from Settings after confirmation.
   Desktop sends the key directly to the service, without adding it to the
   agent's environment or prompt.
   Noop blocks redirects and withholds responses that echo the key. The agent

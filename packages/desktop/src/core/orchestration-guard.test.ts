@@ -46,7 +46,7 @@ async function createGuardHarness(threads: Record<string, GuardThread>, options:
     cursorStrictGuard: options.cursorStrictGuard ?? false,
   })
   coordinator.setHooks({
-    vault: async request => request.action === 'request' ? { agent: request.agent } : { action: request.action },
+    vault: async request => request.action === 'search' ? { action: request.action } : { agent: request.agent },
     async launchWorkerSession() {
       return { threadId: `worker-${map.size}` }
     },
@@ -217,7 +217,7 @@ test('no handle: only help and Vault search are allowed, including with a forged
   }
 })
 
-test('Vault API permissions follow the verified bot instance across chats and ignore caller flags', async () => {
+test('Vault permissions follow the verified bot instance across chats and ignore caller flags', async () => {
   const thread = (id: string) => ({
     busy: true, driverId: 'codex', nativeSessionId: id, activeTurnId: 'turn',
     inFlightCommands: [{ itemId: 'call', command: 'noop-orch vault request --id key --method GET --path /' }],
@@ -227,9 +227,10 @@ test('Vault API permissions follow the verified bot instance across chats and ig
     const bots = new DesktopBotService({ root: h.dir, stateDirectory: h.dir })
     await bots.initialize()
     h.coordinator.setBots(bots)
-    const identity = async (id: string) => {
+    const identity = async (id: string, args = ['request', '--id', 'key', '--method', 'GET', '--path', '/']) => {
+      h.threads.get(id)!.inFlightCommands = [{ itemId: 'call', command: 'noop-orch vault ' + args.join(' ') }]
       const result = await h.cli('thread:' + id, { CODEX_THREAD_ID: id, CODEX_TOOL_CALL_ID: 'call' },
-        'vault', 'request', '--id', 'key', '--method', 'GET', '--path', '/', '--from', 'thread:two', '--agent', 'spoofed', '--json')
+        'vault', ...args, '--from', 'thread:two', '--agent', 'spoofed', '--json')
       return JSON.parse(result.stdout).result.agent.id
     }
     assert.notEqual(await identity('one'), await identity('two'))
@@ -239,6 +240,8 @@ test('Vault API permissions follow the verified bot instance across chats and ig
     await bots.setThreadBot('two', first.botId)
     const original = await identity('one')
     assert.equal(await identity('two'), original)
+    assert.equal(await identity('two', ['fill', '--id', 'login', '--origin', 'https://example.test']), original)
+    assert.equal(await identity('two', ['contact', '--id', 'person', '--fields', 'email']), original)
     await bots.deleteBot(first.botId)
     const replacement = await create()
     assert.equal(replacement.botId, first.botId)

@@ -42,7 +42,9 @@ function text(value: unknown, limit = 200) {
 
 function entryFor(draft: VaultDraft, previous?: Entry): Entry {
   if (previous && previous.item.kind !== draft.kind) throw new Error('Cannot change an item’s type.')
-  const id = previous?.item.id ?? randomUUID()
+  // Only keep grants from the encrypted entry. Settings drafts cannot grant access.
+  const old = previous?.item
+  const id = old?.id ?? randomUUID()
   const hint = text(draft.hint, 500)
   const label = text(draft.label)
   if (!label) throw new Error('Give the item a name.')
@@ -53,7 +55,14 @@ function entryFor(draft: VaultDraft, previous?: Entry): Entry {
     const phone = text(draft.phone)
     const address = text(draft.address, 1000)
     if (!name && !email && !phone && !address) throw new Error('Enter at least one contact detail.')
-    return { item: { ...base, kind: 'contact', name, email, phone, address } }
+    const item: VaultItem = { ...base, kind: 'contact', name, email, phone, address }
+    if (old?.kind === 'contact' && old.allowedAgents) {
+      item.allowedAgents = old.allowedAgents.flatMap(agent => {
+        const fields = agent.fields?.filter(field => item[field] && item[field] === old[field])
+        return fields?.length ? [{ ...agent, fields }] : []
+      })
+    }
+    return { item }
   }
   // Never trim a password or substitute a mask for the stored value.
   const secret = draft.secret || previous?.secret
@@ -65,10 +74,12 @@ function entryFor(draft: VaultDraft, previous?: Entry): Entry {
       const { origin } = website(text(draft.origin, 2048))
       const username = text(draft.username, 320)
       if (!username) throw new Error('Enter a username or email.')
-      if (previous?.item.kind === 'login' && previous.item.origin !== origin && !draft.secret) {
+      if (old?.kind === 'login' && old.origin !== origin && !draft.secret) {
         throw new Error('Enter the password again for the new website.')
       }
-      return { item: { ...base, kind: 'login', origin, username }, secret }
+      const allowedAgents = old?.kind === 'login' && old.origin === origin && old.username === username && previous?.secret === secret
+        ? old.allowedAgents : undefined
+      return { item: { ...base, kind: 'login', origin, username, allowedAgents }, secret }
     }
     case 'payment': {
       const number = secret.replace(/[ -]/g, '')
@@ -89,8 +100,6 @@ function entryFor(draft: VaultDraft, previous?: Entry): Entry {
       const auth = draft.auth ?? 'bearer'
       if (auth !== 'bearer' && auth !== 'x-api-key') throw new Error('Choose a supported API authentication method.')
       if (!/^[\x21-\x7e]+$/.test(secret)) throw new Error('API keys must contain only visible ASCII characters without spaces.')
-      // Only main can grant access. Never accept grants from a Settings draft.
-      const old = previous?.item
       const allowedAgents = old?.kind === 'env' && old.origin === url.origin && old.auth === auth && previous?.secret === secret
         ? old.allowedAgents : undefined
       return { item: { ...base, kind: 'env', origin: url.origin, auth, allowedAgents }, secret }
@@ -172,7 +181,7 @@ export class VaultStore {
 
   revoke(id: string, agentId: string) {
     return this.#change(id, entry => {
-      if (entry?.item.kind !== 'env') throw new Error('Env secret not found.')
+      if (!entry || entry.item.kind === 'payment') throw new Error('This item has no saved permissions.')
       entry.item.allowedAgents = entry.item.allowedAgents?.filter(agent => agent.id !== agentId)
       return entry
     })
@@ -216,19 +225,24 @@ export class VaultStore {
     const entry = entries.find(({ item }) => item.id === request.id)
     if (!entry) throw new Error('Vault item not found.')
     const { item, secret } = entry
+    const { agent } = request
+    const saved = item.kind === 'payment' ? undefined : item.allowedAgents?.find(grant => grant.id === agent.id)
     const checkUnchanged = (current?: Entry) => {
       if (this.#file() !== file || !isDeepStrictEqual(current, entry)) {
         throw new Error('Vault item changed. No access was granted.')
       }
     }
-    const confirm = async (message: string, detail: string) => {
-      const agent = request.action === 'request' ? request.agent : null
-      if (agent && item.kind === 'env' && item.allowedAgents?.some(saved => saved.id === agent.id)) return
-      const decision = await access.confirm(message, `Requested by ${request.caller}\n\n${detail}`, !!agent)
-      if (decision === 'always' && agent && item.kind === 'env') {
+    const confirm = async (message: string, detail: string, fields?: ContactField[]) => {
+      if (saved && (item.kind !== 'contact' || fields?.every(field => saved.fields?.includes(field)))) return
+      const decision = await access.confirm(message, `Requested by ${request.caller}\n\n${detail}`, item.kind !== 'payment')
+      if (decision === 'always' && item.kind !== 'payment') {
+        const grant = fields
+          ? { ...agent, fields: CONTACT_FIELDS.filter(field => fields.includes(field) || saved?.fields?.includes(field)) }
+          : agent
+        const others = item.allowedAgents?.filter(existing => existing.id !== agent.id) ?? []
         await this.#change(item.id, current => {
           checkUnchanged(current)
-          return { ...entry, item: { ...item, allowedAgents: [...(item.allowedAgents ?? []), agent] } }
+          return { ...entry, item: { ...item, allowedAgents: [...others, grant] } }
         }, file)
         if (file !== this.#file()) throw new Error('Vault account changed.')
         return
@@ -237,12 +251,13 @@ export class VaultStore {
       checkUnchanged((await this.#read(file)).find(candidate => candidate.item.id === item.id))
     }
     if (request.action === 'contact' && item.kind === 'contact') {
-      const fields = request.fields.filter((field): field is ContactField => CONTACT_FIELDS.some(key => field === key))
+      const fields = CONTACT_FIELDS.filter(field => request.fields.includes(field))
       if (!fields.length || fields.length !== request.fields.length || fields.some(field => !item[field])) {
         throw new Error('Choose only available contact fields.')
       }
-      await confirm(`Share ${fields.join(', ')} for “${item.label}”?`,
-        'These details will be visible to the agent and may appear in chat history.')
+      await confirm(`Share ${fields.join(', ')} for “${item.label}” with ${agent.label}?`,
+        'These details may appear in chat history. Always allow lets this agent read these fields again without asking. Revoke access in Settings → Vault.',
+        fields)
       return { contact: Object.fromEntries(fields.map(field => [field, item[field]])) }
     }
     if (request.action === 'request' && item.kind === 'env' && secret) {
@@ -253,8 +268,14 @@ export class VaultStore {
       if (item.kind === 'login' && origin !== item.origin) throw new Error('This login belongs to a different website.')
       const fill = access.prepareFill(origin)
       const payment = item.kind === 'payment'
-      await confirm(`Fill ${payment ? 'card ending in ' + item.last4 : 'login'} on ${origin}?`,
-        `“${item.label}” · The website can read the filled values. ${payment ? 'Only you should submit payment.' : 'Noop will not submit the form.'}`)
+      if (payment) {
+        await confirm(`Fill card ending in ${item.last4} on ${origin}?`,
+          `“${item.label}” · The website can read the filled values. Only you should submit payment.`)
+      } else {
+        await confirm(`Allow ${agent.label} to fill “${item.label}” on ${origin}?`,
+          `Always allow lets this agent fill the login for ${item.username} on this site again without asking. ` +
+          'The website can read the filled values. Noop will not submit the form. Revoke access in Settings → Vault.')
+      }
       await fill(payment
         ? { kind: 'payment', number: secret, expiry: item.expiry }
         : { kind: 'login', username: item.username, password: secret })

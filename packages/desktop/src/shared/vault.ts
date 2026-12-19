@@ -6,13 +6,14 @@ export type VaultApiAuth = 'bearer' | 'x-api-key'
 export type VaultApproval = 'deny' | 'once' | 'always'
 /** Derived by the daemon from the verified main agent, never from CLI flags. */
 export type VaultAgent = { id: string; label: string }
+export type VaultGrant = VaultAgent & { fields?: ContactField[] }
 
 /** The Settings view. Passwords, card numbers and env values are write-only. */
 export type VaultItem = { id: string; label: string; hint: string } & (
-  | { kind: 'login'; origin: string; username: string }
+  | { kind: 'login'; origin: string; username: string; allowedAgents?: VaultGrant[] }
   | { kind: 'payment'; last4: string; expiry: string }
-  | ({ kind: 'contact' } & Record<ContactField, string>)
-  | { kind: 'env'; origin?: string; auth?: VaultApiAuth; allowedAgents?: VaultAgent[] }
+  | ({ kind: 'contact'; allowedAgents?: VaultGrant[] } & Record<ContactField, string>)
+  | { kind: 'env'; origin?: string; auth?: VaultApiAuth; allowedAgents?: VaultGrant[] }
 )
 
 export type VaultDraft = {
@@ -31,8 +32,10 @@ export type VaultDraft = {
 /** The only operations an agent can request over the daemon connection. */
 export type VaultRequest =
   | { action: 'search'; query: string }
-  | { action: 'contact'; caller: string; id: string; fields: string[] }
-  | { action: 'fill'; caller: string; id: string; origin: string }
-  | { action: 'request'; caller: string; agent: VaultAgent; id: string; method: string; path: string; body?: string }
+  | ({ caller: string; agent: VaultAgent; id: string } & (
+      | { action: 'contact'; fields: string[] }
+      | { action: 'fill'; origin: string }
+      | { action: 'request'; method: string; path: string; body?: string }
+    ))
 
 export type VaultHandler = (request: VaultRequest) => Promise<Record<string, unknown>>

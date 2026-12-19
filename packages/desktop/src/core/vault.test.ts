@@ -6,6 +6,8 @@ import test from 'node:test'
 import type { VaultApproval } from '../shared/vault'
 import { VaultStore, type VaultFill } from './vault'
 
+const reports = { id: 'bot:reports:one:codex', label: 'Reports · Codex' }
+
 // A reversible marker for checking the storage boundary without using a real OS keyring.
 const storage = {
   isEncryptionAvailable: () => true,
@@ -41,16 +43,95 @@ test('Vault separates users, keeps env values out of search, and shares only app
   let copied = ''
   await store.copyEnv(env.id, value => { copied = value })
   assert.equal(copied, 'secret-value')
-  const request = { action: 'contact' as const, caller: 'test', id: contact.id, fields: ['email'] }
+  const request = { action: 'contact' as const, caller: 'test', agent: reports, id: contact.id, fields: ['email'] }
   await assert.rejects(store.request(request, access), /declined/)
   access.confirm = async () => 'once'
   await assert.rejects(store.request({ ...request, fields: ['secret'] }, access), /available contact fields/)
   assert.deepEqual(await store.request(request, access), { contact: { email: 'private@example.test' } })
+  access.confirm = async () => 'deny'
+  await assert.rejects(store.request(request, access), /declined/)
   await store.remove(env.id)
   assert.equal((await search('DEMO_KEY')).count, 0)
 })
 
-test('Vault requires one approval per fill and keeps saved passwords and card numbers out of receipts', async t => {
+test('Contact permissions cover only approved fields and edits invalidate just the changed values', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'noop-vault-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const open = () => new VaultStore(directory, storage, () => undefined)
+  const store = open()
+  const [contact] = await store.save({
+    kind: 'contact', label: 'Office', hint: '', email: 'team@example.test', phone: '555-0100', address: 'Example Road',
+  })
+  const request = { action: 'contact' as const, agent: reports, caller: 'chat one', id: contact.id, fields: ['email'] }
+  let decision: VaultApproval = 'always'
+  const access = {
+    confirm: async (message: string, _detail: string, allowAlways: boolean) => {
+      assert.ok(allowAlways && message.includes(reports.label))
+      return decision
+    },
+    prepareFill: () => assert.fail('No form access requested'),
+  }
+  await store.request(request, access)
+  decision = 'deny'
+  assert.deepEqual(await open().request(request, access), { contact: { email: 'team@example.test' } })
+  await assert.rejects(store.request({ ...request, agent: { ...reports, id: 'other' } }, access), /declined/)
+  await assert.rejects(store.request({ ...request, fields: ['email', 'address'] }, access), /declined/)
+  decision = 'always'
+  const phone = { ...request, fields: ['phone'] }
+  await store.request(phone, access)
+  decision = 'deny'
+  assert.deepEqual(await store.request({ ...request, fields: ['phone', 'email'] }, access),
+    { contact: { email: 'team@example.test', phone: '555-0100' } })
+  await store.save({ ...contact, phone: '555-0101' })
+  await assert.rejects(store.request(phone, access), /declined/)
+  assert.deepEqual(await store.request(request, access), { contact: { email: 'team@example.test' } })
+  await store.revoke(contact.id, reports.id)
+  await assert.rejects(store.request(request, access), /declined/)
+})
+
+test('Login access stays with one agent, account and origin and never returns credentials', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'noop-vault-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const open = () => new VaultStore(directory, storage, () => undefined)
+  const store = open()
+  const origin = 'https://accounts.example.test'
+  const [login] = await store.save({ kind: 'login', label: 'Work', hint: '', origin, username: 'test-user', secret: 'private-password' })
+  const request = { action: 'fill' as const, id: login.id, agent: reports, caller: 'chat one', origin }
+  const fills: VaultFill[] = []
+  let decision: VaultApproval = 'once'
+  const access = {
+    confirm: async (message: string, detail: string, allowAlways: boolean) => {
+      assert.ok(allowAlways && message.includes(origin) && message.includes(reports.label))
+      assert.match(detail, /test-user/)
+      assert.doesNotMatch(detail, /private-password|replacement/)
+      return decision
+    },
+    prepareFill: (target: string) => async (values: VaultFill) => {
+      assert.equal(target, origin)
+      fills.push(values)
+    },
+  }
+  await store.request(request, access)
+  decision = 'deny'
+  await assert.rejects(store.request(request, access), /declined/)
+  decision = 'always'
+  await store.request(request, access)
+  decision = 'deny'
+  const receipt = await open().request({ ...request, caller: 'chat two' }, access)
+  assert.doesNotMatch(JSON.stringify(receipt), /test-user|private-password/)
+  await assert.rejects(store.request({ ...request, origin: 'https://other.example.test' }, access), /different website/)
+  await assert.rejects(store.request({ ...request, agent: { ...reports, id: 'other' } }, access), /declined/)
+  await store.revoke(login.id, reports.id)
+  await assert.rejects(store.request(request, access), /declined/)
+  assert.equal(fills.length, 3)
+  decision = 'always'
+  await store.request(request, access)
+  await store.save({ ...login, secret: 'replacement' })
+  decision = 'deny'
+  await assert.rejects(store.request(request, access), /declined/)
+})
+
+test('Payment fills always require a fresh one-time approval', async t => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'noop-vault-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
   const store = new VaultStore(directory, storage, () => undefined)
@@ -74,13 +155,15 @@ test('Vault requires one approval per fill and keeps saved passwords and card nu
       fills.push(values)
     },
   }
-  const request = { action: 'fill', id: card.id, origin, caller: 'test' } as const
+  const request = { action: 'fill', id: card.id, agent: reports, origin, caller: 'test' } as const
   await assert.rejects(store.request({ ...request, id: login.id }, access), /different website/)
   await assert.rejects(store.request({ ...request, origin: 'http://checkout.example.test' }, access), /HTTPS/)
   const result = await store.request(request, access)
   assert.equal(result.filled, true)
   assert.doesNotMatch(JSON.stringify(result), /42424242|12\/31/)
   await assert.rejects(store.request(request, access), /declined/)
+  await assert.rejects(store.request(request, { ...access, confirm: async () => 'always' }), /declined/)
+  assert.equal('allowedAgents' in (await store.list())[1], false)
   await assert.rejects(store.request(request, {
     ...access, confirm: async () => { await store.remove(card.id); return 'once' },
   }), /item changed/)
@@ -153,7 +236,7 @@ test('Always allow survives reopening, stays with one agent and key, and is revo
   const draft = { kind: 'env' as const, label: 'REPORT_KEY', hint: '', origin: 'https://api.example.test', secret: 'demo-key' }
   const [item] = await store.save(draft)
   const [, otherKey] = await store.save({ ...draft, label: 'OTHER_KEY' })
-  const agent = { id: 'bot:reports:one:codex', label: 'Reports · Codex' }
+  const agent = reports
   const request = { action: 'request' as const, caller: 'chat one', agent, id: item.id, method: 'GET', path: '/reports' }
   const sent = t.mock.method(globalThis, 'fetch', async () => Response.json({ ok: true }))
   let prompts = 0

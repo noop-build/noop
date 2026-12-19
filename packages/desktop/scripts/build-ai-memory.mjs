@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const submodule = join(repoRoot, 'vendor', 'ai-memory')
-const binary = join(submodule, 'target', 'release', 'ai-memory')
+const binary = join(submodule, 'target', 'release', process.platform === 'win32' ? 'ai-memory.exe' : 'ai-memory')
 const stamp = `${binary}.noop-commit`
 
 const head = execFileSync('git', ['-C', submodule, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()

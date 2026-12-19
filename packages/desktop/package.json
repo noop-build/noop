@@ -116,10 +116,6 @@
         "to": "rtk"
       },
       {
-        "from": "../../vendor/ai-memory/target/release/ai-memory",
-        "to": "ai-memory/ai-memory"
-      },
-      {
         "from": "../../vendor/ai-memory/hooks",
         "to": "ai-memory/hooks"
       }
@@ -133,6 +129,12 @@
       }
     ],
     "mac": {
+      "extraResources": [
+        {
+          "from": "../../vendor/ai-memory/target/release/ai-memory",
+          "to": "ai-memory/ai-memory"
+        }
+      ],
       "category": "public.app-category.developer-tools",
       "hardenedRuntime": true,
       "icon": "resources/noop-logo.png",
@@ -152,12 +154,24 @@
       ]
     },
     "win": {
+      "extraResources": [
+        {
+          "from": "../../vendor/ai-memory/target/release/ai-memory.exe",
+          "to": "ai-memory/ai-memory.exe"
+        }
+      ],
       "icon": "resources/noop-logo.png",
       "target": [
         "nsis"
       ]
     },
     "linux": {
+      "extraResources": [
+        {
+          "from": "../../vendor/ai-memory/target/release/ai-memory",
+          "to": "ai-memory/ai-memory"
+        }
+      ],
       "executableName": "noop-desktop",
       "category": "Development",
       "icon": "resources/noop-logo.png",

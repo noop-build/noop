@@ -71,7 +71,8 @@ jobs:
             platform: linux
             os: ubuntu-latest
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    # The Intel Mac runner needs about 50 minutes for the ai-memory cargo build alone.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
         with:

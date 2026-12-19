@@ -918,12 +918,19 @@ export class DesktopOrchestrationCoordinator {
     const { threadId } = caller
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
     if (action === 'list') return { now: now(), timeZone, rows: schedules.list(threadId) }
+    if (action === 'pause' || action === 'resume') {
+      const id = requireFlag(flags, 'id')
+      const row = schedules.list(threadId).find(schedule => schedule.id === id)
+      if (!row) throw new Error('Schedule not found in this chat.')
+      const saved = await schedules.save({ ...row, enabled: action === 'resume' })
+      return { id, enabled: saved.enabled, time: saved.time, timeZone }
+    }
     if (action === 'remove') {
       const id = requireFlag(flags, 'id')
       await schedules.remove(id, threadId)
       return { removed: id }
     }
-    if (action !== 'add') throw new Error('Usage: noop-orch schedule add|list|remove. See noop-orch help.')
+    if (action !== 'add') throw new Error('Usage: noop-orch schedule add|list|pause|resume|remove. See noop-orch help.')
     const daily = optionalFlag(flags, 'daily')
     const at = optionalFlag(flags, 'at')
     const time = daily ?? at

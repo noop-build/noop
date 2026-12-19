@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
+import { ScheduledMessages } from '../app-server-daemon/schedules'
 import { DesktopBotService } from './bots'
 import { DesktopOrchestrationCoordinator, LOOP_GUARD_LIMIT } from './orchestration-coordinator'
 import { formatLeaderNextStep } from './orchestration-prompts'
@@ -44,6 +45,7 @@ async function createTeamHarness() {
   const coordinator = new DesktopOrchestrationCoordinator({ stateDirectory, onChange: () => undefined, userInputGraceMs: 0 })
   coordinator.setBots(bots)
   coordinator.setHooks({
+    schedules: new ScheduledMessages(stateDirectory, async () => ({}), async () => false),
     async launchWorkerSession({ prompt, instructions }) {
       launches += 1
       const threadId = `member-${launches}`
@@ -123,6 +125,24 @@ async function createTeamHarness() {
     },
   }
 }
+
+test('a bot can pause and resume a daily schedule only in its own chat', async t => {
+  const h = await createTeamHarness()
+  t.after(() => h.dispose())
+  const schedule = (action: string, flags: Record<string, string> = {}) =>
+    h.cli('thread:lead', 'schedule', flags, [action])
+  const { id } = await schedule('add', { daily: '10:00', body: 'Review training' })
+  assert.ok(typeof id === 'string')
+  const flags = { id }
+  const original = (await schedule('list')).rows
+  assert.ok(Array.isArray(original))
+  await h.bots.setThreadBot('other', 'noop')
+  await assert.rejects(h.cli('thread:other', 'schedule', flags, ['pause']), /not found in this chat/)
+  assert.equal((await schedule('pause', flags)).enabled, false)
+  assert.deepEqual((await schedule('list')).rows, [{ ...original[0], enabled: false }])
+  await schedule('resume', flags)
+  assert.deepEqual((await schedule('list')).rows, original)
+})
 
 test('recruit starts a team of bots; the real CLI and skill speak the new commands', async () => {
   const h = await createTeamHarness()

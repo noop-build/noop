@@ -1,11 +1,10 @@
-import { Clock3, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Clock3, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { DesktopLocalAgentId } from '../../shared/local-agents'
 import { agentEffortOptions, ipcErrorMessage } from '@noop-build/unified-chat-ui'
 import { confirmDialog } from '@/lib/confirm-dialog'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
-import { Switch } from './ui/switch'
 import { Textarea } from './ui/textarea'
 import { isDailyTime, type ScheduledMessage, type MessageDraft } from '../../shared/schedules'
 
@@ -136,8 +135,12 @@ export function SchedulesPage({ chats, selectedId }: { chats: Chat[]; selectedId
                   </p>}
                 </div>
                 <div className="flex items-center gap-1">
-                  <Switch aria-label={'Enable ' + time} disabled={saving || !!draft || !!finished} checked={row.enabled}
-                    onCheckedChange={enabled => void change(() => api.save({ ...row, enabled }))} />
+                  {!finished && (
+                    <Button variant="outline" size="sm" aria-label={`${row.enabled ? 'Pause' : 'Resume'} schedule at ${time}`}
+                      disabled={saving || !!draft} onClick={() => void change(() => api.save({ ...row, enabled: !row.enabled }))}>
+                      {row.enabled ? <><Pause />Pause</> : <><Play />Resume</>}
+                    </Button>
+                  )}
                   <Button variant="ghost" size="icon" aria-label="Edit schedule" disabled={saving || !!draft || !!finished} onClick={() => setDraft({ ...row, once })}><Pencil /></Button>
                   <Button variant="ghost" size="icon" aria-label="Delete schedule" disabled={saving || !!draft} onClick={async () => {
                     if (await confirmDialog(row.text, { title: 'Delete schedule at ' + time + '?', confirmLabel: 'Delete', destructive: true })) {

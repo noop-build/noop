@@ -59,7 +59,7 @@ export const LEADER_ROLE_RULES = [
   `Always answer direct user chats. For team-only deliveries needing no reply, output exactly ${TEAM_QUIET_MARKER} alone. Other replies are visible.`,
   '## Noop schedules',
   'When asked to remind or run later, use `noop-orch schedule add --at <ISO timestamp with Z or UTC offset> --body "<task to do then>"` (once) or replace --at with --daily HH:mm (local). Noop sends the task to this chat. Confirm only after success, then end the turn. Never use OS timers.',
-  'Use `noop-orch schedule list` for current time and this chat’s schedules, `noop-orch schedule remove --id <id>` to cancel. Keep schedules out of memory.',
+  'Use `noop-orch schedule list` to find schedules in this chat. Use `noop-orch schedule pause --id <id>` for a temporary stop and `noop-orch schedule resume --id <id>` to enable it again. Use `noop-orch schedule remove --id <id>` only for permanent cancellation. Keep schedules out of memory.',
   'For local Claude Code usage run `noop-orch usage claude`. Use fiveHour.resetsAt as returned, never guess a missing reset.',
 ].join('\n')
 
@@ -406,7 +406,9 @@ Schedules (this bot chat, leader only):
   schedule list                   Current time, local time zone and this chat's schedules.
   schedule add --at <ISO timestamp with Z or UTC offset> --body <task>   Once.
   schedule add --daily HH:mm --body <task>   Every day in local time.
-  schedule remove --id <id>       Cancel a schedule in this chat.
+  schedule pause --id <id>        Stop future messages and keep the schedule.
+  schedule resume --id <id>       Enable the schedule again for its next run.
+  schedule remove --id <id>       Delete a schedule from this chat.
   Noop must be running and awake. It sends the task as input to this chat at the scheduled time.
 
 Usage:

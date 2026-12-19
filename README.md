@@ -86,7 +86,8 @@ a cheap model.
 - **Schedules.** Ask your bot to run a task once or daily, for example
   “When my Claude Code five-hour window resets, remind me here.” Noop sends
   the task to the same chat when it is due. Keep Noop running and your
-  computer awake. Manage scheduled messages in Schedules.
+  computer awake. Select **Pause** or **Resume** in Schedules, or ask the
+  bot in the same chat. Pausing keeps the message and its timing.
 - **Repository work.** A team member running inside the repository makes the
   code changes. By default it works in its own git worktree on a new branch,
   so your checkout stays untouched. Noop never merges or deletes that branch.

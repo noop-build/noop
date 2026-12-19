@@ -84,3 +84,56 @@ test('Vault requires one approval per fill and keeps saved passwords and card nu
   }), /item changed/)
   assert.deepEqual(fills, [{ kind: 'payment', number: '4242424242424242', expiry: '12/31' }])
 })
+
+test('Vault sends a key only to its approved API and withholds echoed keys and errors', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'noop-vault-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const store = new VaultStore(directory, storage, () => undefined)
+  const secret = 'demo-private-key'
+  const [item] = await store.save({ kind: 'env', label: 'DEMO_API_KEY', hint: '', secret })
+  const origin = 'https://api.example.test'
+  const request = { action: 'request' as const, caller: 'chat one', id: item.id, method: 'GET', path: '/v1/models' }
+  const calls: Request[] = []
+  let reply = Response.json({ models: ['example'] }, { headers: { 'X-Debug': secret } })
+  t.mock.method(globalThis, 'fetch', async (url: URL, init: RequestInit) => {
+    calls.push(new Request(url, init))
+    return reply
+  })
+  let approved = false
+  const access = {
+    confirm: async (message: string, detail: string) => {
+      assert.ok(message.includes(item.label) && message.includes(origin))
+      assert.ok(detail.includes('chat one') && !detail.includes(secret))
+      return approved
+    },
+    prepareFill: () => assert.fail('No form access requested'),
+  }
+  await assert.rejects(store.request(request, access), /set an API origin/)
+  await assert.rejects(store.save({ ...item, origin: 'http://api.example.test' }), /HTTPS/)
+  await store.save({ ...item, origin })
+  const search = await store.request({ action: 'search', query: 'api.example.test' }, access)
+  assert.equal(search.count, 1)
+  assert.ok(!JSON.stringify([search, await store.list()]).includes(secret))
+  await assert.rejects(store.request({ ...request, path: '//other.example.test' }, access), /API path/)
+  await assert.rejects(store.request(request, access), /declined/)
+  assert.equal(calls.length, 0)
+  approved = true
+  assert.deepEqual(await store.request(request, access), { status: 200, data: { models: ['example'] } })
+  assert.equal(calls[0].url, origin + request.path)
+  assert.equal(calls[0].redirect, 'error')
+  assert.equal(calls[0].headers.get('Authorization'), 'Bearer ' + secret)
+
+  await store.save({ ...item, origin, auth: 'x-api-key' })
+  reply = new Response('{"debug":{"key":"demo-\\u0070rivate-key"}}')
+  const body = '{"account":1234567890123456789,"q":"example"}'
+  const result = await store.request({ ...request, method: 'POST', path: '/search', body }, access)
+  assert.equal(calls[1].headers.get('X-API-Key'), secret)
+  assert.equal(calls[1].headers.has('Authorization'), false)
+  assert.equal(await calls[1].text(), body)
+  assert.ok(result.withheld && !JSON.stringify(result).includes(secret))
+  reply = new Response(secret, { status: 401 })
+  assert.deepEqual(await store.request(request, access), { status: 401 })
+  reply = new Response(secret)
+  await assert.rejects(store.request(request, access), error =>
+    error instanceof Error && !error.message.includes(secret))
+})

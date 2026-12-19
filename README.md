@@ -95,7 +95,14 @@ a cheap model.
   contact fields or a login or card fill. You approve each request and
   submit forms yourself. Filling works on standard top-level HTTPS forms in
   the active Noop Browser tab. You can copy env values from Settings after
-  confirmation. Noop never adds them to agent prompts or environments.
+  confirmation. To use an API key, set a trusted HTTPS origin and choose
+  Bearer or X-API-Key. Leave the origin blank to disable API calls. Verified
+  main agents can request GET or JSON POST calls to the saved service. Review
+  the URL and body before approving each call. Desktop sends the key directly
+  to the service, without adding it to the agent's environment or prompt.
+  Noop blocks redirects and withholds responses that echo the key. The agent
+  sees the HTTP status and successful JSON results up to 256 KiB. Only allow
+  services you trust with the key and the data they return.
 - **Repository work.** A team member running inside the repository makes the
   code changes. By default it works in its own git worktree on a new branch,
   so your checkout stays untouched. Noop never merges or deletes that branch.

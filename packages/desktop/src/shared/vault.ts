@@ -2,13 +2,14 @@ export const VAULT_KINDS = ['login', 'payment', 'contact', 'env'] as const
 export type VaultKind = (typeof VAULT_KINDS)[number]
 export const CONTACT_FIELDS = ['name', 'email', 'phone', 'address'] as const
 export type ContactField = (typeof CONTACT_FIELDS)[number]
+export type VaultApiAuth = 'bearer' | 'x-api-key'
 
 /** The Settings view. Passwords, card numbers and env values are write-only. */
 export type VaultItem = { id: string; label: string; hint: string } & (
   | { kind: 'login'; origin: string; username: string }
   | { kind: 'payment'; last4: string; expiry: string }
   | ({ kind: 'contact' } & Record<ContactField, string>)
-  | { kind: 'env' }
+  | { kind: 'env'; origin?: string; auth?: VaultApiAuth }
 )
 
 export type VaultDraft = {
@@ -17,6 +18,7 @@ export type VaultDraft = {
   label: string
   hint: string
   origin?: string
+  auth?: VaultApiAuth
   username?: string
   expiry?: string
   /** Empty when keeping an existing password, card number or env value. */
@@ -28,5 +30,6 @@ export type VaultRequest =
   | { action: 'search'; query: string }
   | { action: 'contact'; caller: string; id: string; fields: string[] }
   | { action: 'fill'; caller: string; id: string; origin: string }
+  | { action: 'request'; caller: string; id: string; method: string; path: string; body?: string }
 
 export type VaultHandler = (request: VaultRequest) => Promise<Record<string, unknown>>

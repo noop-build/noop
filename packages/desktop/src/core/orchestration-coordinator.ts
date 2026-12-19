@@ -864,7 +864,13 @@ export class DesktopOrchestrationCoordinator {
           return vault({ action, caller, id, fields: requireFlag(flags, 'fields').split(',').map(field => field.trim()) })
         }
         if (action === 'fill') return vault({ action, caller, id, origin: requireFlag(flags, 'origin') })
-        throw new Error('Usage: noop-orch vault search|contact|fill. See noop-orch help.')
+        if (action === 'request') {
+          return vault({
+            action, caller, id, method: requireFlag(flags, 'method'), path: requireFlag(flags, 'path'),
+            body: optionalFlag(flags, 'body'),
+          })
+        }
+        throw new Error('Usage: noop-orch vault search|contact|fill|request. See noop-orch help.')
       }
       case 'usage': {
         if (args[0] !== 'claude') throw new Error('Usage: noop-orch usage claude')

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { VAULT_KINDS, type VaultDraft, type VaultItem, type VaultKind } from '../../shared/vault'
 
@@ -24,7 +25,7 @@ function subtitle(item: VaultItem) {
     case 'contact': return item.name || item.email || item.phone || item.address
     case 'payment': return `•••• ${item.last4} · Expires ${item.expiry}`
     case 'login': return `${new URL(item.origin).host} · ${item.username}`
-    case 'env': return '••••••••'
+    case 'env': return item.origin ? `${new URL(item.origin).host} · ••••••••` : '••••••••'
   }
 }
 
@@ -125,11 +126,11 @@ function VaultPanel({ busy, setBusy }: { busy: boolean; setBusy(value: boolean):
         </Dialog.Close>
       </header>
       <Dialog.Description className="px-5 pb-4 text-xs leading-relaxed text-muted-foreground">
-        {kind === 'env' ? 'Agents can find this variable by name. Noop does not add its value to agent environments.'
+        {kind === 'env' ? 'Set a trusted API origin to let agents request API calls. You approve each call. Noop adds the key locally and shares the result with the agent.'
           : kind === 'payment' ? 'Noop asks before filling a card in Noop Browser. You submit the payment. Noop does not store the security code.'
           : kind === 'login' ? 'Noop asks before filling this login on the exact HTTPS website you save.'
           : kind === 'contact' ? 'Agents need your approval to read specific contact details.'
-          : 'Agents can search names, hints, sites and card endings. You approve contact requests and form fills.'}
+          : 'Agents can search names, hints, sites and card endings. You approve contact requests, form fills and API calls.'}
       </Dialog.Description>
       {error && <p className="mx-5 mb-3 text-xs text-destructive" role="alert">{error}</p>}
       {kind ? (
@@ -185,6 +186,27 @@ function VaultPanel({ busy, setBusy }: { busy: boolean; setBusy(value: boolean):
               <Button type="button" variant="outline" className="w-fit" size="sm" onClick={() => void copyEnv(item.id)}>
                 <Copy />{copied ? 'Copied' : 'Copy saved value'}
               </Button>
+            )}
+            {kind === 'env' && (
+              <div className="grid gap-1.5">
+                <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+                  <label className="grid gap-1.5">Allowed API origin (optional)
+                    <Input name="origin" placeholder="https://api.example.com" spellCheck={false}
+                      defaultValue={item?.kind === 'env' ? item.origin : ''} />
+                  </label>
+                  <div className="grid gap-1.5">
+                    <label htmlFor="vault-auth">Authentication</label>
+                    <Select name="auth" defaultValue={item?.kind === 'env' ? item.auth ?? 'bearer' : 'bearer'}>
+                      <SelectTrigger id="vault-auth" className="w-48"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="bearer">Authorization · Bearer</SelectItem>
+                        <SelectItem value="x-api-key">X-API-Key</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <p className="text-[11px] font-normal text-muted-foreground">Leave the origin blank to disable API calls. Use an HTTPS domain without a path.</p>
+              </div>
             )}
             <label className="grid gap-1.5">Hint for agents (optional)
               <Input name="hint" maxLength={500} defaultValue={item?.hint} placeholder="When should agents use this item?" />

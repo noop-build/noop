@@ -201,6 +201,7 @@ test('no handle: only help and Vault search are allowed, including with a forged
       ['skills', 'get', 'orchestration'], ['team'], ['whoami'], ['inbox'], ['stop', '--all', '--from', 'thread:lead'],
       ['vault', 'contact', '--id', 'x', '--fields', 'email'],
       ['vault', 'fill', '--id', 'x', '--origin', 'https://example.test', '--from', 'thread:lead'],
+      ['vault', 'request', '--id', 'x', '--method', 'GET', '--path', '/v1/models'],
     ]) {
       assert.match(await h.cliError(null, {}, ...args), /NOOP_ORCHESTRATION_HANDLE is not set/)
     }
@@ -607,6 +608,7 @@ test('harnesses without a native proof (ACP, unknown) stay read-only', async () 
       const denied = await h.cliError(handle, { CODEX_THREAD_ID: 'x', CODEX_TOOL_CALL_ID: 'y', NOOP_ORCH_CALL: 'z', PI_SESSION_ID: 'p' }, 'stop', '--all')
       assert.match(denied, /harness has no native main-agent proof; it may only run read-only commands/)
       assert.match(await h.cliError(handle, {}, 'vault', 'contact', '--id', 'x', '--fields', 'email'), /no native main-agent proof/)
+      assert.match(await h.cliError(handle, {}, 'vault', 'request', '--id', 'x', '--method', 'GET', '--path', '/'), /no native main-agent proof/)
       await h.cli(handle, {}, 'whoami')
     }
     assert.equal(h.coordinator.snapshot().teams.length, 0)

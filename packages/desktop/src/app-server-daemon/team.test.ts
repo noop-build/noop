@@ -178,6 +178,7 @@ test('a new Desktop chat gets Vault instructions and can look up a saved login w
       const result = await waitFor('Vault search', async () => (await entries())[0])
       assert.match(result.prompt, /Keep existing instructions\./)
       assert.match(result.prompt, /noop-orch vault search/)
+      assert.match(result.prompt, /noop-orch vault request/)
       assert.equal(result.orch?.status, 0, result.orch?.stderr)
       assert.match(result.orch!.stdout, /https:\/\/example.test/)
       assert.doesNotMatch(JSON.stringify(result), /private-user|private-password/)

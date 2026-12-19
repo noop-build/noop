@@ -4,6 +4,7 @@ import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { isFileMissing, writePrivate, type SafeStorage } from './account-registry-store'
 import { createSerialQueue } from './bots/fs-utils'
+import { requestVaultApi } from './vault-api'
 import {
   CONTACT_FIELDS, type ContactField, type VaultDraft, type VaultItem, type VaultRequest,
 } from '../shared/vault'
@@ -28,7 +29,7 @@ function website(value: string) {
   if (url.protocol !== 'https:' || url.username || url.password || !url.hostname) {
     throw new Error('Use an HTTPS website without embedded credentials.')
   }
-  return url.origin
+  return url
 }
 
 function text(value: unknown, limit = 200) {
@@ -61,7 +62,7 @@ function entryFor(draft: VaultDraft, previous?: Entry): Entry {
   }
   switch (draft.kind) {
     case 'login': {
-      const origin = website(text(draft.origin, 2048))
+      const { origin } = website(text(draft.origin, 2048))
       const username = text(draft.username, 320)
       if (!username) throw new Error('Enter a username or email.')
       if (previous?.item.kind === 'login' && previous.item.origin !== origin && !draft.secret) {
@@ -76,9 +77,20 @@ function entryFor(draft: VaultDraft, previous?: Entry): Entry {
       if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry)) throw new Error('Use MM/YY for the expiration date.')
       return { item: { ...base, kind: 'payment', last4: number.slice(-4), expiry }, secret: number }
     }
-    case 'env':
+    case 'env': {
       if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(label)) throw new Error('Enter a valid environment variable name.')
-      return { item: { ...base, kind: 'env' }, secret }
+      const site = text(draft.origin, 2048)
+      if ([label, hint, site].some(value => value.includes(secret))) {
+        throw new Error('Keep the secret value out of fields shared with agents.')
+      }
+      if (!site) return { item: { ...base, kind: 'env' }, secret }
+      const url = website(site)
+      if (url.href !== url.origin + '/') throw new Error('Enter just the API origin, without a path, query or fragment.')
+      const auth = draft.auth ?? 'bearer'
+      if (auth !== 'bearer' && auth !== 'x-api-key') throw new Error('Choose a supported API authentication method.')
+      if (!/^[\x21-\x7e]+$/.test(secret)) throw new Error('API keys must contain only visible ASCII characters without spaces.')
+      return { item: { ...base, kind: 'env', origin: url.origin, auth }, secret }
+    }
     default:
       throw new Error('Unknown Vault item type.')
   }
@@ -92,7 +104,7 @@ function searchable({ item }: Entry) {
     case 'login': return { ...summary, origin: item.origin }
     case 'payment': return { ...summary, last4: item.last4 }
     case 'contact': return { ...summary, fields: CONTACT_FIELDS.filter(field => item[field]) }
-    case 'env': return summary
+    case 'env': return item.origin ? { ...summary, origin: item.origin, auth: item.auth } : summary
   }
 }
 
@@ -208,8 +220,11 @@ export class VaultStore {
         'These details will be visible to the agent and may appear in chat history.')
       return { contact: Object.fromEntries(fields.map(field => [field, item[field]])) }
     }
+    if (request.action === 'request' && item.kind === 'env' && secret) {
+      return requestVaultApi(item, secret, request, confirm)
+    }
     if (request.action === 'fill' && secret && (item.kind === 'payment' || item.kind === 'login')) {
-      const origin = website(text(request.origin, 2048))
+      const { origin } = website(text(request.origin, 2048))
       if (item.kind === 'login' && origin !== item.origin) throw new Error('This login belongs to a different website.')
       const fill = access.prepareFill(origin)
       const payment = item.kind === 'payment'

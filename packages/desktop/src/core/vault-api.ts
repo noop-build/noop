@@ -28,8 +28,9 @@ export async function requestVaultApi(
     }
   }
 
-  await confirm(`Use ${item.label} for ${method} on ${url.origin}?`,
-    'This service will receive the key. The agent can see the result. The request may change data or incur charges.' +
+  await confirm(`Allow ${request.agent.label} to use ${item.label} on ${url.origin}?`,
+    'Always allow covers future GET and POST requests to any path on this origin. Revoke access in Settings → Vault. ' +
+    'The service receives the key and the agent sees the result. Calls may change data or incur charges.' +
     `\n\n${method} ${url.href}${body ? '\n' + body : ''}`)
 
   // Never propagate network or parser errors. They may include credentials or response excerpts.

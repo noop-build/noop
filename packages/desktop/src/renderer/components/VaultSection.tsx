@@ -85,6 +85,19 @@ function VaultPanel({ busy, setBusy }: { busy: boolean; setBusy(value: boolean):
       setBusy(false)
     }
   }
+  const revoke = async (id: string, agentId: string) => {
+    setBusy(true)
+    setError('')
+    try {
+      const updated = await window.noopDesktop.vault.revoke(id, agentId)
+      setItems(updated)
+      setEditor({ kind: 'env', item: updated.find(row => row.id === id) })
+    } catch (cause) {
+      setError(ipcErrorMessage(cause, 'Could not revoke access.'))
+    } finally {
+      setBusy(false)
+    }
+  }
   const change = async (draft: VaultDraft | string) => {
     setBusy(true)
     setError('')
@@ -126,11 +139,11 @@ function VaultPanel({ busy, setBusy }: { busy: boolean; setBusy(value: boolean):
         </Dialog.Close>
       </header>
       <Dialog.Description className="px-5 pb-4 text-xs leading-relaxed text-muted-foreground">
-        {kind === 'env' ? 'Set a trusted API origin to let agents request API calls. You approve each call. Noop adds the key locally and shares the result with the agent.'
+        {kind === 'env' ? 'Choose a trusted API origin. When an agent makes a request, you can allow it once or always allow that agent to use this key on this origin.'
           : kind === 'payment' ? 'Noop asks before filling a card in Noop Browser. You submit the payment. Noop does not store the security code.'
           : kind === 'login' ? 'Noop asks before filling this login on the exact HTTPS website you save.'
           : kind === 'contact' ? 'Agents need your approval to read specific contact details.'
-          : 'Agents can search names, hints, sites and card endings. You approve contact requests, form fills and API calls.'}
+          : 'Agents can search names, hints, sites and card endings. You control access to contact details, form fills and APIs.'}
       </Dialog.Description>
       {error && <p className="mx-5 mb-3 text-xs text-destructive" role="alert">{error}</p>}
       {kind ? (
@@ -206,6 +219,21 @@ function VaultPanel({ busy, setBusy }: { busy: boolean; setBusy(value: boolean):
                   </div>
                 </div>
                 <p className="text-[11px] font-normal text-muted-foreground">Leave the origin blank to disable API calls. Use an HTTPS domain without a path.</p>
+              </div>
+            )}
+            {item?.kind === 'env' && !!item.allowedAgents?.length && (
+              <div className="grid gap-1.5 rounded-lg border border-border-subtle bg-inset px-3 py-2.5">
+                <h3 className="break-all font-semibold">Always allowed on {item.origin}</h3>
+                {item.allowedAgents.map(agent => (
+                  <div key={agent.id} className="flex items-center justify-between gap-3">
+                    <span className="min-w-0 break-words font-normal">{agent.label}</span>
+                    <Button type="button" size="sm" variant="outline" aria-label={`Revoke access for ${agent.label}`}
+                      onClick={() => void revoke(item.id, agent.id)}>Revoke</Button>
+                  </div>
+                ))}
+                <p className="text-[11px] font-normal text-muted-foreground">
+                  Revoking takes effect immediately. Changing the key, origin or authentication clears these permissions.
+                </p>
               </div>
             )}
             <label className="grid gap-1.5">Hint for agents (optional)

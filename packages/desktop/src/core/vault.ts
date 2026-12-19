@@ -6,7 +6,7 @@ import { isFileMissing, writePrivate, type SafeStorage } from './account-registr
 import { createSerialQueue } from './bots/fs-utils'
 import { requestVaultApi } from './vault-api'
 import {
-  CONTACT_FIELDS, type ContactField, type VaultDraft, type VaultItem, type VaultRequest,
+  CONTACT_FIELDS, type ContactField, type VaultApproval, type VaultDraft, type VaultItem, type VaultRequest,
 } from '../shared/vault'
 
 type Entry = { item: VaultItem; secret?: string }
@@ -15,7 +15,7 @@ export type VaultFill =
   | { kind: 'payment'; number: string; expiry: string }
 
 type VaultAccess = {
-  confirm(message: string, detail: string): Promise<boolean>
+  confirm(message: string, detail: string, allowAlways: boolean): Promise<VaultApproval>
   prepareFill(origin: string): (values: VaultFill) => Promise<void>
 }
 
@@ -89,7 +89,11 @@ function entryFor(draft: VaultDraft, previous?: Entry): Entry {
       const auth = draft.auth ?? 'bearer'
       if (auth !== 'bearer' && auth !== 'x-api-key') throw new Error('Choose a supported API authentication method.')
       if (!/^[\x21-\x7e]+$/.test(secret)) throw new Error('API keys must contain only visible ASCII characters without spaces.')
-      return { item: { ...base, kind: 'env', origin: url.origin, auth }, secret }
+      // Only main can grant access. Never accept grants from a Settings draft.
+      const old = previous?.item
+      const allowedAgents = old?.kind === 'env' && old.origin === url.origin && old.auth === auth && previous?.secret === secret
+        ? old.allowedAgents : undefined
+      return { item: { ...base, kind: 'env', origin: url.origin, auth, allowedAgents }, secret }
     }
     default:
       throw new Error('Unknown Vault item type.')
@@ -110,7 +114,7 @@ function searchable({ item }: Entry) {
 
 /** Only Desktop main owns the encrypted file. The daemon never gets the stored entries. */
 export class VaultStore {
-  readonly #write = createSerialQueue()
+  readonly #serial = createSerialQueue()
 
   constructor(
     private readonly directory: string,
@@ -158,22 +162,30 @@ export class VaultStore {
   }
 
   save(draft: VaultDraft) {
-    return this.#change(draft.id, draft)
+    return this.#change(draft.id, previous => entryFor(draft, previous))
   }
 
   remove(id: string) {
     if (!id) throw new Error('Choose a Vault item.')
-    return this.#change(id)
+    return this.#change(id, () => undefined)
   }
 
-  #change(id: string | undefined, draft?: VaultDraft) {
-    const file = this.#file()
-    return this.#write(async () => {
+  revoke(id: string, agentId: string) {
+    return this.#change(id, entry => {
+      if (entry?.item.kind !== 'env') throw new Error('Env secret not found.')
+      entry.item.allowedAgents = entry.item.allowedAgents?.filter(agent => agent.id !== agentId)
+      return entry
+    })
+  }
+
+  #change(id: string | undefined, update: (previous?: Entry) => Entry | undefined, file = this.#file()) {
+    return this.#serial(async () => {
       const entries = await this.#read(file)
+      if (file !== this.#file()) throw new Error('Vault account changed.')
       const index = entries.findIndex(entry => entry.item.id === id)
       if (id !== undefined && index < 0) throw new Error('Vault item not found.')
-      if (draft) {
-        const next = entryFor(draft, entries[index])
+      const next = update(entries[index])
+      if (next) {
         if (next.item.kind === 'env' && entries.some(({ item }) =>
           item.kind === 'env' && item.label === next.item.label && item.id !== id)) {
           throw new Error('That variable already exists. Edit it to replace the value.')
@@ -190,7 +202,9 @@ export class VaultStore {
 
   async request(request: VaultRequest, access: VaultAccess): Promise<Record<string, unknown>> {
     const file = this.#file()
-    const entries = await this.#read(file)
+    // Order permission checks after pending revocations, but never hold the queue over a dialog or HTTP call.
+    const entries = await this.#serial(() => this.#read(file))
+    if (file !== this.#file()) throw new Error('Vault account changed.')
     if (request.action === 'search') {
       const query = text(request.query, 500).toLowerCase()
       if (!query) throw new Error('Specify a name, website, hint or item type.')
@@ -202,14 +216,25 @@ export class VaultStore {
     const entry = entries.find(({ item }) => item.id === request.id)
     if (!entry) throw new Error('Vault item not found.')
     const { item, secret } = entry
-    const confirm = async (message: string, detail: string) => {
-      if (!await access.confirm(message, `${detail}\n\nRequested by ${request.caller}`)) {
-        throw new Error('The user declined Vault access. Stop and do not try again.')
-      }
-      const current = (await this.#read(file)).find(candidate => candidate.item.id === item.id)
+    const checkUnchanged = (current?: Entry) => {
       if (this.#file() !== file || !isDeepStrictEqual(current, entry)) {
         throw new Error('Vault item changed. No access was granted.')
       }
+    }
+    const confirm = async (message: string, detail: string) => {
+      const agent = request.action === 'request' ? request.agent : null
+      if (agent && item.kind === 'env' && item.allowedAgents?.some(saved => saved.id === agent.id)) return
+      const decision = await access.confirm(message, `Requested by ${request.caller}\n\n${detail}`, !!agent)
+      if (decision === 'always' && agent && item.kind === 'env') {
+        await this.#change(item.id, current => {
+          checkUnchanged(current)
+          return { ...entry, item: { ...item, allowedAgents: [...(item.allowedAgents ?? []), agent] } }
+        }, file)
+        if (file !== this.#file()) throw new Error('Vault account changed.')
+        return
+      }
+      if (decision !== 'once') throw new Error('The user declined Vault access. Stop and do not try again.')
+      checkUnchanged((await this.#read(file)).find(candidate => candidate.item.id === item.id))
     }
     if (request.action === 'contact' && item.kind === 'contact') {
       const fields = request.fields.filter((field): field is ContactField => CONTACT_FIELDS.some(key => field === key))

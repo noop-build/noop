@@ -3,6 +3,7 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import type { VaultApproval } from '../shared/vault'
 import { VaultStore, type VaultFill } from './vault'
 
 // A reversible marker for checking the storage boundary without using a real OS keyring.
@@ -19,7 +20,7 @@ test('Vault separates users, keeps env values out of search, and shares only app
   const open = () => new VaultStore(directory, storage, () => user)
   const store = open()
   const access = {
-    confirm: async () => false,
+    confirm: async (): Promise<VaultApproval> => 'deny',
     prepareFill: () => assert.fail('No form access requested'),
   }
   const [env] = await store.save({ kind: 'env', label: 'DEMO_KEY', hint: 'Build service', secret: 'secret-value' })
@@ -42,7 +43,7 @@ test('Vault separates users, keeps env values out of search, and shares only app
   assert.equal(copied, 'secret-value')
   const request = { action: 'contact' as const, caller: 'test', id: contact.id, fields: ['email'] }
   await assert.rejects(store.request(request, access), /declined/)
-  access.confirm = async () => true
+  access.confirm = async () => 'once'
   await assert.rejects(store.request({ ...request, fields: ['secret'] }, access), /available contact fields/)
   assert.deepEqual(await store.request(request, access), { contact: { email: 'private@example.test' } })
   await store.remove(env.id)
@@ -63,9 +64,10 @@ test('Vault requires one approval per fill and keeps saved passwords and card nu
   const fills: VaultFill[] = []
   let approvals = 0
   const access = {
-    confirm: async (message: string) => {
+    confirm: async (message: string, _detail: string, allowAlways: boolean): Promise<VaultApproval> => {
       assert.ok(message.includes(origin))
-      return ++approvals === 1
+      assert.equal(allowAlways, false)
+      return ++approvals === 1 ? 'once' : 'deny'
     },
     prepareFill: (target: string) => async (values: VaultFill) => {
       assert.equal(target, origin)
@@ -80,7 +82,7 @@ test('Vault requires one approval per fill and keeps saved passwords and card nu
   assert.doesNotMatch(JSON.stringify(result), /42424242|12\/31/)
   await assert.rejects(store.request(request, access), /declined/)
   await assert.rejects(store.request(request, {
-    ...access, confirm: async () => { await store.remove(card.id); return true },
+    ...access, confirm: async () => { await store.remove(card.id); return 'once' },
   }), /item changed/)
   assert.deepEqual(fills, [{ kind: 'payment', number: '4242424242424242', expiry: '12/31' }])
 })
@@ -92,7 +94,8 @@ test('Vault sends a key only to its approved API and withholds echoed keys and e
   const secret = 'demo-private-key'
   const [item] = await store.save({ kind: 'env', label: 'DEMO_API_KEY', hint: '', secret })
   const origin = 'https://api.example.test'
-  const request = { action: 'request' as const, caller: 'chat one', id: item.id, method: 'GET', path: '/v1/models' }
+  const agent = { id: 'chat:one:codex', label: 'Codex · chat one' }
+  const request = { action: 'request' as const, caller: 'chat one', agent, id: item.id, method: 'GET', path: '/v1/models' }
   const calls: Request[] = []
   let reply = Response.json({ models: ['example'] }, { headers: { 'X-Debug': secret } })
   t.mock.method(globalThis, 'fetch', async (url: URL, init: RequestInit) => {
@@ -101,10 +104,11 @@ test('Vault sends a key only to its approved API and withholds echoed keys and e
   })
   let approved = false
   const access = {
-    confirm: async (message: string, detail: string) => {
+    confirm: async (message: string, detail: string, allowAlways: boolean): Promise<VaultApproval> => {
       assert.ok(message.includes(item.label) && message.includes(origin))
+      assert.ok(allowAlways && message.includes(agent.label))
       assert.ok(detail.includes('chat one') && !detail.includes(secret))
-      return approved
+      return approved ? 'once' : 'deny'
     },
     prepareFill: () => assert.fail('No form access requested'),
   }
@@ -122,6 +126,9 @@ test('Vault sends a key only to its approved API and withholds echoed keys and e
   assert.equal(calls[0].url, origin + request.path)
   assert.equal(calls[0].redirect, 'error')
   assert.equal(calls[0].headers.get('Authorization'), 'Bearer ' + secret)
+  approved = false
+  await assert.rejects(store.request(request, access), /declined/)
+  approved = true
 
   await store.save({ ...item, origin, auth: 'x-api-key' })
   reply = new Response('{"debug":{"key":"demo-\\u0070rivate-key"}}')
@@ -136,4 +143,58 @@ test('Vault sends a key only to its approved API and withholds echoed keys and e
   reply = new Response(secret)
   await assert.rejects(store.request(request, access), error =>
     error instanceof Error && !error.message.includes(secret))
+})
+
+test('Always allow survives reopening, stays with one agent and key, and is revocable', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'noop-vault-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const open = () => new VaultStore(directory, storage, () => 'owner')
+  const store = open()
+  const draft = { kind: 'env' as const, label: 'REPORT_KEY', hint: '', origin: 'https://api.example.test', secret: 'demo-key' }
+  const [item] = await store.save(draft)
+  const [, otherKey] = await store.save({ ...draft, label: 'OTHER_KEY' })
+  const agent = { id: 'bot:reports:one:codex', label: 'Reports · Codex' }
+  const request = { action: 'request' as const, caller: 'chat one', agent, id: item.id, method: 'GET', path: '/reports' }
+  const sent = t.mock.method(globalThis, 'fetch', async () => Response.json({ ok: true }))
+  let prompts = 0
+  let decision: VaultApproval = 'always'
+  const access = {
+    confirm: async () => { prompts++; return decision },
+    prepareFill: () => assert.fail('No form access requested'),
+  }
+  await store.request(request, access)
+  const reopened = open()
+  const [saved] = await reopened.list()
+  assert.ok(saved.kind === 'env')
+  assert.deepEqual(saved.allowedAgents, [agent])
+  const search = await reopened.request({ action: 'search', query: 'REPORT_KEY' }, access)
+  assert.doesNotMatch(JSON.stringify(search), /allowedAgents|Reports · Codex/)
+  await reopened.save({ ...item, hint: 'Reports only' })
+  decision = 'deny'
+  await reopened.request({ ...request, caller: 'chat two', method: 'POST', path: '/export', body: '{}' }, access)
+  assert.equal(prompts, 1)
+  await assert.rejects(reopened.request({ ...request, agent: { ...agent, id: 'other' } }, access), /declined/)
+  await assert.rejects(reopened.request({ ...request, id: otherKey.id }, access), /declined/)
+  await assert.rejects(reopened.request({ ...request, path: '//outside.example.test' }, access), /API path/)
+  await reopened.revoke(item.id, agent.id)
+  await reopened.save(saved) // A stale editor cannot restore a grant.
+  await assert.rejects(reopened.request(request, access), /declined/)
+  assert.equal(sent.mock.callCount(), 2)
+
+  let current = item
+  for (const edit of [{ secret: 'rotated-key' }, { origin: 'https://api.example.test:8443' }, { auth: 'x-api-key' as const }]) {
+    decision = 'always'
+    await reopened.request(request, access)
+    current = (await reopened.save({ ...current, ...edit }))[0]
+    decision = 'deny'
+    await assert.rejects(reopened.request(request, access), /declined/)
+  }
+  await assert.rejects(reopened.request(request, {
+    ...access,
+    confirm: async () => {
+      await reopened.save({ ...current, origin: 'https://different.example.test' })
+      return 'always'
+    },
+  }), /item changed/)
+  await assert.rejects(reopened.request(request, access), /declined/)
 })

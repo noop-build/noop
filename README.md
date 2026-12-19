@@ -97,9 +97,14 @@ a cheap model.
   the active Noop Browser tab. You can copy env values from Settings after
   confirmation. To use an API key, set a trusted HTTPS origin and choose
   Bearer or X-API-Key. Leave the origin blank to disable API calls. Verified
-  main agents can request GET or JSON POST calls to the saved service. Review
-  the URL and body before approving each call. Desktop sends the key directly
-  to the service, without adding it to the agent's environment or prompt.
+  main agents can request GET or JSON POST calls to the saved service.
+  **Allow once** covers the displayed request. **Always allow** covers all
+  paths and both methods on that origin for this key and agent, including
+  future chats of the same bot on the same harness. For a chat without a
+  bot, access stays in that chat. Revoke an agent in the key's Vault entry.
+  Changing the key, origin or authentication clears saved permissions.
+  Desktop sends the key directly to the service, without adding it to the
+  agent's environment or prompt.
   Noop blocks redirects and withholds responses that echo the key. The agent
   sees the HTTP status and successful JSON results up to 256 KiB. Only allow
   services you trust with the key and the data they return.

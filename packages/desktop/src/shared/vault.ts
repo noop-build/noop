@@ -3,13 +3,16 @@ export type VaultKind = (typeof VAULT_KINDS)[number]
 export const CONTACT_FIELDS = ['name', 'email', 'phone', 'address'] as const
 export type ContactField = (typeof CONTACT_FIELDS)[number]
 export type VaultApiAuth = 'bearer' | 'x-api-key'
+export type VaultApproval = 'deny' | 'once' | 'always'
+/** Derived by the daemon from the verified main agent, never from CLI flags. */
+export type VaultAgent = { id: string; label: string }
 
 /** The Settings view. Passwords, card numbers and env values are write-only. */
 export type VaultItem = { id: string; label: string; hint: string } & (
   | { kind: 'login'; origin: string; username: string }
   | { kind: 'payment'; last4: string; expiry: string }
   | ({ kind: 'contact' } & Record<ContactField, string>)
-  | { kind: 'env'; origin?: string; auth?: VaultApiAuth }
+  | { kind: 'env'; origin?: string; auth?: VaultApiAuth; allowedAgents?: VaultAgent[] }
 )
 
 export type VaultDraft = {
@@ -30,6 +33,6 @@ export type VaultRequest =
   | { action: 'search'; query: string }
   | { action: 'contact'; caller: string; id: string; fields: string[] }
   | { action: 'fill'; caller: string; id: string; origin: string }
-  | { action: 'request'; caller: string; id: string; method: string; path: string; body?: string }
+  | { action: 'request'; caller: string; agent: VaultAgent; id: string; method: string; path: string; body?: string }
 
 export type VaultHandler = (request: VaultRequest) => Promise<Record<string, unknown>>

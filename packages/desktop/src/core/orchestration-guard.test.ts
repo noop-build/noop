@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
+import { DesktopBotService } from './bots'
 import { DesktopOrchestrationCoordinator } from './orchestration-coordinator'
 import {
   CallNonceRegistry,
@@ -45,7 +46,7 @@ async function createGuardHarness(threads: Record<string, GuardThread>, options:
     cursorStrictGuard: options.cursorStrictGuard ?? false,
   })
   coordinator.setHooks({
-    vault: async request => ({ action: request.action }),
+    vault: async request => request.action === 'request' ? { agent: request.agent } : { action: request.action },
     async launchWorkerSession() {
       return { threadId: `worker-${map.size}` }
     },
@@ -211,6 +212,38 @@ test('no handle: only help and Vault search are allowed, including with a forged
       /NOOP_ORCHESTRATION_HANDLE is not set/
     )
     assert.equal(h.coordinator.snapshot().teams.length, 0)
+  } finally {
+    await h.dispose()
+  }
+})
+
+test('Vault API permissions follow the verified bot instance across chats and ignore caller flags', async () => {
+  const thread = (id: string) => ({
+    busy: true, driverId: 'codex', nativeSessionId: id, activeTurnId: 'turn',
+    inFlightCommands: [{ itemId: 'call', command: 'noop-orch vault request --id key --method GET --path /' }],
+  })
+  const h = await createGuardHarness({ one: thread('one'), two: thread('two') })
+  try {
+    const bots = new DesktopBotService({ root: h.dir, stateDirectory: h.dir })
+    await bots.initialize()
+    h.coordinator.setBots(bots)
+    const identity = async (id: string) => {
+      const result = await h.cli('thread:' + id, { CODEX_THREAD_ID: id, CODEX_TOOL_CALL_ID: 'call' },
+        'vault', 'request', '--id', 'key', '--method', 'GET', '--path', '/', '--from', 'thread:two', '--agent', 'spoofed', '--json')
+      return JSON.parse(result.stdout).result.agent.id
+    }
+    assert.notEqual(await identity('one'), await identity('two'))
+    const create = () => bots.createBot({ name: 'Reports', harness: 'codex', createdBy: 'user' })
+    const first = await create()
+    await bots.setThreadBot('one', first.botId)
+    await bots.setThreadBot('two', first.botId)
+    const original = await identity('one')
+    assert.equal(await identity('two'), original)
+    await bots.deleteBot(first.botId)
+    const replacement = await create()
+    assert.equal(replacement.botId, first.botId)
+    await bots.setThreadBot('one', replacement.botId)
+    assert.notEqual(await identity('one'), original)
   } finally {
     await h.dispose()
   }

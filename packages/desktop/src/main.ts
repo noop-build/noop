@@ -79,7 +79,7 @@ import {
 } from './core/copilot-account-manager'
 import { AgentApiKeyStore, withAgentApiKeys } from './core/agent-api-key-store'
 import { VaultStore } from './core/vault'
-import type { VaultDraft } from './shared/vault'
+import type { VaultApproval, VaultDraft } from './shared/vault'
 import { HostMcpError } from './core/mcp-servers/errors'
 import { defaultBotName } from './core/bots/default-bot-name'
 import { McpOAuthSignIn } from './core/mcp-servers/oauth-sign-in'
@@ -2264,13 +2264,15 @@ function registerDeepLinkHandling() {
   return true
 }
 
-async function confirmVaultAccess(message: string, detail: string) {
-  if (!mainWindow || mainWindow.isDestroyed()) return false
+async function confirmVaultAccess(message: string, detail: string, allowAlways = false): Promise<VaultApproval> {
+  if (!mainWindow || mainWindow.isDestroyed()) return 'deny'
   const { response } = await dialog.showMessageBox(mainWindow, {
     type: 'question', title: 'Noop Vault', message, detail,
-    buttons: ['Cancel', 'Allow once'], defaultId: 0, cancelId: 0,
+    buttons: allowAlways ? ['Deny', 'Allow once', 'Always allow'] : ['Cancel', 'Allow once'],
+    defaultId: 0, cancelId: 0,
   })
-  return response === 1
+  if (response === 2 && allowAlways) return 'always'
+  return response === 1 ? 'once' : 'deny'
 }
 
 function registerIpcHandlers() {
@@ -2282,8 +2284,8 @@ function registerIpcHandlers() {
   ipcMain.handle('desktop:vault-copy-env', async (event, id: string) => {
     assertTrustedSender(event)
     const item = (await vault.list()).find(item => item.id === id && item.kind === 'env')
-    if (!item || !await confirmVaultAccess(`Copy ${item.label} to the clipboard?`,
-      'Other apps and clipboard history may access this secret. Never paste it into chat.')) return false
+    if (!item || await confirmVaultAccess(`Copy ${item.label} to the clipboard?`,
+      'Other apps and clipboard history may access this secret. Never paste it into chat.') !== 'once') return false
     await vault.copyEnv(id, value => clipboard.writeText(value))
     return true
   })
@@ -2294,6 +2296,10 @@ function registerIpcHandlers() {
   ipcMain.handle('desktop:vault-remove', (event, id: string) => {
     assertTrustedSender(event)
     return vault.remove(id)
+  })
+  ipcMain.handle('desktop:vault-revoke', (event, id: string, agentId: string) => {
+    assertTrustedSender(event)
+    return vault.revoke(id, agentId)
   })
   // ---- model catalog IPC ----
   ipcMain.handle('desktop:models-list', (event, params: unknown) => {

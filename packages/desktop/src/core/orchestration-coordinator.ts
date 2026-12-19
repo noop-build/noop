@@ -13,7 +13,7 @@ import type {
   TeamParty,
   TeamPartyStatus,
 } from '@noop-build/agent-runtime-contracts' with { 'resolution-mode': 'import' }
-import { isDesktopLocalAgentId, type DesktopLocalAgentId } from '../shared/local-agents'
+import { desktopLocalAgentCatalogEntry, isDesktopLocalAgentId, type DesktopLocalAgentId } from '../shared/local-agents'
 import { isDailyTime, type MessageDraft, type ScheduledMessage } from '../shared/schedules'
 import type { VaultHandler } from '../shared/vault'
 import type { readClaudeLimits } from './claude-usage'
@@ -802,17 +802,18 @@ export class DesktopOrchestrationCoordinator {
     }
     threadIdOfHandle(input.handle)
     const callerFlags: CliFlags = { ...flags, from: input.handle }
-    if (isMutatingCliCommand(command, input.args, callerFlags)) {
-      await this.#requireMainAgent(input.handle, command, input.native ?? {})
-    }
-    return await this.#dispatchCli(command, input.args, callerFlags, input.cwd)
+    const verified = isMutatingCliCommand(command, input.args, callerFlags)
+      ? await this.#requireMainAgent(input.handle, command, input.native ?? {})
+      : undefined
+    return await this.#dispatchCli(command, input.args, callerFlags, input.cwd, verified)
   }
 
   async #dispatchCli(
     command: string,
     args: string[],
     flags: CliFlags,
-    callerCwd: string | null
+    callerCwd: string | null,
+    verified?: GuardThread
   ): Promise<Receipt> {
     if (flags.help === true) command = 'help'
     switch (command) {
@@ -865,8 +866,17 @@ export class DesktopOrchestrationCoordinator {
         }
         if (action === 'fill') return vault({ action, caller, id, origin: requireFlag(flags, 'origin') })
         if (action === 'request') {
+          const driver = verified?.driverId
+          if (!driver || !isDesktopLocalAgentId(driver)) throw new Error('Vault API calls require a verified main agent.')
+          const harness = desktopLocalAgentCatalogEntry(driver).name
+          const bot = botId ? await this.#bots?.bots.get(botId) : null
+          if (botId && !bot) throw new Error('The requesting bot no longer exists.')
+          // A deleted bot's slug can be reused. Its creation time belongs to the original instance.
+          const agent = bot
+            ? { id: `bot:${bot.botId}:${bot.createdAt}:${driver}`, label: `${bot.name} · ${harness} (all bot chats)` }
+            : { id: `chat:${threadId}:${driver}`, label: `${harness} · chat ${threadId}` }
           return vault({
-            action, caller, id, method: requireFlag(flags, 'method'), path: requireFlag(flags, 'path'),
+            action, caller, agent, id, method: requireFlag(flags, 'method'), path: requireFlag(flags, 'path'),
             body: optionalFlag(flags, 'body'),
           })
         }
@@ -2251,14 +2261,14 @@ export class DesktopOrchestrationCoordinator {
    * during a turn Noop started (user turn, message wake, follow-up). The proof is
    * native to each harness; missing or ambiguous proof is a denial.
    */
-  async #requireMainAgent(handle: string, command: string, native: NativeCallerIdentity): Promise<void> {
+  async #requireMainAgent(handle: string, command: string, native: NativeCallerIdentity): Promise<GuardThread> {
     const threadId = threadIdOfHandle(handle)
     const thread = await this.#requireHooks().readThread(threadId)
     if (!thread.busy) {
       throw new Error(`noop-orch: ${handle} has no active turn; background agents cannot act for this chat.`)
     }
     const denied = await this.#mainAgentDenial(threadId, thread, command, native)
-    if (denied === null) return
+    if (denied === null) return thread
     // Audit line: ids only, never a nonce or other secret.
     console.warn(
       `[orchestration] main-agent guard denied ${command} for ${handle} (${thread.driverId ?? 'unknown'}): ${denied}`

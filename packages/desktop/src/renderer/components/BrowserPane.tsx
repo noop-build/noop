@@ -73,7 +73,20 @@ export function BrowserPane({
   onSendAgent: (message: string) => Promise<boolean>
 }) {
   const preview = workspace?.preview
+  const [browsing, setBrowsing] = useState(false)
   if (!workspace || preview?.status !== 'running' || !preview.url) {
+    if (browsing) {
+      return (
+        <RunningBrowser
+          key="standalone"
+          initialUrl="about:blank"
+          workspaceRoot="standalone"
+          stopping={false}
+          onStop={() => setBrowsing(false)}
+          onSendAgent={onSendAgent}
+        />
+      )
+    }
     return (
       <section
         className="grid min-h-full place-items-center content-center p-8 text-center text-muted-foreground"
@@ -90,8 +103,11 @@ export function BrowserPane({
         <p className="mt-1.5 mb-3.5 text-[11px] leading-relaxed">
           {preview?.error ??
             error ??
-            'Run the current project in the managed Desktop browser.'}
+            'Open a website or preview your project in the Noop Browser.'}
         </p>
+        <Button type="button" className="mb-2" size="sm" onClick={() => setBrowsing(true)}>
+          Open browser
+        </Button>
         <Button
           type="button"
           variant="outline"
@@ -134,7 +150,7 @@ function RunningBrowser({
     () =>
       restored?.tabs[0] ?? {
         id: crypto.randomUUID(),
-        title: 'Preview',
+        title: initialUrl === 'about:blank' ? 'New tab' : 'Preview',
         url: initialUrl,
         profileId: PROFILE_ID,
       },
@@ -890,7 +906,7 @@ function RunningBrowser({
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label="Stop preview"
+              aria-label={initialUrl === 'about:blank' ? 'Stop browsing' : 'Stop preview'}
               disabled={stopping}
               onClick={onStop}
             >

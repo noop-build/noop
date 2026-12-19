@@ -11,6 +11,7 @@ import { writeFileAtomic } from '../core/bots/fs-utils'
 import { AiMemoryServer } from '../core/ai-memory'
 import { resolveNoopHome, type NoopHome } from '../core/noop-home'
 import { projectIdForRoot } from '../core/project-id'
+import { VaultStore } from '../core/vault'
 import { spawnSync, type ChildProcess } from 'node:child_process'
 import { DaemonAiMemory } from './ai-memory-host'
 import { AppServerClient } from './client'
@@ -34,13 +35,15 @@ const emit = (event) => fs.writeSync(1, JSON.stringify(event) + '\\n')
 const log = (entry) => fs.appendFileSync(process.env.FAKE_CURSOR_LOG, JSON.stringify(entry) + '\\n')
 const base = { handle: process.env.NOOP_ORCHESTRATION_HANDLE, path: process.env.PATH, pluginDirs, prompt }
 emit({ type: 'system', subtype: 'init', session_id: session })
-const command = prompt.includes('helper finished')
-  ? null
-  : prompt.includes('HELPER-TASK')
-    ? ['done', '--outcome', 'succeeded', '--report', 'helper finished']
-    : prompt.includes('RECRUIT-ME')
-      ? ['recruit', '--bot', 'Helper', '--task', 'HELPER-TASK: tidy the docs']
-      : null
+const command = prompt.includes('FIND-LOGIN')
+  ? ['vault', 'search', '--query', 'example.test']
+  : prompt.includes('helper finished')
+    ? null
+    : prompt.includes('HELPER-TASK')
+      ? ['done', '--outcome', 'succeeded', '--report', 'helper finished']
+      : prompt.includes('RECRUIT-ME')
+        ? ['recruit', '--bot', 'Helper', '--task', 'HELPER-TASK: tidy the docs']
+        : null
 const finish = () => {
   emit({ type: 'assistant', message: { content: [{ type: 'text', text: 'ok' }] }, timestamp_ms: Date.now() })
   process.exit(0)
@@ -145,6 +148,46 @@ async function initialize(client: AppServerClient) {
   await client.agentRequest('initialize', { protocolVersion: '1', clientInfo: { name: 'noop-exec', version: '0' } })
   client.notify('initialized', {})
 }
+
+test('a new Desktop chat gets Vault instructions and can look up a saved login without its credentials', async () => {
+  await withHome(async home => {
+    const { config, entries } = await fakeHarnesses(home)
+    const vault = new VaultStore(home.config.root, {
+      isEncryptionAvailable: () => true,
+      encryptString: value => Buffer.from(value),
+      decryptString: bytes => bytes.toString(),
+    }, () => undefined)
+    await vault.save({ kind: 'login', label: 'Work', hint: '', origin: 'example.test', username: 'private-user', secret: 'private-password' })
+    const daemon = await startAppServerDaemon({ home })
+    const desktop = await AppServerClient.connect(home.run.appServerSocket)
+    const cli = await AppServerClient.connect(home.run.appServerSocket)
+    try {
+      desktop.onVaultRequest = request => vault.request(request, {
+        confirm: async () => assert.fail('Search must not ask to unlock an item.'),
+        prepareFill: () => assert.fail('Search must not fill a form.'),
+      })
+      await desktop.request('runtime/configure', { config })
+      await initialize(cli)
+      const { threadId } = await cli.agentRequest<{ threadId: string }>('thread/start', {
+        harness: 'cursor', cwd: home.root, instructions: 'Keep existing instructions.', idempotencyKey: 'vault-chat',
+      })
+      await cli.agentRequest('turn/start', {
+        threadId, idempotencyKey: 'vault-turn',
+        input: { schemaVersion: '1', parts: [{ type: 'text', text: 'FIND-LOGIN' }] },
+      })
+      const result = await waitFor('Vault search', async () => (await entries())[0])
+      assert.match(result.prompt, /Keep existing instructions\./)
+      assert.match(result.prompt, /noop-orch vault search/)
+      assert.equal(result.orch?.status, 0, result.orch?.stderr)
+      assert.match(result.orch!.stdout, /https:\/\/example.test/)
+      assert.doesNotMatch(JSON.stringify(result), /private-user|private-password/)
+    } finally {
+      cli.close()
+      desktop.close()
+      await daemon.close('test')
+    }
+  })
+})
 
 test('a headless bot recruits a teammate through noop-orch, gets its messages, and the team resumes after a daemon restart', async () => {
   await withHome(async (home) => {

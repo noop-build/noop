@@ -107,6 +107,7 @@ import { LocalAgentRow, LocalAgentSwitch } from './LocalAgentRow'
 import { AI_MEMORY_NOTICE } from './ai-memory-notice'
 import { useMobileCompanion } from '../hooks/useMobileCompanion'
 import { McpServersSection } from './mcp-servers/McpServersSection'
+import { VaultSection } from './VaultSection'
 
 export function DesktopSettings({
   section,
@@ -298,6 +299,8 @@ export function DesktopSettings({
             </ToggleGroup>
           </SettingRow>
         </SettingsSection>
+
+        <VaultSection key={auth.user?.id ?? 'local'} />
 
         <SettingsSection
           testId="desktop-agent-inventory"

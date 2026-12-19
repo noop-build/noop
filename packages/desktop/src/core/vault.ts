@@ -1,0 +1,225 @@
+import { createHash, randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
+import { isFileMissing, writePrivate, type SafeStorage } from './account-registry-store'
+import { createSerialQueue } from './bots/fs-utils'
+import {
+  CONTACT_FIELDS, type ContactField, type VaultDraft, type VaultItem, type VaultRequest,
+} from '../shared/vault'
+
+type Entry = { item: VaultItem; secret?: string }
+export type VaultFill =
+  | { kind: 'login'; username: string; password: string }
+  | { kind: 'payment'; number: string; expiry: string }
+
+type VaultAccess = {
+  confirm(message: string, detail: string): Promise<boolean>
+  prepareFill(origin: string): (values: VaultFill) => Promise<void>
+}
+
+function website(value: string) {
+  let url: URL
+  try {
+    url = new URL(value.includes('://') ? value : 'https://' + value)
+  } catch {
+    throw new Error('Enter a valid website.')
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || !url.hostname) {
+    throw new Error('Use an HTTPS website without embedded credentials.')
+  }
+  return url.origin
+}
+
+function text(value: unknown, limit = 200) {
+  if (value === undefined) return ''
+  if (typeof value !== 'string' || value.length > limit || value.includes('\0')) {
+    throw new Error('Invalid or oversized Vault field.')
+  }
+  return value.trim()
+}
+
+function entryFor(draft: VaultDraft, previous?: Entry): Entry {
+  if (previous && previous.item.kind !== draft.kind) throw new Error('Cannot change an item’s type.')
+  const id = previous?.item.id ?? randomUUID()
+  const hint = text(draft.hint, 500)
+  const label = text(draft.label)
+  if (!label) throw new Error('Give the item a name.')
+  const base = { id, label, hint }
+  if (draft.kind === 'contact') {
+    const name = text(draft.name)
+    const email = text(draft.email, 320)
+    const phone = text(draft.phone)
+    const address = text(draft.address, 1000)
+    if (!name && !email && !phone && !address) throw new Error('Enter at least one contact detail.')
+    return { item: { ...base, kind: 'contact', name, email, phone, address } }
+  }
+  // Never trim a password or substitute a mask for the stored value.
+  const secret = draft.secret || previous?.secret
+  if (typeof secret !== 'string' || !secret || secret.length > 16384 || secret.includes('\0')) {
+    throw new Error('Enter a valid password, card number or secret value.')
+  }
+  switch (draft.kind) {
+    case 'login': {
+      const origin = website(text(draft.origin, 2048))
+      const username = text(draft.username, 320)
+      if (!username) throw new Error('Enter a username or email.')
+      if (previous?.item.kind === 'login' && previous.item.origin !== origin && !draft.secret) {
+        throw new Error('Enter the password again for the new website.')
+      }
+      return { item: { ...base, kind: 'login', origin, username }, secret }
+    }
+    case 'payment': {
+      const number = secret.replace(/[ -]/g, '')
+      const expiry = text(draft.expiry)
+      if (!/^\d{12,19}$/.test(number)) throw new Error('Enter a card number with 12 to 19 digits.')
+      if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry)) throw new Error('Use MM/YY for the expiration date.')
+      return { item: { ...base, kind: 'payment', last4: number.slice(-4), expiry }, secret: number }
+    }
+    case 'env':
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(label)) throw new Error('Enter a valid environment variable name.')
+      return { item: { ...base, kind: 'env' }, secret }
+    default:
+      throw new Error('Unknown Vault item type.')
+  }
+}
+
+/** Search only data explicitly shared with agents, including when matching a query. */
+function searchable({ item }: Entry) {
+  const { id, kind, label, hint } = item
+  const summary = { id, kind, label, hint }
+  switch (item.kind) {
+    case 'login': return { ...summary, origin: item.origin }
+    case 'payment': return { ...summary, last4: item.last4 }
+    case 'contact': return { ...summary, fields: CONTACT_FIELDS.filter(field => item[field]) }
+    case 'env': return summary
+  }
+}
+
+/** Only Desktop main owns the encrypted file. The daemon never gets the stored entries. */
+export class VaultStore {
+  readonly #write = createSerialQueue()
+
+  constructor(
+    private readonly directory: string,
+    private readonly storage: SafeStorage,
+    private readonly userId: () => string | undefined,
+  ) {}
+
+  #file() {
+    const user = this.userId()
+    const owner = user ? createHash('sha256').update(user).digest('hex') : 'local'
+    return path.join(this.directory, `vault.${owner}.v1.enc`)
+  }
+
+  async #read(file: string): Promise<Entry[]> {
+    if (!this.storage.isEncryptionAvailable() ||
+        (process.platform === 'linux' && this.storage.getSelectedStorageBackend?.() === 'basic_text')) {
+      throw new Error('Secure storage is unavailable. Unlock your system keyring to use Vault.')
+    }
+    let bytes
+    try {
+      bytes = await readFile(file)
+    } catch (error) {
+      if (isFileMissing(error)) return []
+      throw error
+    }
+    try {
+      const entries = JSON.parse(this.storage.decryptString(bytes))
+      if (Array.isArray(entries)) return entries
+    } catch {
+      // Decryption and JSON errors must never include stored values.
+    }
+    throw new Error('Unable to unlock this Vault.')
+  }
+
+  async list() {
+    return (await this.#read(this.#file())).map(entry => entry.item)
+  }
+
+  /** Settings only. A copied value never crosses renderer IPC or the agent bridge. */
+  async copyEnv(id: string, copy: (value: string) => void) {
+    const file = this.#file()
+    const entry = (await this.#read(file)).find(entry => entry.item.id === id)
+    if (file !== this.#file() || entry?.item.kind !== 'env' || !entry.secret) throw new Error('Env secret not found.')
+    copy(entry.secret)
+  }
+
+  save(draft: VaultDraft) {
+    return this.#change(draft.id, draft)
+  }
+
+  remove(id: string) {
+    if (!id) throw new Error('Choose a Vault item.')
+    return this.#change(id)
+  }
+
+  #change(id: string | undefined, draft?: VaultDraft) {
+    const file = this.#file()
+    return this.#write(async () => {
+      const entries = await this.#read(file)
+      const index = entries.findIndex(entry => entry.item.id === id)
+      if (id !== undefined && index < 0) throw new Error('Vault item not found.')
+      if (draft) {
+        const next = entryFor(draft, entries[index])
+        if (next.item.kind === 'env' && entries.some(({ item }) =>
+          item.kind === 'env' && item.label === next.item.label && item.id !== id)) {
+          throw new Error('That variable already exists. Edit it to replace the value.')
+        }
+        if (index === -1) entries.push(next)
+        else entries[index] = next
+      } else {
+        entries.splice(index, 1)
+      }
+      await writePrivate(file, this.storage.encryptString(JSON.stringify(entries)))
+      return entries.map(entry => entry.item)
+    })
+  }
+
+  async request(request: VaultRequest, access: VaultAccess): Promise<Record<string, unknown>> {
+    const file = this.#file()
+    const entries = await this.#read(file)
+    if (request.action === 'search') {
+      const query = text(request.query, 500).toLowerCase()
+      if (!query) throw new Error('Specify a name, website, hint or item type.')
+      const rows = entries.map(searchable).filter(row =>
+        [row.kind, row.label, row.hint, 'origin' in row ? row.origin : '', 'last4' in row ? row.last4 : '']
+          .some(value => value.toLowerCase().includes(query)))
+      return { count: rows.length, rows }
+    }
+    const entry = entries.find(({ item }) => item.id === request.id)
+    if (!entry) throw new Error('Vault item not found.')
+    const { item, secret } = entry
+    const confirm = async (message: string, detail: string) => {
+      if (!await access.confirm(message, `${detail}\n\nRequested by ${request.caller}`)) {
+        throw new Error('The user declined Vault access. Stop and do not try again.')
+      }
+      const current = (await this.#read(file)).find(candidate => candidate.item.id === item.id)
+      if (this.#file() !== file || !isDeepStrictEqual(current, entry)) {
+        throw new Error('Vault item changed. No access was granted.')
+      }
+    }
+    if (request.action === 'contact' && item.kind === 'contact') {
+      const fields = request.fields.filter((field): field is ContactField => CONTACT_FIELDS.some(key => field === key))
+      if (!fields.length || fields.length !== request.fields.length || fields.some(field => !item[field])) {
+        throw new Error('Choose only available contact fields.')
+      }
+      await confirm(`Share ${fields.join(', ')} for “${item.label}”?`,
+        'These details will be visible to the agent and may appear in chat history.')
+      return { contact: Object.fromEntries(fields.map(field => [field, item[field]])) }
+    }
+    if (request.action === 'fill' && secret && (item.kind === 'payment' || item.kind === 'login')) {
+      const origin = website(text(request.origin, 2048))
+      if (item.kind === 'login' && origin !== item.origin) throw new Error('This login belongs to a different website.')
+      const fill = access.prepareFill(origin)
+      const payment = item.kind === 'payment'
+      await confirm(`Fill ${payment ? 'card ending in ' + item.last4 : 'login'} on ${origin}?`,
+        `“${item.label}” · The website can read the filled values. ${payment ? 'Only you should submit payment.' : 'Noop will not submit the form.'}`)
+      await fill(payment
+        ? { kind: 'payment', number: secret, expiry: item.expiry }
+        : { kind: 'login', username: item.username, password: secret })
+      return { filled: true, origin, next: 'Stop here. The user controls this tab and submits the form.' }
+    }
+    throw new Error('That action is not available for this item. Vault cannot reveal secret values.')
+  }
+}

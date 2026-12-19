@@ -1,4 +1,5 @@
 import type { ScheduledMessage, MessageDraft } from './schedules'
+import type { VaultDraft, VaultItem } from './vault'
 import type { CodexAccountKind } from '@noop-build/agent-runtime-contracts' with { 'resolution-mode': 'import' }
 import type {
   ModelsChangedEvent,
@@ -699,6 +700,12 @@ export type NoopDesktopApi = {
     /** Drops the thread → bot mapping of deleted chats. */
     forgetThreads(threadIds: string[]): Promise<void>
     onChange(listener: (snapshot: DesktopBotsSnapshot) => void): () => void
+  }
+  vault: {
+    list(): Promise<VaultItem[]>
+    copyEnv(id: string): Promise<boolean>
+    save(draft: VaultDraft): Promise<VaultItem[]>
+    remove(id: string): Promise<VaultItem[]>
   }
   // --- bot sidebar layout (docs/design/bot-sidebar.md §5.2) ---
   schedules: {

@@ -30,6 +30,7 @@ import {
 import type { NoopHome } from '../core/noop-home'
 import { readClaudeLimits, readClaudeUsage } from '../core/claude-usage'
 import { harnessAccountRef } from '../core/orchestration-coordinator'
+import { VAULT_INSTRUCTIONS } from '../core/orchestration-prompts'
 import { projectIdForRoot } from '../core/project-id'
 import type { ReviewTarget } from '../core/review'
 import { SidebarStore } from '../core/sidebar-store'
@@ -195,6 +196,7 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
   await mkdir(stateDirectory, { recursive: true, mode: 0o700 })
   const startRuntimeHost = options.startRuntimeHost ?? startLocalRuntimeHost
   const connections = new Set<Connection>()
+  let desktop: JsonlPeer | undefined
   let aiMemoryEnabled = false
   /** The config the running (or last started) runtime got; its host context is refreshed by host/update-context. */
   let runtimeConfig: AppServerRuntimeConfig | null = null
@@ -249,6 +251,10 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
     stateDirectory,
     bots,
     schedules,
+    vault: async request => {
+      if (!desktop || desktop.closed) throw new Error('Open Noop Desktop to use Vault.')
+      return desktop.request<Record<string, unknown>>('vault/request', request)
+    },
     claudeLimits: () => readClaudeLimits(claudeBinary()),
     sidebar,
     sidebarChanged: (state) => broadcast('sidebar/changed', state),
@@ -542,6 +548,13 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
     return internal.client
   }
 
+  // Cover project chats, bot chats and recruited members before the runtime selects a driver.
+  function withVault(params: Record<string, unknown>) {
+    if (!desktop || desktop.closed) return params
+    const instructions = [params.instructions, VAULT_INSTRUCTIONS].filter(Boolean).join('\n\n')
+    return { ...params, instructions }
+  }
+
   async function internalCall(
     method: string,
     params: Record<string, unknown>,
@@ -552,7 +565,7 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
       jsonrpc: '2.0',
       id: `daemon-internal-${++internalRequestId}`,
       method,
-      params: method === 'thread/start' ? await withProjectCwd(params) : params,
+      params: method === 'thread/start' ? withVault(await withProjectCwd(params)) : params,
     } as never)) as unknown as JsonRpcResponse
     if ('error' in response) throw new Error(response.error.message)
     const result = isRecord(response.result) ? response.result : {}
@@ -671,7 +684,7 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
       jsonrpc: '2.0',
       id: message.id,
       method: message.method,
-      params: message.params,
+      params: message.method === 'thread/start' && isRecord(message.params) ? withVault(message.params) : message.params,
     } as never)) as unknown as JsonRpcResponse
   }
 
@@ -770,7 +783,11 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
       setImmediate(() => void close('shutdown-requested'))
       return {}
     },
-    'runtime/configure': async (params) => configure(parseRuntimeConfig(params.config), params.reuse === true),
+    'runtime/configure': async (params, connection) => {
+      const config = parseRuntimeConfig(params.config)
+      desktop = connection.peer
+      return configure(config, params.reuse === true)
+    },
     'runtime/stop': async () => stopRuntime(),
     'runtime/active-threads': async () => ({ threadIds: host ? await activeThreadIds(host) : [] }),
 

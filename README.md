@@ -88,6 +88,14 @@ a cheap model.
   the task to the same chat when it is due. Keep Noop running and your
   computer awake. Select **Pause** or **Resume** in Schedules, or ask the
   bot in the same chat. Pausing keeps the message and its timing.
+- **Vault.** In **Settings → Open Vault**, save logins, payment cards,
+  contacts and env secrets on this device. Local agents can search item
+  names, hints, websites and the last four digits of a card. Keep private
+  information out of names and hints. Only verified main agents can request
+  contact fields or a login or card fill. You approve each request and
+  submit forms yourself. Filling works on standard top-level HTTPS forms in
+  the active Noop Browser tab. You can copy env values from Settings after
+  confirmation. Noop never adds them to agent prompts or environments.
 - **Repository work.** A team member running inside the repository makes the
   code changes. By default it works in its own git worktree on a new branch,
   so your checkout stays untouched. Noop never merges or deletes that branch.

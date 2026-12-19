@@ -15,6 +15,7 @@ import type {
 } from '@noop-build/agent-runtime-contracts' with { 'resolution-mode': 'import' }
 import { isDesktopLocalAgentId, type DesktopLocalAgentId } from '../shared/local-agents'
 import { isDailyTime, type MessageDraft, type ScheduledMessage } from '../shared/schedules'
+import type { VaultHandler } from '../shared/vault'
 import type { readClaudeLimits } from './claude-usage'
 import {
   CLI_LISTED_MODEL_AGENT_IDS,
@@ -83,6 +84,7 @@ export const LIMIT_RESET_UNKNOWN = 'unknown'
 export type OrchestrationTurnStatus = 'completed' | 'failed' | 'interrupted' | 'cancelled'
 
 export type OrchestrationActionHooks = {
+  vault?: VaultHandler
   schedules?: {
     list(threadId: string): ScheduledMessage[]
     save(draft: MessageDraft): Promise<ScheduledMessage>
@@ -776,8 +778,8 @@ export class DesktopOrchestrationCoordinator {
   /**
    * Runs one `noop-orch` command that arrived through the HTTP bridge. The
    * caller is only ever `handle` (`NOOP_ORCHESTRATION_HANDLE`,
-   * `thread:<threadId>`, set by the runtime for every agent session); a
-   * `--from` flag is dropped. Without a handle only `help` runs.
+   * `thread:<threadId>`). The bridge drops `--from` and allows only help
+   * and profile-wide Vault search without a handle.
    * Mutating commands must come from the chat's main agent, proven by the
    * native identity the shim forwards (`native`); see #requireMainAgent.
    * `cwd` is the agent's cwd (only `review` uses it).
@@ -793,7 +795,9 @@ export class DesktopOrchestrationCoordinator {
     const { from: _from, ...flags } = input.flags
     const command = flags.help === true ? 'help' : input.command
     if (!input.handle) {
-      if (command !== 'help') throw new Error(MISSING_HANDLE)
+      // Shared ACP processes have the profile's bridge token but no per-chat handle.
+      // Private operations still require main-agent proof.
+      if (command !== 'help' && !(command === 'vault' && input.args[0] === 'search')) throw new Error(MISSING_HANDLE)
       return await this.#dispatchCli(command, input.args, flags, input.cwd)
     }
     threadIdOfHandle(input.handle)
@@ -848,6 +852,20 @@ export class DesktopOrchestrationCoordinator {
         return await this.#memory(args[0] ?? '', flags)
       case 'schedule':
         return await this.#schedule(args[0], flags)
+      case 'vault': {
+        const vault = this.#requireHooks().vault
+        if (!vault) throw new Error('Open Noop Desktop to use Vault.')
+        const action = args[0]
+        if (action === 'search') return vault({ action, query: requireFlag(flags, 'query') })
+        const { botId, threadId } = this.#caller(flags)
+        const caller = botId ? `${botId} (chat ${threadId})` : `chat ${threadId}`
+        const id = requireFlag(flags, 'id')
+        if (action === 'contact') {
+          return vault({ action, caller, id, fields: requireFlag(flags, 'fields').split(',').map(field => field.trim()) })
+        }
+        if (action === 'fill') return vault({ action, caller, id, origin: requireFlag(flags, 'origin') })
+        throw new Error('Usage: noop-orch vault search|contact|fill. See noop-orch help.')
+      }
       case 'usage': {
         if (args[0] !== 'claude') throw new Error('Usage: noop-orch usage claude')
         const read = this.#requireHooks().claudeLimits

@@ -3,6 +3,8 @@ import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import type { DownloadItem, Session, WebContents } from 'electron'
 import { app, clipboard, shell, webContents } from 'electron'
+import { fillVaultPage } from './vault-fill'
+import type { VaultFill } from './vault'
 import type {
   DesktopBrowserDownload,
 } from '../shared/desktop-api'
@@ -41,6 +43,26 @@ export class DesktopBrowserGuestManager {
   >()
   private activePageId: string | null = null
   private readonly certificateGrants = new Set<string>()
+  private readonly userOnly = new WeakSet<WebContents>()
+
+  prepareVaultFill(origin: string) {
+    const pageId = this.activePageId
+    const guest = pageId && this.guests.get(pageId)?.contents
+    if (!pageId || !guest || guest.isDestroyed() || this.certificateGrants.has(pageId) ||
+        !guest.getURL() || new URL(guest.getURL()).origin !== origin) {
+      throw new Error('Open the specified HTTPS site in the active Noop Browser tab before filling.')
+    }
+    const url = guest.getURL()
+    return async (values: VaultFill) => {
+      if (this.activePageId !== pageId || this.guests.get(pageId)?.contents !== guest ||
+          this.certificateGrants.has(pageId) || guest.isDestroyed() || guest.getURL() !== url) {
+        throw new Error('The active page changed. No details were filled.')
+      }
+      // Block agent input and screenshots before putting credentials into the DOM.
+      this.userOnly.add(guest)
+      await fillVaultPage(guest, origin, values)
+    }
+  }
 
   register(
     owner: WebContents,
@@ -104,6 +126,9 @@ export class DesktopBrowserGuestManager {
       throw new Error('No active Desktop browser page is available.')
     }
     const guest = registered.contents
+    if (this.userOnly.has(guest)) {
+      throw new Error('This Vault tab is under user control. Open another tab to resume automation.')
+    }
     if (automation.operation === 'navigate') {
       await guest.loadURL(automation.url)
       return { url: guest.getURL() }

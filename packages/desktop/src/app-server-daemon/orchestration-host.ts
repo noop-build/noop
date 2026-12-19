@@ -154,6 +154,7 @@ export class OrchestrationHost {
     return {
       schedules: deps.schedules,
       claudeLimits: deps.claudeLimits,
+      vault: deps.vault,
       launchWorkerSession: async ({ projectId, cwd, accountRef, modelRef, prompt, idempotencyKey, watch, instructions, harnessConfig, aiMemoryEnv }) => {
         // Only Codex dispatches come without an accountRef; the runtime refuses a Codex thread without one.
         const resolvedAccountRef = accountRef ?? this.#host()?.codexDefaultAccountRef ?? null
@@ -389,6 +390,7 @@ export type OrchestrationHostDeps = {
   bots: DesktopBotService
   schedules: ScheduledMessages
   claudeLimits: () => ReturnType<typeof readClaudeLimits>
+  vault?: OrchestrationActionHooks['vault']
   sidebar: SidebarStore
   /** Tells every client about a sidebar change the coordinator made (a pinned title). */
   sidebarChanged(state: SidebarState): void

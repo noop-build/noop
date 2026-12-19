@@ -78,6 +78,8 @@ import {
   probeCopilotCliLogin,
 } from './core/copilot-account-manager'
 import { AgentApiKeyStore, withAgentApiKeys } from './core/agent-api-key-store'
+import { VaultStore } from './core/vault'
+import type { VaultDraft } from './shared/vault'
 import { HostMcpError } from './core/mcp-servers/errors'
 import { defaultBotName } from './core/bots/default-bot-name'
 import { McpOAuthSignIn } from './core/mcp-servers/oauth-sign-in'
@@ -393,6 +395,7 @@ function sanitizeModelsListParams(input: unknown): ModelsListParams {
 // ---- end model catalog ----
 let copilotAccountManager: DesktopCopilotAccountManager | null = null
 let agentApiKeys: AgentApiKeyStore | null = null
+let vault: VaultStore
 let hostMcp: HostMcpService | null = null
 /** The last readiness check per agent; in memory only, shown on the agent rows. */
 const agentReadiness = new Map<DesktopLocalAgentId, DesktopAgentReadiness>()
@@ -2261,8 +2264,37 @@ function registerDeepLinkHandling() {
   return true
 }
 
+async function confirmVaultAccess(message: string, detail: string) {
+  if (!mainWindow || mainWindow.isDestroyed()) return false
+  const { response } = await dialog.showMessageBox(mainWindow, {
+    type: 'question', title: 'Noop Vault', message, detail,
+    buttons: ['Cancel', 'Allow once'], defaultId: 0, cancelId: 0,
+  })
+  return response === 1
+}
+
 function registerIpcHandlers() {
   registerHostMcpIpc()
+  ipcMain.handle('desktop:vault-list', event => {
+    assertTrustedSender(event)
+    return vault.list()
+  })
+  ipcMain.handle('desktop:vault-copy-env', async (event, id: string) => {
+    assertTrustedSender(event)
+    const item = (await vault.list()).find(item => item.id === id && item.kind === 'env')
+    if (!item || !await confirmVaultAccess(`Copy ${item.label} to the clipboard?`,
+      'Other apps and clipboard history may access this secret. Never paste it into chat.')) return false
+    await vault.copyEnv(id, value => clipboard.writeText(value))
+    return true
+  })
+  ipcMain.handle('desktop:vault-save', (event, draft: VaultDraft) => {
+    assertTrustedSender(event)
+    return vault.save(draft)
+  })
+  ipcMain.handle('desktop:vault-remove', (event, id: string) => {
+    assertTrustedSender(event)
+    return vault.remove(id)
+  })
   // ---- model catalog IPC ----
   ipcMain.handle('desktop:models-list', (event, params: unknown) => {
     assertTrustedSender(event)
@@ -3769,6 +3801,7 @@ async function bootstrap() {
     )
   })
   agentApiKeys = new AgentApiKeyStore(requireNoopHome().config.root, safeStorage)
+  vault = new VaultStore(requireNoopHome().config.root, safeStorage, () => nativeAuth?.getStatus().user?.id)
   hostMcp = createHostMcpService()
   claudeAccountManager = new DesktopClaudeAccountManager({
     noopHome: requireNoopHome(),
@@ -4140,6 +4173,10 @@ function connectAppServer() {
         version: NOOP_BUILD_VERSION
       }),
     onConnected: async (client, reconnect) => {
+      client.onVaultRequest = request => vault.request(request, {
+        confirm: confirmVaultAccess,
+        prepareFill: origin => desktopBrowserGuests.prepareVaultFill(origin),
+      })
       client.on('bot/changed', (snapshot) => publishBots(snapshot))
       client.on('memory/event', (memoryEvent) => {
         if (mainWindow && !mainWindow.isDestroyed()) {

@@ -5,6 +5,7 @@ import net from 'node:net'
 import path from 'node:path'
 import type { AgentProtocolEvent } from '@noop-build/agent-runtime-contracts' with { 'resolution-mode': 'import' }
 import { JsonlPeer, type JsonRpcResponse } from './jsonl-peer'
+import type { VaultHandler, VaultRequest } from '../shared/vault'
 import type {
   AppServerDaemonMethod,
   AppServerDaemonNotification,
@@ -27,11 +28,23 @@ const SHUTDOWN_WAIT_MS = 15_000
 /** A client of the `noop app-server` daemon over its unix socket: Desktop main and the `noop` CLI. */
 export class AppServerClient {
   readonly #peer: JsonlPeer
+  /** Only Desktop main can service requests for the local Vault. */
+  onVaultRequest?: VaultHandler
   readonly #listeners = new Map<string, Set<(params: never) => void>>()
 
   private constructor(socket: net.Socket) {
     this.#peer = new JsonlPeer(socket, socket, (message) => {
       if (message.id !== undefined) {
+        if (message.method === 'vault/request' && this.onVaultRequest) {
+          const id = message.id
+          void this.onVaultRequest(message.params as VaultRequest).then(
+            result => this.#peer.send({ jsonrpc: '2.0', id, result }),
+            error => this.#peer.send({ jsonrpc: '2.0', id, error: {
+              code: 'vault_error', message: error instanceof Error ? error.message : 'Vault request failed.',
+            } })
+          )
+          return
+        }
         this.#peer.send({ jsonrpc: '2.0', id: message.id, error: { code: 'invalid_request', message: 'Clients take no requests.' } })
         return
       }

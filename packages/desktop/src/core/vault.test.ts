@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { VaultStore, type VaultFill } from './vault'
+
+// A reversible marker for checking the storage boundary without using a real OS keyring.
+const storage = {
+  isEncryptionAvailable: () => true,
+  encryptString: (value: string) => Buffer.from(Buffer.from(value).toString('base64')),
+  decryptString: (bytes: Buffer) => Buffer.from(bytes.toString(), 'base64').toString(),
+}
+
+test('Vault separates users, keeps env values out of search, and shares only approved contact fields', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'noop-vault-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  let user = 'one'
+  const open = () => new VaultStore(directory, storage, () => user)
+  const store = open()
+  const access = {
+    confirm: async () => false,
+    prepareFill: () => assert.fail('No form access requested'),
+  }
+  const [env] = await store.save({ kind: 'env', label: 'DEMO_KEY', hint: 'Build service', secret: 'secret-value' })
+  const [, contact] = await store.save({
+    kind: 'contact', label: 'Studio', hint: 'Deliveries', name: 'Example', phone: '555-0100', email: 'private@example.test',
+  })
+  const bytes = await readFile(path.join(directory, (await readdir(directory))[0]))
+  assert.doesNotMatch(bytes.toString(), /secret-value|private@example|DEMO_KEY/)
+  user = 'two'
+  assert.deepEqual(await store.list(), [])
+  user = 'one'
+  assert.deepEqual(await open().list(), [env, contact])
+  const search = (query: string) => store.request({ action: 'search', query }, access)
+  assert.equal((await search('secret-value')).count, 0)
+  assert.equal((await search('private@example')).count, 0)
+  assert.doesNotMatch(JSON.stringify(await search('Deliveries')), /private@example|555-0100/)
+  assert.doesNotMatch(JSON.stringify(await search('DEMO_KEY')), /secret-value/)
+  let copied = ''
+  await store.copyEnv(env.id, value => { copied = value })
+  assert.equal(copied, 'secret-value')
+  const request = { action: 'contact' as const, caller: 'test', id: contact.id, fields: ['email'] }
+  await assert.rejects(store.request(request, access), /declined/)
+  access.confirm = async () => true
+  await assert.rejects(store.request({ ...request, fields: ['secret'] }, access), /available contact fields/)
+  assert.deepEqual(await store.request(request, access), { contact: { email: 'private@example.test' } })
+  await store.remove(env.id)
+  assert.equal((await search('DEMO_KEY')).count, 0)
+})
+
+test('Vault requires one approval per fill and keeps saved passwords and card numbers out of receipts', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'noop-vault-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const store = new VaultStore(directory, storage, () => undefined)
+  const [login] = await store.save({
+    kind: 'login', label: 'Work', hint: '', origin: 'accounts.example.test', username: 'user', secret: ' kept spaces ',
+  })
+  const [, card] = await store.save({ kind: 'payment', label: 'Travel', hint: '', secret: '4242 4242 4242 4242', expiry: '09/30' })
+  const views = await store.save({ ...card, expiry: '12/31', secret: '' })
+  assert.doesNotMatch(JSON.stringify(views), /42424242|kept spaces/)
+  const origin = 'https://checkout.example.test'
+  const fills: VaultFill[] = []
+  let approvals = 0
+  const access = {
+    confirm: async (message: string) => {
+      assert.ok(message.includes(origin))
+      return ++approvals === 1
+    },
+    prepareFill: (target: string) => async (values: VaultFill) => {
+      assert.equal(target, origin)
+      fills.push(values)
+    },
+  }
+  const request = { action: 'fill', id: card.id, origin, caller: 'test' } as const
+  await assert.rejects(store.request({ ...request, id: login.id }, access), /different website/)
+  await assert.rejects(store.request({ ...request, origin: 'http://checkout.example.test' }, access), /HTTPS/)
+  const result = await store.request(request, access)
+  assert.equal(result.filled, true)
+  assert.doesNotMatch(JSON.stringify(result), /42424242|12\/31/)
+  await assert.rejects(store.request(request, access), /declined/)
+  await assert.rejects(store.request(request, {
+    ...access, confirm: async () => { await store.remove(card.id); return true },
+  }), /item changed/)
+  assert.deepEqual(fills, [{ kind: 'payment', number: '4242424242424242', expiry: '12/31' }])
+})

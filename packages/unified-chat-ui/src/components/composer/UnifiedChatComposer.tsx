@@ -1378,6 +1378,12 @@ export const UnifiedChatComposer = forwardRef<
       coreActionButton
     )
 
+  const draftTextClassName = cn(
+    'px-2 py-1.5 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:break-word] pointer-coarse:text-base',
+    variant === 'standalone' && 'text-base leading-7',
+    skillReferences.length > 0 && '[word-spacing:.18em]'
+  )
+
   return (
     <div
       ref={rootRef}
@@ -1562,17 +1568,17 @@ export const UnifiedChatComposer = forwardRef<
               ref={mirrorRef}
               aria-hidden="true"
               className={cn(
-                'pointer-events-none absolute inset-0 overflow-hidden px-2 py-1.5 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:break-word] text-foreground pointer-coarse:text-base',
-                variant === 'standalone' && 'text-base leading-7'
+                'pointer-events-none absolute inset-0 overflow-hidden text-foreground',
+                draftTextClassName
               )}
             >
               {skillReferences.map(({ start, end }, index) => (
                 <span key={start}>
                   {draft.slice(skillReferences[index - 1]?.end ?? 0, start)}
-                  <span data-skill-token="" className="rounded-sm bg-blue-500/10 text-[light-dark(#055cb6,#91c5ff)]">
+                  <span data-skill-token="" className="text-[light-dark(#055cb6,#91c5ff)]">
                     <span className="relative text-transparent">
                       $
-                      <Box className="absolute top-1/2 left-0 size-[.6em] -translate-y-1/2 text-[light-dark(#055cb6,#91c5ff)]" />
+                      <Box className="absolute top-1/2 right-px size-[.9em] -translate-y-1/2 text-[light-dark(#055cb6,#91c5ff)]" />
                     </span>
                     {draft.slice(start + 1, end)}
                   </span>
@@ -1618,9 +1624,9 @@ export const UnifiedChatComposer = forwardRef<
             onPaste={handlePaste}
             style={{ fieldSizing: 'content', minHeight, maxHeight }}
             className={cn(
-              'relative block w-full resize-none bg-transparent px-2 py-1.5 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:break-word] outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed pointer-coarse:text-base',
-              skillReferences.length ? 'text-transparent caret-foreground selection:text-transparent' : 'text-foreground',
-              variant === 'standalone' && 'text-base leading-7'
+              'relative block w-full resize-none bg-transparent outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed',
+              draftTextClassName,
+              skillReferences.length ? 'text-transparent caret-foreground selection:text-transparent' : 'text-foreground'
             )}
           />
           {!draft && emptyOverlay}

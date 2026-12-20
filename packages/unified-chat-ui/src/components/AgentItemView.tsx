@@ -1382,16 +1382,23 @@ function userMessageImages(
 function inputText(
   parts: Extract<AgentItem, { type: 'userMessage' }>['content']
 ) {
+  const inlineSkillTokens = new Set(
+    parts.flatMap((part) => part.type === 'text' ? part.text.split(/\s+/) : [])
+  )
   return parts
     .map((part) => {
       if (part.type === 'text') return part.text
       if ('content' in part && 'name' in part.content) {
         return part.content.name ?? `[${part.type}]`
       }
-      if (part.type === 'skill') return `$${part.name}`
+      if (part.type === 'skill') {
+        const token = `$${part.name}`
+        return inlineSkillTokens.has(token) ? null : token
+      }
       if (part.type === 'mention') return `@${part.label}`
       if (part.type === 'context') return part.label ?? '[context]'
       return `[${part.type}]`
     })
+    .filter((text) => text !== null)
     .join('\n')
 }

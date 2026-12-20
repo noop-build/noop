@@ -625,3 +625,39 @@ export function matchComposerSlashCommands(
       item.description.toLowerCase().includes(query)
   )
 }
+export type ComposerSkill = {
+  slug: string
+  name: string
+  description: string
+  skillFilePath: string
+}
+
+export function composerSkillReferences(text: string, skills?: readonly ComposerSkill[]) {
+  if (!skills?.length || !text.includes('$')) return []
+  const bySlug = new Map(skills.map((skill) => [skill.slug, skill]))
+  return Array.from(text.matchAll(/(?<!\S)\$([\w.-]+)(?=\s|$)/g)).flatMap((match) => {
+    const skill = bySlug.get(match[1]!)
+    return skill ? [{ skill, start: match.index, end: match.index + match[0].length }] : []
+  })
+}
+
+export function composerSkillQuery(text: string, caret: number) {
+  const match = /(?<!\S)\$([\w.-]*)$/.exec(text.slice(0, caret))
+  if (!match) return null
+  const suffix = /^[\w.-]*/.exec(text.slice(caret))?.[0] ?? ''
+  return { query: match[1]!.toLowerCase(), start: match.index, end: caret + suffix.length }
+}
+
+export function composerPromptParts(text: string, skills?: readonly ComposerSkill[]) {
+  const prompt = text.trim()
+  if (!prompt) return []
+  const selected = new Set(composerSkillReferences(prompt, skills).map(({ skill }) => skill))
+  return [
+    { type: 'text' as const, text: prompt },
+    ...Array.from(selected, (skill) => ({
+      type: 'skill' as const,
+      name: skill.slug,
+      skillRef: skill.skillFilePath,
+    })),
+  ]
+}

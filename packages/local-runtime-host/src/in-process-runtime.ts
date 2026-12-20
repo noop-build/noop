@@ -64,6 +64,7 @@ export async function createInProcessLocalRuntime(input: {
   primaryDrivers: readonly LocalRuntimePrimaryDriverConfig[]
   universalDrivers: readonly LocalRuntimeUniversalDriverConfig[]
   orchestrationBridge?: LocalRuntimeHostConfig['orchestrationBridge']
+  unifiedSkillsRoot?: string
   projects: readonly InProcessLocalRuntimeProject[]
   resolveSessionMcpServers?: SessionMcpResolver
 }): Promise<InProcessLocalRuntime> {
@@ -81,6 +82,9 @@ export async function createInProcessLocalRuntime(input: {
   const sharedEnvironment = buildOrchestrationBridgeEnvironment(
     input.orchestrationBridge
   )
+  if (input.unifiedSkillsRoot) {
+    sharedEnvironment.NOOP_UNIFIED_SKILLS_ROOT = input.unifiedSkillsRoot
+  }
 
   const resolvedDriver = createUnifiedAgentRuntime({
     drivers: driverSpecs,

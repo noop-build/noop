@@ -50,6 +50,7 @@ test('Codex loads the Noop and ai-memory skill roots and gives each thread its o
     environment: {
       ...process.env,
       FAKE_CODEX_LOG: log,
+      NOOP_UNIFIED_SKILLS_ROOT: path.join(dir, 'noop', 'skills'),
       NOOP_ORCHESTRATION_SKILLS_DIR: path.join(dir, 'orch-skills'),
       NOOP_AI_MEMORY_SKILLS_ROOT: path.join(dir, 'ai-memory', '.agents', 'skills'),
     },
@@ -84,7 +85,11 @@ test('Codex loads the Noop and ai-memory skill roots and gives each thread its o
       .split('\n')
       .map((line) => JSON.parse(line) as Record<string, string>)
     assert.deepEqual(roots, {
-      extraRoots: [path.join(dir, 'orch-skills', 'skills'), path.join(dir, 'ai-memory', '.agents', 'skills')],
+      extraRoots: [
+        path.join(dir, 'noop', 'skills'),
+        path.join(dir, 'orch-skills', 'skills'),
+        path.join(dir, 'ai-memory', '.agents', 'skills'),
+      ],
     })
     assert.deepEqual(
       configs.map((config) => config['shell_environment_policy.set.NOOP_ORCHESTRATION_HANDLE']),

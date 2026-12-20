@@ -6,7 +6,7 @@ import type {
   Query as ClaudeSDKQuery,
   SDKMessage,
 } from '@anthropic-ai/claude-agent-sdk'
-import type { AgentEvent, ExecutionProfile } from '@noop-build/agent-runtime-contracts'
+import type { AgentEvent, AgentInputPart, ExecutionProfile } from '@noop-build/agent-runtime-contracts'
 import { EXECUTION_PROFILE_VERSION } from '@noop-build/agent-runtime-contracts'
 import { ClaudeAgentDriver, IDLE_SESSION_RECLAIM_MS, approvalJustification, redactCallNonce, type ClaudeSDKQueryFn, type ClaudeSDKUserMessageInput } from './index.ts'
 
@@ -1168,7 +1168,11 @@ function resultError(sessionId: string, queuedTurnCount: number): SDKMessage {
   return { ...(resultSuccess(sessionId) as object), is_error: true, queued_turn_count: queuedTurnCount } as SDKMessage
 }
 
-async function runSteeredTurn(sessionId: string, queryFn: ClaudeSDKQueryFn) {
+async function runSteeredTurn(
+  sessionId: string,
+  queryFn: ClaudeSDKQueryFn,
+  steerParts: AgentInputPart[] = [{ type: 'text', text: 'also update the docs' }]
+) {
   const driver = new ClaudeAgentDriver(baseConfig({ queryFn }))
   await driver.initialize({ clientInfo: { name: 'test', title: null, version: '0' }, capabilities: {} as never })
   await driver.startSession({
@@ -1193,7 +1197,7 @@ async function runSteeredTurn(sessionId: string, queryFn: ClaudeSDKQueryFn) {
       kind: 'turn.steer',
       sessionId,
       turnId: 'turn-1',
-      input: { schemaVersion: '1', parts: [{ type: 'text', text: 'also update the docs' }] },
+      input: { schemaVersion: '1', parts: steerParts },
     },
   })
   assert.deepEqual(steer, { accepted: true, commandId: 'cmd-steer' })
@@ -1219,19 +1223,26 @@ async function runSteeredTurn(sessionId: string, queryFn: ClaudeSDKQueryFn) {
 
 test('a steer folded into the running turn shows as a user message in that turn, which completes on its one result', async () => {
   const sessionId = 'session-steer-folded'
+  const text = '$docs also update the docs'
+  const skillRef = '/local/skills/docs/SKILL.md'
   const queryFn = createPullQueryFn(sessionId, async function* (next) {
     const first = await next()
     yield assistantToolUse(sessionId, 'tool-1', 'Read', { file_path: '/tmp/a' })
     yield userToolResult(sessionId, 'tool-1', 'contents')
     const steer = await next()
-    assert.equal(steer.message.content, 'also update the docs')
+    assert.equal(typeof steer.message.content, 'string')
+    assert.ok(steer.message.content.startsWith(text))
+    assert.ok(steer.message.content.includes(`Read and follow "${skillRef}"`))
     yield assistantText(sessionId, 'fixed it and updated the docs')
     yield resultConsuming(sessionId, [first.uuid, steer.uuid])
   })
-  const { userTexts, agentTexts, completed } = await runSteeredTurn(sessionId, queryFn)
+  const { userTexts, agentTexts, completed } = await runSteeredTurn(sessionId, queryFn, [
+    { type: 'text', text },
+    { type: 'skill', name: 'docs', skillRef },
+  ])
   assert.deepEqual(userTexts, [
     { turnId: 'turn-1', text: 'fix the failing test' },
-    { turnId: 'turn-1', text: 'also update the docs' },
+    { turnId: 'turn-1', text },
   ])
   assert.deepEqual(agentTexts, [{ turnId: 'turn-1', text: 'fixed it and updated the docs' }])
   assert.equal(completed.length, 1)

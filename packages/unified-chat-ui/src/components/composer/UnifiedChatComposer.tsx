@@ -16,6 +16,7 @@ import {
 } from 'react'
 import {
   ArrowUp,
+  Box,
   CornerDownRight,
   FileText,
   ListEnd,
@@ -36,6 +37,8 @@ import {
 import {
   AGENT_CHAT_PERMISSION_MODES,
   DEFAULT_COMPOSER_SLASH_COMMANDS,
+  composerSkillQuery,
+  composerSkillReferences,
   computeComposerSendState,
   deriveContextUsageSummary,
   matchComposerSlashCommands,
@@ -45,6 +48,7 @@ import {
   type ComposerFollowUpBehavior,
   type ComposerInteractionMode,
   type ComposerQueuedMessage,
+  type ComposerSkill,
   type ComposerSlashCommandItem,
 } from '../../composer-model'
 import {
@@ -195,6 +199,7 @@ export type UnifiedChatComposerProps = {
   /** Slash commands */
   enableSlashCommands?: boolean
   slashCommands?: readonly ComposerSlashCommandItem[]
+  skills?: readonly ComposerSkill[]
 
   /** Extra slots & DOM/test attributes */
   notices?: ReactNode
@@ -321,6 +326,7 @@ export const UnifiedChatComposer = forwardRef<
     editSession,
     enableSlashCommands = true,
     slashCommands = DEFAULT_COMPOSER_SLASH_COMMANDS,
+    skills,
     notices,
     bannerContent,
     workspaceFooter,
@@ -340,6 +346,7 @@ export const UnifiedChatComposer = forwardRef<
 ) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const mirrorRef = useRef<HTMLDivElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const isComposingRef = useRef(false)
   const sentHistoryRef = useRef<string[]>([])
@@ -348,7 +355,7 @@ export const UnifiedChatComposer = forwardRef<
   const speechRecognitionRef = useRef<BrowserSpeechRecognitionInstance | null>(
     null
   )
-  const slashListboxId = useId()
+  const pickerId = useId()
 
   // Draft state (controlled or uncontrolled)
   const [internalDraft, setInternalDraft] = useState(defaultValue)
@@ -503,16 +510,23 @@ export const UnifiedChatComposer = forwardRef<
     resizeTextarea()
   }, [draft, resizeTextarea])
 
-  // Slash commands
-  const [slashDismissedForDraft, setSlashDismissedForDraft] = useState<
+  const [dismissedPickerDraft, setDismissedPickerDraft] = useState<
     string | null
   >(null)
-  const [activeSlashIndex, setActiveSlashIndex] = useState(0)
+  const [activePickerIndex, setActivePickerIndex] = useState(0)
+  const [caret, setCaret] = useState<number | null>(null)
+  const skillTrigger = useMemo(
+    () => skills?.length && caret !== null && !disabled && dismissedPickerDraft !== draft
+      ? composerSkillQuery(draft, caret)
+      : null,
+    [skills, caret, disabled, dismissedPickerDraft, draft]
+  )
+  const skillReferences = useMemo(() => composerSkillReferences(draft, skills), [draft, skills])
   const matchedSlashCommands = useMemo(() => {
     if (
       !enableSlashCommands ||
       variant === 'launch' ||
-      slashDismissedForDraft === draft
+      dismissedPickerDraft === draft
     ) {
       return []
     }
@@ -524,16 +538,45 @@ export const UnifiedChatComposer = forwardRef<
     draft,
     enableSlashCommands,
     slashCommands,
-    slashDismissedForDraft,
+    dismissedPickerDraft,
     supportsGoalMode,
     variant,
   ])
-  const slashOpen = matchedSlashCommands.length > 0
+  const pickerItems = useMemo(() =>
+    skillTrigger
+      ? (skills ?? [])
+          .filter((skill) =>
+            skill.slug.toLowerCase().includes(skillTrigger.query) ||
+            skill.name.toLowerCase().includes(skillTrigger.query)
+          )
+          .sort((a, b) =>
+            Number(b.slug.toLowerCase() === skillTrigger.query) -
+            Number(a.slug.toLowerCase() === skillTrigger.query)
+          )
+          .map((skill) => ({ id: skill.slug, label: skill.name, description: skill.description, skill }))
+      : matchedSlashCommands.map((command) => ({ ...command, slashCommand: command })),
+    [skillTrigger, skills, matchedSlashCommands]
+  )
+  const pickerOpen = pickerItems.length > 0
+  const selectedPickerIndex = Math.min(activePickerIndex, pickerItems.length - 1)
+
+  useLayoutEffect(() => {
+    if (mirrorRef.current && textareaRef.current) {
+      mirrorRef.current.scrollTop = textareaRef.current.scrollTop
+    }
+  }, [draft, skillReferences])
+
+  useEffect(() => {
+    if (skillTrigger && pickerOpen) {
+      document.getElementById(`${pickerId}-option-${selectedPickerIndex}`)
+        ?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [pickerId, pickerOpen, selectedPickerIndex, skillTrigger])
 
   const executeSlashCommand = useCallback(
     (item: ComposerSlashCommandItem) => {
       setDraft('')
-      setActiveSlashIndex(0)
+      setActivePickerIndex(0)
       if (item.sendAsPrompt) {
         if (disabled) return
         void onSubmit({
@@ -580,6 +623,21 @@ export const UnifiedChatComposer = forwardRef<
       supportsGoalMode,
     ]
   )
+
+  const pickSuggestion = useCallback((item: (typeof pickerItems)[number]) => {
+    if ('slashCommand' in item) {
+      executeSlashCommand(item.slashCommand)
+      return
+    }
+    const node = textareaRef.current
+    if (!node || !skillTrigger) return
+    const end = skillTrigger.end + (draft[skillTrigger.end] === ' ' ? 1 : 0)
+    node.setRangeText(`$${item.skill.slug} `, skillTrigger.start, end, 'end')
+    node.focus()
+    setCaret(node.selectionEnd)
+    setActivePickerIndex(0)
+    setDraft(node.value)
+  }, [draft, executeSlashCommand, setDraft, skillTrigger])
 
   // File intake (picker / paste / drag-and-drop)
   const [isDraggingOver, setIsDraggingOver] = useState(false)
@@ -781,7 +839,7 @@ export const UnifiedChatComposer = forwardRef<
     },
     steerHeadHandler,
     () => triggerSend({ alternate: true }),
-    slashOpen
+    pickerOpen
   )
 
   const focusComposer = useCallback(() => {
@@ -813,37 +871,32 @@ export const UnifiedChatComposer = forwardRef<
         return
       }
 
-      if (slashOpen) {
+      if (pickerOpen) {
         if (event.key === 'ArrowDown') {
           event.preventDefault()
-          setActiveSlashIndex(
-            (idx) => (idx + 1) % matchedSlashCommands.length
+          setActivePickerIndex(
+            (idx) => (idx + 1) % pickerItems.length
           )
           return
         }
         if (event.key === 'ArrowUp') {
           event.preventDefault()
-          setActiveSlashIndex(
-            (idx) =>
-              (idx - 1 + matchedSlashCommands.length) %
-              matchedSlashCommands.length
+          setActivePickerIndex(
+            (idx) => (idx - 1 + pickerItems.length) % pickerItems.length
           )
           return
         }
         if (event.key === 'Enter' || event.key === 'Tab') {
-          const picked =
-            matchedSlashCommands[
-              Math.min(activeSlashIndex, matchedSlashCommands.length - 1)
-            ]
+          const picked = pickerItems[selectedPickerIndex]
           if (picked) {
             event.preventDefault()
-            executeSlashCommand(picked)
+            pickSuggestion(picked)
             return
           }
         }
         if (event.key === 'Escape') {
           event.preventDefault()
-          setSlashDismissedForDraft(draft)
+          setDismissedPickerDraft(draft)
           return
         }
       }
@@ -959,23 +1012,23 @@ export const UnifiedChatComposer = forwardRef<
       }
     },
     [
-      activeSlashIndex,
       canStop,
       draft,
       editSession,
-      executeSlashCommand,
       interactionMode,
       interactionModeDisabled,
       isStopping,
       isWorking,
-      matchedSlashCommands,
+      pickerItems,
+      pickerOpen,
+      pickSuggestion,
+      selectedPickerIndex,
       onStop,
       sendState.alternateSend,
       sendState.chordSteersHead,
       sendState.hasDraft,
       setDraft,
       setInteractionMode,
-      slashOpen,
       steerHeadHandler,
       triggerSend,
     ]
@@ -1343,35 +1396,40 @@ export const UnifiedChatComposer = forwardRef<
         />
       ) : null}
 
-      {slashOpen ? (
+      {pickerOpen ? (
         <div
-          id={slashListboxId}
+          id={pickerId}
           role="listbox"
-          aria-label="Slash commands"
-          data-testid="composer-slash-menu"
+          aria-label={skillTrigger ? 'Skills' : 'Slash commands'}
+          data-testid={skillTrigger ? 'composer-skill-menu' : 'composer-slash-menu'}
           className="mb-1.5 max-h-56 overflow-y-auto rounded-xl border bg-popover p-1 text-popover-foreground shadow-lg"
         >
-          {matchedSlashCommands.map((cmd, index) => {
-            const active = index === activeSlashIndex
+          {pickerItems.map((item, index) => {
+            const active = index === selectedPickerIndex
             return (
               <button
-                key={cmd.id}
-                id={`${slashListboxId}-option-${index}`}
+                key={item.id}
+                id={`${pickerId}-option-${index}`}
                 type="button"
+                tabIndex={-1}
                 role="option"
                 aria-selected={active}
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => executeSlashCommand(cmd)}
+                onClick={() => pickSuggestion(item)}
                 className={cn(
-                  'flex w-full cursor-pointer items-baseline justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors',
+                  'flex w-full cursor-pointer rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors',
+                  'skill' in item ? 'items-center gap-2' : 'items-baseline justify-between gap-3',
                   active ? 'bg-accent text-foreground' : 'hover:bg-accent/60'
                 )}
               >
-                <span className="font-mono font-medium text-foreground">
-                  {cmd.label}
+                {'skill' in item ? (
+                  <Box aria-hidden="true" className="size-3.5 shrink-0 text-[light-dark(#055cb6,#91c5ff)]" />
+                ) : null}
+                <span className={cn('min-w-0 truncate font-medium', 'slashCommand' in item && 'font-mono')}>
+                  {item.label}
                 </span>
-                <span className="truncate text-[11px] text-muted-foreground">
-                  {cmd.description}
+                <span className="ml-auto truncate text-[11px] text-muted-foreground">
+                  {item.description}
                 </span>
               </button>
             )
@@ -1499,6 +1557,31 @@ export const UnifiedChatComposer = forwardRef<
         ) : null}
 
         <div className="relative">
+          {skillReferences.length > 0 ? (
+            <div
+              ref={mirrorRef}
+              aria-hidden="true"
+              className={cn(
+                'pointer-events-none absolute inset-0 overflow-hidden px-2 py-1.5 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:break-word] text-foreground pointer-coarse:text-base',
+                variant === 'standalone' && 'text-base leading-7'
+              )}
+            >
+              {skillReferences.map(({ start, end }, index) => (
+                <span key={start}>
+                  {draft.slice(skillReferences[index - 1]?.end ?? 0, start)}
+                  <span data-skill-token="" className="rounded-sm bg-blue-500/10 text-[light-dark(#055cb6,#91c5ff)]">
+                    <span className="relative text-transparent">
+                      $
+                      <Box className="absolute top-1/2 left-0 size-[.6em] -translate-y-1/2 text-[light-dark(#055cb6,#91c5ff)]" />
+                    </span>
+                    {draft.slice(start + 1, end)}
+                  </span>
+                </span>
+              ))}
+              {draft.slice(skillReferences.at(-1)!.end)}
+              {draft.endsWith('\n') ? '\u200b' : null}
+            </div>
+          ) : null}
           <textarea
             ref={textareaRef}
             name="message"
@@ -1507,8 +1590,9 @@ export const UnifiedChatComposer = forwardRef<
             disabled={disabled}
             placeholder={emptyOverlay ? '' : resolvedPlaceholder}
             aria-label={textareaAriaLabel ?? resolvedPlaceholder}
-            aria-expanded={slashOpen || undefined}
-            aria-controls={slashOpen ? slashListboxId : undefined}
+            aria-expanded={pickerOpen || undefined}
+            aria-controls={pickerOpen ? pickerId : undefined}
+            aria-activedescendant={pickerOpen ? `${pickerId}-option-${selectedPickerIndex}` : undefined}
             data-testid={textareaTestId}
             onCompositionStart={() => {
               isComposingRef.current = true
@@ -1517,14 +1601,25 @@ export const UnifiedChatComposer = forwardRef<
               isComposingRef.current = false
             }}
             onChange={(event) => {
-              setSlashDismissedForDraft(null)
+              setDismissedPickerDraft(null)
+              setActivePickerIndex(0)
+              if (skills?.length) setCaret(event.target.selectionEnd)
               setDraft(event.target.value)
+            }}
+            onSelect={skills?.length ? (event) => {
+              const { selectionStart, selectionEnd } = event.currentTarget
+              setCaret(selectionStart === selectionEnd ? selectionEnd : null)
+            } : undefined}
+            onBlur={skills?.length ? () => setCaret(null) : undefined}
+            onScroll={(event) => {
+              if (mirrorRef.current) mirrorRef.current.scrollTop = event.currentTarget.scrollTop
             }}
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
             style={{ fieldSizing: 'content', minHeight, maxHeight }}
             className={cn(
-              'w-full resize-none bg-transparent px-2 py-1.5 text-sm leading-relaxed text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed pointer-coarse:text-base',
+              'relative block w-full resize-none bg-transparent px-2 py-1.5 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:break-word] outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed pointer-coarse:text-base',
+              skillReferences.length ? 'text-transparent caret-foreground selection:text-transparent' : 'text-foreground',
               variant === 'standalone' && 'text-base leading-7'
             )}
           />

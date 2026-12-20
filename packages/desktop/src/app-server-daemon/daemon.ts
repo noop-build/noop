@@ -66,6 +66,7 @@ export type StartRuntimeHost = (input: {
   stateDirectory: string
   orchestrationBridge: NonNullable<LocalRuntimeHostConfig['orchestrationBridge']>
   approvalRulesFile: string
+  unifiedSkillsRoot: string
   /** The host MCP servers for each agent session. */
   resolveSessionMcpServers: SessionMcpResolver
 }) => Promise<DaemonRuntimeHost>
@@ -422,6 +423,7 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
           openVaultTurn: owner => desktop && !desktop.closed ? orchestration.coordinator.openVaultTurn(owner) : undefined,
         },
         approvalRulesFile: approvalRulesFilePath(home.root),
+        unifiedSkillsRoot: home.skills.root,
         resolveSessionMcpServers,
       })
       hostGeneration += 1
@@ -1247,6 +1249,7 @@ const startLocalRuntimeHost: StartRuntimeHost = async (input) => {
     shutdownTimeoutMs: 5_000,
     projects: config.projects,
     approvalRulesFile: input.approvalRulesFile,
+    unifiedSkillsRoot: input.unifiedSkillsRoot,
     resolveSessionMcpServers: input.resolveSessionMcpServers,
   })
 }

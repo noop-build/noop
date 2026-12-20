@@ -38,6 +38,7 @@ import type {
   StartAgentSession,
 } from '@noop-build/agent-runtime-contracts'
 import {
+  agentInputPartPromptText,
   DRIVER_CONTRACT_VERSION,
   EXECUTION_PROFILE_VERSION,
   truncateMiddle,
@@ -53,7 +54,7 @@ export const CLAUDE_DRIVER_DESCRIPTOR = {
   nativeSchemaVersion: 'claude-agent-sdk-v1',
   supportedExecutionProfileVersions: [EXECUTION_PROFILE_VERSION],
   capabilities: ['sessions', 'turns', 'interrupts', 'steer', 'serverRequests'],
-  supportedInputParts: ['text'],
+  supportedInputParts: ['text', 'skill'],
   supportedEventTypes: [
     'thread.started',
     'thread.metadataChanged',
@@ -1639,17 +1640,14 @@ function resolveModelOption(modelRef: string | undefined, fallback: string | und
 }
 
 function textContent(parts: AgentInputPart[]): string {
-  const nonText = parts.find((part) => part.type !== 'text')
+  const nonText = parts.find((part) => part.type !== 'text' && part.type !== 'skill')
   if (nonText) {
     throw new ClaudeDriverError(
       'driver_protocol_error',
       `Claude Driver does not support ${nonText.type} input yet.`
     )
   }
-  return parts
-    .filter((part): part is Extract<AgentInputPart, { type: 'text' }> => part.type === 'text')
-    .map((part) => part.text)
-    .join('\n')
+  return parts.map(agentInputPartPromptText).join('\n')
 }
 
 function claudeItemId(activeTurn: ActiveTurn, kind: string, nativeId: string): string {

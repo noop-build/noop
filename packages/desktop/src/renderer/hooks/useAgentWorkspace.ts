@@ -10,6 +10,7 @@ import {
   type AgentUsage,
   type AgentUserInput,
   type AgentWarning,
+  type ComposerSkill,
   type HarnessModelChoice,
 } from '@noop-build/unified-chat-ui'
 import type {
@@ -72,7 +73,8 @@ export function useAgentWorkspace(
   testModelCap: 'luna' | null = null,
   mode: 'local' | 'cloud' = 'local',
   /** Chats listed under a project other than their own projectId (useUnifiedAgentChat threadProjectIds). */
-  threadProjectIds?: Readonly<Record<string, string>>
+  threadProjectIds?: Readonly<Record<string, string>>,
+  skills?: readonly ComposerSkill[]
 ) {
   const localClientRef = useRef<DesktopAgentProtocolClient | null>(null)
   localClientRef.current ??= createDesktopAgentProtocolClient()
@@ -99,6 +101,7 @@ export function useAgentWorkspace(
     claudeAccounts: mode === 'cloud' ? [] : claudeAccounts,
     agentModels: mode === 'cloud' ? NO_AGENT_MODELS : agentModels,
     testModelCap: mode === 'cloud' ? null : testModelCap,
+    skills: mode === 'local' ? skills : undefined,
     storageKey:
       mode === 'cloud'
         ? 'noop.desktop.cloud.selected-thread.v1'

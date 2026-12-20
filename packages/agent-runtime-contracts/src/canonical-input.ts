@@ -60,6 +60,17 @@ export type AgentTurnInput = {
   parts: AgentInputPart[]
 }
 
+/** Invoke the selected skill through the harness's usual file tools. */
+export function skillPromptInstruction(part: Extract<AgentInputPart, { type: 'skill' }>): string {
+  return `Use the selected $${part.name} skill for this request. Read and follow ${JSON.stringify(part.skillRef)}. Resolve any relative references from the skill file's directory.`
+}
+
+export function agentInputPartPromptText(part: AgentInputPart): string | undefined {
+  if (part.type === 'text') return part.text
+  if (part.type === 'skill') return `\n\n${skillPromptInstruction(part)}`
+  return undefined
+}
+
 export type TurnExecutionOptions = {
   modelRef?: ModelRef
   serviceTierRef?: string

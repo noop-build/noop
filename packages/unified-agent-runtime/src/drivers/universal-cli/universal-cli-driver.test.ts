@@ -74,7 +74,7 @@ it('leaves the user message to the App Server: a turn emits no userMessage item'
 // and reported to the bridge, and its shell calls are commandExecution items.
 // The skills dir always loads as a Cursor plugin (the Noop skills); the guard
 // plugin (a second --plugin-dir) loads only in opt-in strict mode.
-async function runCursorTurn(options: { strict?: boolean; model?: string; aiMemoryEnv?: AiMemoryEnv; resumeInstructions?: string; stdoutLines: unknown[] }) {
+async function runCursorTurn(options: { strict?: boolean; model?: string; aiMemoryEnv?: AiMemoryEnv; resumeInstructions?: string; skillRef?: string; stdoutLines: unknown[] }) {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'universal-cli-driver-'))
   const { createServer } = await import('node:http')
   const { readFile } = await import('node:fs/promises')
@@ -152,7 +152,15 @@ for (const line of ${JSON.stringify(options.stdoutLines)}) console.log(JSON.stri
         kind: 'turn.dispatch',
         sessionId: 's1',
         turnId: 't1',
-        input: { schemaVersion: '1', parts: [{ type: 'text', text: 'Fix the failing git test' }] },
+        input: {
+          schemaVersion: '1',
+          parts: [
+            { type: 'text', text: 'Fix the failing git test' },
+            ...(options.skillRef
+              ? [{ type: 'skill' as const, name: 'git-review', skillRef: options.skillRef }]
+              : []),
+          ],
+        },
       },
     } as Parameters<typeof driver.dispatch>[0])
     const events: AgentEvent[] = []
@@ -185,6 +193,14 @@ for (const line of ${JSON.stringify(options.stdoutLines)}) console.log(JSON.stri
 
 const INIT = { type: 'system', subtype: 'init', session_id: 'conv-main-1' }
 const RESULT = { type: 'result', subtype: 'success', result: 'ok', session_id: 'conv-main-1' }
+
+it('passes the selected skill file to Cursor with the original task', async () => {
+  const skillRef = '/local/skills/git review/SKILL.md'
+  const { seen } = await runCursorTurn({ skillRef, stdoutLines: [INIT, RESULT] })
+  const prompt = seen.argv[seen.argv.indexOf('-p') + 1]
+  assert.match(prompt, /Fix the failing git test/)
+  assert.ok(prompt.includes(`Read and follow ${JSON.stringify(skillRef)}`))
+})
 
 it('a scheduled Cursor turn after restart still gets the bot instructions', async () => {
   const { seen } = await runCursorTurn({ resumeInstructions: 'Use noop-orch schedule list', stdoutLines: [INIT, RESULT] })

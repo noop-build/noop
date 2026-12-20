@@ -133,6 +133,7 @@ export type LocalRuntimeHostConfig = {
   heartbeatIntervalMs: number
   shutdownTimeoutMs: number
   projects?: ReadonlyArray<{ projectId: string; workspaceRoot: string }>
+  unifiedSkillsRoot?: string
   /** Noop's "always allow <command prefix>" rules file (`<NOOP_HOME>/approval-rules.json`). */
   approvalRulesFile?: string
   /** The host's MCP servers for each agent session (Noop's own server list). */
@@ -227,6 +228,7 @@ export async function startLocalRuntimeHost(
     primaryDrivers: allPrimaryDrivers,
     universalDrivers: config.universalDrivers ?? [],
     orchestrationBridge: config.orchestrationBridge,
+    unifiedSkillsRoot: config.unifiedSkillsRoot,
     projects: projectCatalog,
     ...(config.resolveSessionMcpServers ? { resolveSessionMcpServers: config.resolveSessionMcpServers } : {}),
   })

@@ -42,6 +42,7 @@ import type {
   StartAgentSession,
 } from "@noop-build/agent-runtime-contracts";
 import {
+  agentInputPartPromptText,
   acpSessionMcpServers,
   DRIVER_CONTRACT_VERSION,
   EXECUTION_PROFILE_VERSION,
@@ -117,7 +118,7 @@ export function createAcpDriverDescriptor(driverId: string): DriverDescriptor {
     nativeSchemaVersion: `${driverId}-acp-v1`,
     supportedExecutionProfileVersions: [EXECUTION_PROFILE_VERSION],
     capabilities: ["sessions", "turns", "interrupts", "serverRequests"],
-    supportedInputParts: ["text", "image"],
+    supportedInputParts: ["text", "image", "skill"],
     supportedEventTypes: [
       "thread.started",
       "thread.metadataChanged",
@@ -2033,7 +2034,8 @@ function normalizePrompt(
   label: string,
 ): acp.ContentBlock[] {
   return parts.map((part) => {
-    if (part.type === "text") return { type: "text", text: part.text };
+    const text = agentInputPartPromptText(part);
+    if (text !== undefined) return { type: "text", text };
     if (part.type === "image") {
       if (!acceptsImages) {
         throw new Error(`${label} does not accept image input.`);

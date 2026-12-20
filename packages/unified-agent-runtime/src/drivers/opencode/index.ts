@@ -28,6 +28,7 @@ import type {
 } from '@noop-build/agent-runtime-contracts'
 import type { SessionMcpResolver } from '@noop-build/agent-runtime-contracts'
 import {
+  agentInputPartPromptText,
   acpSessionMcpServers,
   DRIVER_CONTRACT_VERSION,
   EXECUTION_PROFILE_VERSION,
@@ -52,7 +53,7 @@ export const OPENCODE_DRIVER_DESCRIPTOR = {
   nativeSchemaVersion: 'acp-v1',
   supportedExecutionProfileVersions: [EXECUTION_PROFILE_VERSION],
   capabilities: ['sessions', 'turns', 'interrupts', 'serverRequests'],
-  supportedInputParts: ['text'],
+  supportedInputParts: ['text', 'skill'],
   supportedEventTypes: [
     'thread.started',
     'thread.metadataChanged',
@@ -1379,7 +1380,8 @@ export function awaitOpenCodePromptCompletion<T>(
 
 function normalizePrompt(parts: AgentInputPart[]): acp.ContentBlock[] {
   return parts.map((part) => {
-    if (part.type === 'text') return { type: 'text', text: part.text }
+    const text = agentInputPartPromptText(part)
+    if (text !== undefined) return { type: 'text', text }
     throw new OpenCodeDriverError(
       'driver_protocol_error',
       `OpenCode Driver does not support ${part.type} input yet.`

@@ -117,6 +117,7 @@ export type ConversationWorkspaceProps = {
   /** `'local'` (Desktop) or `'cloud'` (Web Sandbox) */
   executionEnvironment?: 'local' | 'cloud'
   activeAgentId: AgentHarnessId
+  skills?: UnifiedChatComposerProps['skills']
   workers?: readonly UnifiedOrchestrationWorkerSummary[]
   onOpenOrchestration?: () => void
   onRequestHandoff?: (context: {
@@ -237,6 +238,7 @@ export function ConversationWorkspace({
   operation,
   error,
   streamDisconnected = false,
+  skills,
   onSend,
   onSteer,
   onInterrupt,
@@ -588,6 +590,7 @@ export function ConversationWorkspace({
     reasoningOptions: effortOptions ? [...effortOptions] : [],
     onReasoningEffortChange: effortOptions ? setReasoningEffort : undefined,
     slashCommands,
+    skills,
     permissionMode,
     onPermissionModeChange: setPermissionMode,
     interactionMode: mode,

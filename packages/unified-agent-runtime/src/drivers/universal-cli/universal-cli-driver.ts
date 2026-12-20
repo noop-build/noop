@@ -31,6 +31,7 @@ import type {
   StartAgentSession,
 } from '@noop-build/agent-runtime-contracts'
 import {
+  agentInputPartPromptText,
   DRIVER_CONTRACT_VERSION,
   EXECUTION_PROFILE_VERSION,
   HeadTailBuffer,
@@ -79,7 +80,7 @@ export function createUniversalDriverDescriptor(driverId: string): DriverDescrip
     nativeSchemaVersion: `universal-cli-${driverId}-v1`,
     supportedExecutionProfileVersions: [EXECUTION_PROFILE_VERSION],
     capabilities: ['sessions', 'turns', 'interrupts', 'serverRequests'],
-    supportedInputParts: ['text'],
+  supportedInputParts: ['text', 'skill'],
     supportedEventTypes: [
       'thread.started',
       'thread.metadataChanged',
@@ -1142,8 +1143,8 @@ function resolveModelName(driverId: string, modelRef?: string) {
 
 function extractText(parts: AgentInputPart[]) {
   return parts
-    .filter((part): part is Extract<AgentInputPart, { type: 'text' }> => part.type === 'text')
-    .map((part) => part.text)
+    .map(agentInputPartPromptText)
+    .filter((text) => text !== undefined)
     .join('\n')
 }
 

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  composerPromptParts,
+  composerSkillQuery,
   computeComposerSendState,
   deriveContextUsageSummary,
   formatContextTokenCount,
@@ -8,6 +10,25 @@ import {
   permissionModeLabel,
   resolveAutoApprovalChoiceId,
 } from './composer-model'
+
+test('a known dollar token selects the exact catalog skill for the turn', () => {
+  const skill = {
+    slug: 'agentic-python--claude',
+    name: 'Agentic Python',
+    description: 'Review Python changes',
+    skillFilePath: '/skills/agentic-python/SKILL.md',
+  }
+  const prompt = 'Use $agentic-python--claude then mention $agentic-python--claude and $HOME'
+  assert.deepEqual(composerPromptParts(prompt, [skill]), [
+    { type: 'text', text: prompt },
+    { type: 'skill', name: skill.slug, skillRef: skill.skillFilePath },
+  ])
+  assert.deepEqual(composerSkillQuery('Use $agentic-python then check', 9), {
+    query: 'agen',
+    start: 4,
+    end: 19,
+  })
+})
 
 test('computeComposerSendState matches Orca polymorphic Send/Stop/Steer button states', () => {
   // 1. Idle + empty -> disabled Send

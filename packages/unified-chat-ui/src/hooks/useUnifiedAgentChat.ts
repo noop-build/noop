@@ -12,7 +12,8 @@ import {
   resolveAccountModelRef,
   type HarnessModelChoice,
 } from '../catalog'
-import type { ComposerAttachment } from '../composer-model'
+import { skillPromptInstruction } from '@noop-build/agent-runtime-contracts'
+import { composerPromptParts, type ComposerAttachment, type ComposerSkill } from '../composer-model'
 import { classifyNotice } from '../notice-model'
 import { threadBelongsToProject } from '../thread-ownership'
 import type { UnifiedAgentProtocolClient } from '../transport'
@@ -51,6 +52,7 @@ export type UseUnifiedAgentChatOptions = {
   /** Per-agent CLI model lists (opencode, grok, cursor, pi); rows carry the CLI's default marker. */
   agentModels?: Partial<Record<string, readonly HarnessModelChoice[]>>
   testModelCap?: 'luna' | null
+  skills?: readonly ComposerSkill[]
   /** A host that owns navigation opens just this thread, without listing the project. */
   singleThreadId?: string
   storageKey?: string
@@ -94,6 +96,7 @@ export function useUnifiedAgentChat({
   claudeAccounts = [],
   agentModels,
   testModelCap = null,
+  skills,
   singleThreadId,
   storageKey = DEFAULT_SELECTED_THREAD_KEY,
   threadProjectIds,
@@ -519,6 +522,7 @@ export function useUnifiedAgentChat({
           setSelectedThreadId(threadId)
           safeSetStorage(storageKey, threadId)
         }
+        const promptParts = composerPromptParts(text, skills)
         if (mode === 'goal') {
           await (
             client.request as unknown as (
@@ -527,14 +531,14 @@ export function useUnifiedAgentChat({
             ) => Promise<unknown>
           )('thread/goal/set', {
             threadId,
-            objective: text.trim(),
+            objective: promptParts
+              .map((part) => part.type === 'text' ? part.text : skillPromptInstruction(part))
+              .join('\n\n'),
             idempotencyKey: crypto.randomUUID(),
           })
         } else {
           const parts = [
-            ...(text.trim()
-              ? [{ type: 'text' as const, text: text.trim() }]
-              : []),
+            ...promptParts,
             ...readyAttachments.map((att) =>
               att.mediaType.startsWith('image/')
                 ? {
@@ -604,6 +608,7 @@ export function useUnifiedAgentChat({
       streamDisconnected,
       resolveModelRefForAccount,
       selectedThreadId,
+      skills,
       storageKey,
     ]
   )
@@ -624,9 +629,7 @@ export function useUnifiedAgentChat({
           input: {
             schemaVersion: '1',
             parts: [
-              ...(text.trim()
-                ? [{ type: 'text' as const, text: text.trim() }]
-                : []),
+              ...composerPromptParts(text, skills),
               ...attachments.map((att) =>
                 att.mediaType.startsWith('image/')
                   ? {
@@ -658,7 +661,7 @@ export function useUnifiedAgentChat({
         return false
       }
     },
-    [client, hydrateThread, selectedThread]
+    [client, hydrateThread, selectedThread, skills]
   )
 
   const interrupt = useCallback(async () => {

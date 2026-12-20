@@ -1198,11 +1198,11 @@ export class CodexAgentDriver implements BundledAgentDriver {
       })
       parseInitializeResult(response.result)
       await client.notify('initialized')
-      // Noop's skills (`recruit-bots`) and Noop's copy of ai-memory's skills,
-      // as extra roots beside the user's skills. `skills/extraRoots/set` lives
-      // in this app-server only; nothing is written to the Codex home.
+      // Codex resolves a native skill input against its discovered skills.
+      // Register Noop's skill directories in the app-server for those selections.
       const orchestrationSkillsDir = this.#config.environment?.NOOP_ORCHESTRATION_SKILLS_DIR
       const extraRoots = [
+        ...(this.#config.environment?.NOOP_UNIFIED_SKILLS_ROOT ? [this.#config.environment.NOOP_UNIFIED_SKILLS_ROOT] : []),
         ...(orchestrationSkillsDir ? [path.join(orchestrationSkillsDir, 'skills')] : []),
         ...(this.#config.environment?.NOOP_AI_MEMORY_SKILLS_ROOT ? [this.#config.environment.NOOP_AI_MEMORY_SKILLS_ROOT] : []),
       ]

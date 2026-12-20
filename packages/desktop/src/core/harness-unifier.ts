@@ -27,6 +27,7 @@ export type DesktopHarnessUnifierSnapshot = {
       slug: string
       name: string
       description: string
+      skillFilePath: string
       noopSkillPath: string
       targetPath: string
       isSymlink: boolean
@@ -106,6 +107,7 @@ export class DesktopHarnessUnifierController {
           slug: entry.slug,
           name: entry.name,
           description: entry.description,
+          skillFilePath: entry.skillFilePath,
           noopSkillPath: entry.noopSkillPath,
           targetPath: entry.targetPath,
           isSymlink: entry.isSymlink,

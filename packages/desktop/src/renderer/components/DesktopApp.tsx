@@ -201,7 +201,8 @@ export function DesktopApp() {
     agentModels,
     testModelCap,
     isCloudMode ? 'cloud' : 'local',
-    placedThreadProjects
+    placedThreadProjects,
+    platform.unifier?.skills.items
   )
   const { codexModels, selectedCodexModel, claudeModels } = workspace
   const mcpChangeNotices = useMcpChangeNotices()
@@ -1242,6 +1243,7 @@ export function DesktopApp() {
                   isCloudMode ? 0 : (orchestration.gitStatus?.dirtyCount ?? 0)
                 }
                 activeAgentId={activeThreadAgentId}
+                skills={isCloudMode ? undefined : platform.unifier?.skills.items}
                 hideComposer={!workspace.selectedThread}
                 workers={conversationWorkers}
                 onOpenOrchestration={

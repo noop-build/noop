@@ -13,7 +13,7 @@ import type {
   AgentProtocolRequest,
   AgentProtocolResponse,
 } from '@noop-build/agent-protocol'
-import type { ExecutionProfile, SessionMcpResolver } from '@noop-build/agent-runtime-contracts'
+import type { ExecutionProfile, OpenVaultTurn, SessionMcpResolver } from '@noop-build/agent-runtime-contracts'
 import { EXECUTION_PROFILE_VERSION } from '@noop-build/agent-runtime-contracts'
 import { createAppServer } from '@noop-build/app-server'
 import {
@@ -125,6 +125,7 @@ export type LocalRuntimeHostConfig = {
     token: string
     binDir: string
     skillsDir: string
+    openVaultTurn?: OpenVaultTurn
   }
   runtimeGeneration?: number
   stateDirectory?: string

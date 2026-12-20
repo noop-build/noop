@@ -1,6 +1,6 @@
 {
   "name": "@noop-build/desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "author": "Noop",
   "description": "Noop desktop app (Electron local-managed runtime)",
@@ -28,7 +28,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.renderer.json",
     "lint": "pnpm run typecheck",
     "perf:resize": "node scripts/measure-resize-perf.mjs --max-p95-frame-ms 25 --max-long-task-ms 400",
-    "test": "tsx --test src/core/ai-memory/*.test.ts src/core/agent-api-key-store.test.ts src/core/vault.test.ts src/core/agent-cli-models.test.ts src/core/agent-readiness.test.ts src/core/claude-account-manager.test.ts src/core/cloud-project-controller.test.ts src/core/codex-account-manager.test.ts src/core/copilot-account-manager.test.ts src/core/codex-runtime-lanes.test.ts src/core/desktop-env.test.ts src/core/driver-preference.test.ts src/core/full-disk-access.test.ts src/core/mobile-companion/mobile-companion-server.test.ts src/core/harness-unifier.test.ts src/core/harness-overrides.test.ts src/core/native-auth.test.ts src/core/orchestration-coordinator.test.ts src/core/orchestration-guard.test.ts src/core/thread-recap-service.test.ts src/core/approval-rules.test.ts src/core/sidebar-store.test.ts src/core/workspace-controller.test.ts src/core/work-folder.test.ts src/core/review/*.test.ts src/core/bots/*.test.ts src/core/model-catalog/*.test.ts src/core/mcp-servers/*.test.ts src/shared/*.test.ts src/cli/*.test.ts src/app-server-daemon/*.test.ts"
+    "test": "tsx --test src/core/ai-memory/*.test.ts src/core/agent-api-key-store.test.ts src/core/vault.test.ts src/core/agent-cli-models.test.ts src/core/agent-readiness.test.ts src/core/claude-account-manager.test.ts src/core/cloud-project-controller.test.ts src/core/codex-account-manager.test.ts src/core/copilot-account-manager.test.ts src/core/codex-runtime-lanes.test.ts src/core/desktop-env.test.ts src/core/driver-preference.test.ts src/core/full-disk-access.test.ts src/core/mobile-companion/mobile-companion-server.test.ts src/core/harness-unifier.test.ts src/core/harness-overrides.test.ts src/core/native-auth.test.ts src/core/native-ui-launcher.test.ts src/core/native-ui-bridge.test.ts src/core/orchestration-coordinator.test.ts src/core/orchestration-guard.test.ts src/core/thread-recap-service.test.ts src/core/approval-rules.test.ts src/core/sidebar-store.test.ts src/core/workspace-controller.test.ts src/core/work-folder.test.ts src/core/review/*.test.ts src/core/bots/*.test.ts src/core/model-catalog/*.test.ts src/core/mcp-servers/*.test.ts src/shared/*.test.ts src/cli/*.test.ts src/app-server-daemon/*.test.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.29.0",
@@ -118,10 +118,6 @@
         "to": "rtk"
       },
       {
-        "from": "../../vendor/ai-memory/target/release/ai-memory",
-        "to": "ai-memory/ai-memory"
-      },
-      {
         "from": "../../vendor/ai-memory/hooks",
         "to": "ai-memory/hooks"
       }
@@ -135,6 +131,12 @@
       }
     ],
     "mac": {
+      "extraResources": [
+        {
+          "from": "../../vendor/ai-memory/target/release/ai-memory",
+          "to": "ai-memory/ai-memory"
+        }
+      ],
       "category": "public.app-category.developer-tools",
       "hardenedRuntime": true,
       "icon": "resources/noop-logo.png",
@@ -154,12 +156,24 @@
       ]
     },
     "win": {
+      "extraResources": [
+        {
+          "from": "../../vendor/ai-memory/target/release/ai-memory.exe",
+          "to": "ai-memory/ai-memory.exe"
+        }
+      ],
       "icon": "resources/noop-logo.png",
       "target": [
         "nsis"
       ]
     },
     "linux": {
+      "extraResources": [
+        {
+          "from": "../../vendor/ai-memory/target/release/ai-memory",
+          "to": "ai-memory/ai-memory"
+        }
+      ],
       "executableName": "noop-desktop",
       "category": "Development",
       "icon": "resources/noop-logo.png",

@@ -71,7 +71,8 @@ jobs:
             platform: linux
             os: ubuntu-latest
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    # The Intel Mac runner needs about 50 minutes for the ai-memory cargo build alone.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
         with:
@@ -90,6 +91,23 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # Compiling ai-memory is most of the build time (about 50 minutes on the Intel Mac runner) and
+      # the submodule rarely moves, so keep the binary per submodule commit. build-ai-memory.mjs skips
+      # cargo when the binary and its .noop-commit stamp match that commit. On Windows the binary is
+      # `ai-memory.exe` and its stamp `ai-memory.exe.noop-commit`; paths that do not exist are skipped.
+      - id: ai-memory
+        shell: bash
+        run: echo "commit=$(git -C vendor/ai-memory rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            vendor/ai-memory/target/release/ai-memory
+            vendor/ai-memory/target/release/ai-memory.noop-commit
+            vendor/ai-memory/target/release/ai-memory.exe
+            vendor/ai-memory/target/release/ai-memory.exe.noop-commit
+          key: ai-memory-${{ matrix.name }}-${{ steps.ai-memory.outputs.commit }}
 
       - name: Build unsigned package
         env:

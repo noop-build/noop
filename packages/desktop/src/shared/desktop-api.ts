@@ -370,6 +370,8 @@ export type NoopDesktopApi = {
     setMemoryEnabled(enabled: boolean): Promise<DesktopAppearanceStatus>
     /** Whether a member recruited with `noop-orch recruit --repo` gets its own git worktree. */
     setWorkerWorktrees(enabled: boolean): Promise<DesktopAppearanceStatus>
+    /** Experimental: opens the native client and hides this window (on), or closes it and shows this window (off). */
+    setNativeUi(enabled: boolean): Promise<DesktopAppearanceStatus>
     onChange(listener: (status: DesktopAppearanceStatus) => void): () => void
   }
   harnessOverrides: {

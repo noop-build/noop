@@ -12,6 +12,7 @@ import { AiMemoryServer } from '../core/ai-memory'
 import { resolveNoopHome, type NoopHome } from '../core/noop-home'
 import { projectIdForRoot } from '../core/project-id'
 import { VaultStore } from '../core/vault'
+import { DESKTOP_LOCAL_AGENT_IDS, desktopLocalAgentCatalogEntry } from '../shared/local-agents'
 import { spawnSync, type ChildProcess } from 'node:child_process'
 import { DaemonAiMemory } from './ai-memory-host'
 import { AppServerClient } from './client'
@@ -185,6 +186,116 @@ test('a new Desktop chat gets Vault instructions and can look up a saved login w
       assert.equal(result.orch?.status, 0, result.orch?.stderr)
       assert.match(result.orch!.stdout, /https:\/\/example.test/)
       assert.doesNotMatch(JSON.stringify(result), /private-user|private-password/)
+    } finally {
+      cli.close()
+      desktop.close()
+      await daemon.close('test')
+    }
+  })
+})
+
+test('Vault remembers a bot across CLI and ACP sign-ins and keeps another bot separate', async () => {
+  await withHome(async home => {
+    const { config } = await fakeHarnesses(home)
+    const vault = new VaultStore(home.config.root, {
+      isEncryptionAvailable: () => true,
+      encryptString: value => Buffer.from(value),
+      decryptString: bytes => bytes.toString(),
+    }, () => 'test')
+    const origin = 'https://example.test'
+    const [login] = await vault.save({
+      kind: 'login', label: 'Work', hint: '', origin, username: 'private-user',
+      secret: 'private-password', totp: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+    })
+    // Both protocols request the same sign-in and report the result to the chat.
+    const binary = path.join(home.root, 'fake-vault-driver')
+    await writeFile(binary, `#!/usr/bin/env node
+const reply = prompt => {
+  if (prompt.includes('Noop Vault error')) return 'Denied'
+  if (prompt.includes('"submitted":true')) return 'Signed in'
+  const name = prompt.match(/noop_vault_[a-f0-9]+/)?.[0]
+  return name ? JSON.stringify({ [name]: ['fill', '--id', '${login.id}', '--origin', '${origin}'] }) : 'No tool'
+}
+if (process.argv.includes('--version')) console.log('1.0.112')
+else if (process.argv.includes('--acp') || ['stdio', 'acp'].includes(process.argv.at(-1))) {
+  const send = body => console.log(JSON.stringify({ jsonrpc: '2.0', ...body }))
+  require('node:readline').createInterface({ input: process.stdin }).on('line', line => {
+    const { id, method, params } = JSON.parse(line)
+    if (method === 'initialize') send({ id, result: { protocolVersion: 1, agentCapabilities: {} } })
+    else if (method === 'session/new') send({ id, result: { sessionId: require('node:crypto').randomUUID() } })
+    else if (method === 'session/prompt') {
+      const text = reply(params.prompt.map(part => part.text).join(' '))
+      const update = { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } }
+      send({ method: 'session/update', params: { sessionId: params.sessionId, update } })
+      send({ id, result: { stopReason: 'end_turn' } })
+    }
+  })
+} else {
+  const content = reply(process.argv.join(' '))
+  console.log(process.argv.includes('stream-json') ? JSON.stringify({ type: 'message', role: 'assistant', content }) : content)
+}
+`, { mode: 0o755 })
+    const drivers = DESKTOP_LOCAL_AGENT_IDS.filter(id => !['codex', 'claude', 'opencode', 'pi', 'cursor'].includes(id))
+    config.universalDrivers = drivers.filter(id => id !== 'hermes').map(driverId => ({ driverId, binary }))
+    config.additionalDrivers = [{
+      driverId: 'hermes', binary, home: path.join(home.root, 'hermes'),
+      binarySha256: createHash('sha256').update(await readFile(binary)).digest('hex'),
+    }]
+    config.environment.HERMES_HOME = path.join(home.root, 'fixture')
+    config.host.availableAgentIds = drivers
+    const daemon = await startAppServerDaemon({ home })
+    const desktop = await AppServerClient.connect(home.run.appServerSocket)
+    const cli = await AppServerClient.connect(home.run.appServerSocket)
+    try {
+      const approvals: string[] = []
+      const callers: { id: string; caller: string }[] = []
+      let fills = 0
+      desktop.onVaultRequest = request => {
+        assert.equal(request.action, 'fill')
+        callers.push({ id: request.agent.id, caller: request.caller })
+        return vault.request(request, {
+          confirm: async message => {
+            approvals.push(message)
+            return approvals.length <= 2 ? 'always' : 'deny'
+          },
+          prepareFill: () => async (_, issue) => {
+            assert.match(await issue!(), /^\d{6}$/)
+            fills++
+          },
+        })
+      }
+      await desktop.request('runtime/configure', { config })
+      await initialize(cli)
+      const create = (name: string) => cli.request('bot/create', { input: { name, charter: 'Review reports.', harness: 'gemini', createdBy: 'user' } })
+      const signIn = async (botId: string, key: string) => {
+        const { threadId } = await cli.agentRequest<{ threadId: string }>('thread/start', { botId, idempotencyKey: key })
+        await cli.agentRequest('turn/start', {
+          threadId, idempotencyKey: key + '-turn',
+          input: { schemaVersion: '1', parts: [{ type: 'text', text: 'Sign in to the reports site.' }] },
+        })
+        const turn = await waitFor('the sign-in result', async () => {
+          type Turn = { status: string; items: { type: string; text?: string }[] }
+          const read = await cli.agentRequest<{ thread: { turns: { data: Turn[] } } }>('thread/read', { threadId })
+          const last = read.thread.turns.data.at(-1)
+          return last && ['completed', 'failed'].includes(last.status) && last
+        })
+        assert.equal(turn.status, 'completed', JSON.stringify(turn))
+        return turn.items.filter(item => item.type === 'agentMessage').map(item => item.text?.trim())
+      }
+      const reports = await create('Reports')
+      assert.deepEqual(await signIn(reports.botId, 'first'), ['Signed in'])
+      assert.equal(approvals.length, 2)
+      for (const harness of drivers.filter(id => id !== 'gemini')) {
+        await cli.request('bot/update', { botId: reports.botId, patch: { harness } })
+        assert.deepEqual(await signIn(reports.botId, 'switch-' + harness), ['Signed in'], harness)
+        assert.ok(callers.at(-1)!.caller.includes(desktopLocalAgentCatalogEntry(harness).name), harness)
+        assert.equal(callers[0].id, callers.at(-1)!.id, harness)
+        assert.equal(approvals.length, 2, harness)
+      }
+      assert.deepEqual(await signIn((await create('Other')).botId, 'other'), ['Denied'])
+      assert.equal(approvals.length, 3)
+      assert.equal(fills, drivers.length)
+      assert.notEqual(callers[0].id, callers.at(-1)!.id)
     } finally {
       cli.close()
       desktop.close()

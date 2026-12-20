@@ -35,11 +35,13 @@ import type {
   DriverDescriptor,
   InterruptAgentSession,
   JsonValue,
+  OpenVaultTurn,
   ResumeAgentSession,
   SessionMcpResolver,
   ShutdownReason,
   StartAgentSession,
 } from "@noop-build/agent-runtime-contracts";
+import { vaultReply } from "../../vault-turn.js";
 import {
   acpSessionMcpServers,
   DRIVER_CONTRACT_VERSION,
@@ -140,6 +142,7 @@ export function createAcpDriverDescriptor(driverId: string): DriverDescriptor {
 
 export type AcpAgentDriverConfig = {
   binary: string;
+  openVaultTurn?: OpenVaultTurn;
   binarySha256?: string;
   accountRef?: string;
   model?: string;
@@ -163,6 +166,7 @@ type ActiveAcpTurn = {
   interrupted: boolean;
   /** User text from a "deny with a message", sent as the next prompt of this turn. */
   followUps: string[];
+  vault?: ReturnType<typeof vaultReply>;
 };
 
 type PendingAcpApproval = {
@@ -1083,27 +1087,27 @@ export class AcpAgentDriver implements BundledAgentDriver {
           reasoningEffort,
         );
       }
-      let response = await proc.connection.agent.request(
-        acp.methods.agent.session.prompt,
-        { sessionId: activeTurn.nativeSessionId, prompt },
-      );
-      for (
-        let followUp = activeTurn.followUps.shift();
-        followUp &&
-        !finalized() &&
-        !activeTurn.interrupted &&
-        response.stopReason !== "cancelled";
-        followUp = activeTurn.followUps.shift()
-      ) {
+      const call = this.#config.openVaultTurn?.({
+        sessionId: activeTurn.sessionId,
+        turnId: activeTurn.turnId,
+        driverId: this.#id,
+      });
+      const send = (content: typeof prompt) => {
+        activeTurn.vault = vaultReply(call);
+        if (activeTurn.vault) content.push({ type: "text", text: activeTurn.vault.instructions });
+        return proc.connection.agent.request(
+          acp.methods.agent.session.prompt,
+          { sessionId: activeTurn.nativeSessionId, prompt: content },
+        );
+      };
+      let response = await send(prompt);
+      while (!finalized() && !activeTurn.interrupted && response.stopReason !== "cancelled") {
+        const result = response.stopReason === "end_turn" ? await activeTurn.vault?.finish() : undefined;
+        const followUp = result ?? activeTurn.followUps.shift();
+        if (!followUp || finalized() || activeTurn.interrupted) break;
         this.#finishContentItems(activeTurn, "completed");
         activeTurn.messageStep += 1;
-        response = await proc.connection.agent.request(
-          acp.methods.agent.session.prompt,
-          {
-            sessionId: activeTurn.nativeSessionId,
-            prompt: [{ type: "text", text: followUp }],
-          },
-        );
+        response = await send([{ type: "text", text: followUp }]);
       }
       if (finalized()) return;
       const completedAt = new Date().toISOString();
@@ -1186,6 +1190,11 @@ export class AcpAgentDriver implements BundledAgentDriver {
     const update = params.update;
 
     if (update.sessionUpdate === "agent_message_chunk") {
+      if (activeTurn.vault && update.content.type === "text") {
+        const text = activeTurn.vault.write(update.content.text);
+        if (text) this.#appendContentChunk(activeTurn, "message", { ...update, content: { type: "text", text } });
+        return;
+      }
       this.#appendContentChunk(activeTurn, "message", update);
       return;
     }
@@ -1197,6 +1206,7 @@ export class AcpAgentDriver implements BundledAgentDriver {
       update.sessionUpdate === "tool_call" ||
       update.sessionUpdate === "tool_call_update"
     ) {
+      this.#flushVaultText(activeTurn);
       this.#upsertToolCall(activeTurn, update);
       return;
     }
@@ -1677,10 +1687,16 @@ export class AcpAgentDriver implements BundledAgentDriver {
     }
   }
 
+  #flushVaultText(activeTurn: ActiveAcpTurn) {
+    const text = activeTurn.vault?.flush();
+    if (text) this.#appendContentChunk(activeTurn, "message", { content: { type: "text", text } });
+  }
+
   #finishContentItems(
     activeTurn: ActiveAcpTurn,
     turnStatus: "completed" | "failed" | "interrupted",
   ) {
+    this.#flushVaultText(activeTurn);
     const itemStatus = turnStatus === "completed" ? "completed" : "interrupted";
     for (const itemId of Object.values(activeTurn.currentMessageItems)) {
       if (itemId) this.#finishItem(activeTurn, itemId, itemStatus);

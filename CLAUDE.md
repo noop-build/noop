@@ -57,6 +57,12 @@ file containing hi". They waste quota and prove nothing.
 - Cursor auth for test instances: `source ~/.noop-profiles/.env` in the shell
   command that starts the instance, so it inherits `CURSOR_API_KEY`. Never
   print the value.
+- A benchmark's Cursor control arm ("Cursor alone") is also run through Noop's
+  Cursor integration with that same `CURSOR_API_KEY`, with the Noop features
+  under test turned off (no `./sb` wrapper, no RTK or Agentic preload). It
+  never means calling `cursor-agent` with a personal login. Run the control
+  arm alongside the test arm without asking; do not substitute historical
+  baseline numbers.
 - Start every test instance with `NOOP_TEST_MODEL_CAP=luna` so any Codex
   session runs on `gpt-6-luna` instead of its expensive default (Sol/Astra).
 - Toy prompts are acceptable only as fixtures in unit tests of app logic that do

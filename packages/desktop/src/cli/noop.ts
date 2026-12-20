@@ -1,4 +1,6 @@
+import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import net from 'node:net'
 import os from 'node:os'
@@ -17,6 +19,7 @@ import type { RuntimeConfigSource } from '../app-server-daemon/protocol'
 import { discoverRuntimeConfig } from '../app-server-daemon/runtime-discovery'
 import type { BotRecord, CreateBotInput, UpdateBotPatch } from '../core/bots'
 import type { ClaudeUsage } from '../core/claude-usage'
+import { NATIVE_UI_BIN_ENV, NATIVE_UI_DEFAULT_BIN, resolveNativeUiBin } from '../core/native-ui-launcher'
 import { resolveNoopHome, type NoopHome } from '../core/noop-home'
 import { resolveUnblockedModelRef } from '../core/orchestration-coordinator'
 import { DESKTOP_LOCAL_AGENT_IDS, isDesktopLocalAgentId, type DesktopLocalAgentId } from '../shared/local-agents'
@@ -65,6 +68,7 @@ export type CliCommand =
   | { kind: 'bots-update'; bot: string; flags: BotFlags; json: boolean }
   | { kind: 'bots-delete'; bot: string }
   | { kind: 'mcp-bridge'; url: string }
+  | { kind: 'native-ui' }
 
 export type ExecOutputSchemaSource =
   | { kind: 'inline'; schema: Record<string, unknown> }
@@ -123,6 +127,7 @@ export type CliHelpCatalog = {
 }
 
 const HARNESS_CHOICES = [...DESKTOP_LOCAL_AGENT_IDS]
+
 
 const GENERIC_EXIT_CODES = [
   { code: 0, meaning: 'success' },
@@ -387,6 +392,23 @@ export const CLI_CATALOG: CliHelpCatalog = {
       stderr: BOTS_STDERR,
       exitCodes: GENERIC_EXIT_CODES,
     },
+    {
+      name: 'native-ui',
+      usage: 'noop native-ui',
+      summary: 'Experimental: open the native Noop UI (Rust + GPUI) on this profile.',
+      description:
+        'Experimental. Opens the native client from native/ in this repository against the NOOP_HOME daemon (started in the background if it is not running). ' +
+        `It runs the binary at $${NATIVE_UI_BIN_ENV}, else ${NATIVE_UI_DEFAULT_BIN}. ` +
+        'When there is no binary there, it prints how to build one.',
+      flags: [],
+      stdout: 'Nothing.',
+      stderr: 'Build instructions when the binary is missing, and errors.',
+      exitCodes: [
+        { code: 0, meaning: 'the native UI exited normally' },
+        { code: 1, meaning: 'error, or no binary found' },
+        { code: 2, meaning: 'usage error' },
+      ],
+    },
   ],
 }
 
@@ -513,6 +535,11 @@ export function parseCliArgs(argv: readonly string[]): CliCommand {
     if (rest.some(isHelpFlag)) return helpCommand('threads close', rest)
     if (rest[0] !== 'close' || rest.length !== 2 || !rest[1]) throw new CliUsageError('Usage: noop threads close <THREAD_ID>')
     return { kind: 'threads-close', threadId: rest[1] }
+  }
+  if (command === 'native-ui') {
+    if (rest.some(isHelpFlag)) return helpCommand('native-ui', rest)
+    if (rest.length > 0) throw new CliUsageError('Usage: noop native-ui')
+    return { kind: 'native-ui' }
   }
   // Internal: the stdio bridge the daemon hands agents that cannot take URL MCP servers.
   if (command === 'mcp-bridge') {
@@ -762,6 +789,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     if (command.kind === 'app-server') return await runAppServer(home, command.stdio)
     if (command.kind === 'daemon') return await runDaemonCommand(home, command.action)
     if (command.kind === 'exec') return await runExec(home, command)
+    if (command.kind === 'native-ui') return await runNativeUi(home)
     if (command.kind === 'threads-close') {
       const client = await connectDaemon(home, null)
       try {
@@ -777,6 +805,26 @@ export async function main(argv: readonly string[]): Promise<number> {
     process.stderr.write(`noop: ${error instanceof Error ? error.message : String(error)}\n`)
     return error instanceof CliUsageError ? 2 : 1
   }
+}
+
+/** `noop native-ui`: the experimental native client on the NOOP_HOME daemon's socket. */
+async function runNativeUi(home: NoopHome): Promise<number> {
+  const bin = resolveNativeUiBin()
+  if (!existsSync(bin)) {
+    process.stderr.write(
+      `noop: no native UI binary at ${bin}.\n` +
+        'Build it from this repository (see native/README.md):\n' +
+        '  cd native && CARGO_TARGET_DIR=~/Library/Caches/agent-builds/noop-native/target cargo build --release -p noop_ui --bin noop_native\n' +
+        `or set ${NATIVE_UI_BIN_ENV} to the binary's path.\n`
+    )
+    return 1
+  }
+  ;(await connectDaemon(home, null)).close()
+  const child = spawn(bin, ['--socket', home.run.appServerSocket], { stdio: 'inherit' })
+  return await new Promise<number>((resolve, reject) => {
+    child.once('error', reject)
+    child.once('exit', (code) => resolve(code ?? 1))
+  })
 }
 
 async function generateJsonSchema(out: string | null) {

@@ -11,6 +11,13 @@ import type { ExecutionProfile } from './execution-profile.js'
 
 export const DRIVER_CONTRACT_VERSION = '1' as const
 
+/** Bound by the local host to a live driver turn. Never serialized or sent to child processes. */
+export type OpenVaultTurn = (owner: {
+  sessionId: string
+  turnId: string
+  driverId: string
+}) => ((args: string[]) => Promise<Record<string, unknown>>) | undefined
+
 export type RuntimeCommand =
   | {
       kind: 'runtime.initialize'

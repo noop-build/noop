@@ -12,11 +12,22 @@ import { promisify } from 'node:util'
 
 export const AI_MEMORY_DEFAULT_SERVER_URL = 'http://127.0.0.1:49374'
 
+/** The binary's file name: cargo adds `.exe` on Windows. */
+function aiMemoryBinaryName(platform: NodeJS.Platform) {
+  return platform === 'win32' ? 'ai-memory.exe' : 'ai-memory'
+}
+
 /** The binary built from `vendor/ai-memory` in dev; shipped in the app's resources when packaged. */
-export function aiMemoryBinaryPath(input: { packaged: boolean; resourcesPath: string; repoRoot: string }) {
+export function aiMemoryBinaryPath(input: {
+  packaged: boolean
+  resourcesPath: string
+  repoRoot: string
+  platform?: NodeJS.Platform
+}) {
+  const name = aiMemoryBinaryName(input.platform ?? process.platform)
   return input.packaged
-    ? path.join(input.resourcesPath, 'ai-memory', 'ai-memory')
-    : path.join(input.repoRoot, 'vendor', 'ai-memory', 'target', 'release', 'ai-memory')
+    ? path.join(input.resourcesPath, 'ai-memory', name)
+    : path.join(input.repoRoot, 'vendor', 'ai-memory', 'target', 'release', name)
 }
 
 /**
@@ -40,10 +51,11 @@ export function aiMemoryDevInstallDir(appDataDir: string) {
  * moved, or the submodule was never built) an already installed binary is
  * returned as it is, so turning memory off still works.
  */
-export async function installAiMemoryDevBuild(input: { repoRoot: string; targetDir: string }) {
+export async function installAiMemoryDevBuild(input: { repoRoot: string; targetDir: string; platform?: NodeJS.Platform }) {
+  const name = aiMemoryBinaryName(input.platform ?? process.platform)
   const submodule = path.join(input.repoRoot, 'vendor', 'ai-memory')
-  const sourceBinary = path.join(submodule, 'target', 'release', 'ai-memory')
-  const targetBinary = path.join(input.targetDir, 'ai-memory')
+  const sourceBinary = path.join(submodule, 'target', 'release', name)
+  const targetBinary = path.join(input.targetDir, name)
   const stamp = 'ai-memory.noop-commit'
   const built = await readStamp(`${sourceBinary}.noop-commit`)
   const installed = await readStamp(path.join(input.targetDir, stamp))

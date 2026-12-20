@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Reorder, useDragControls } from 'motion/react'
+import { useRef, useState, type RefObject } from 'react'
+import { Reorder, useDragControls, useMotionValue } from 'motion/react'
 import {
   AlertCircle,
   ArrowDown,
@@ -58,6 +58,8 @@ export function UnifiedPromptQueue({
     () => new Set()
   )
 
+  const listRef = useRef<HTMLOListElement>(null)
+
   if (items.length === 0) return null
 
   const locked = pendingId !== null || sideNotePendingId !== null
@@ -79,12 +81,13 @@ export function UnifiedPromptQueue({
   return (
     <Reorder.Group
       as="ol"
+      ref={listRef}
       axis="y"
       values={ids}
       onReorder={(next: string[]) => onReorder?.(next)}
       layoutScroll
       aria-label="Queued messages"
-      className="mx-2 max-h-60 divide-y divide-border-subtle overflow-y-auto rounded-t-xl border border-b-0 border-composer-border bg-muted/70 px-2.5 py-1"
+      className="relative mx-2 max-h-60 divide-y divide-border-subtle overflow-y-auto rounded-t-xl border border-b-0 border-composer-border bg-muted/70 px-2.5 py-1"
     >
       {items.map((item, index) => (
         <QueuedRow
@@ -92,6 +95,7 @@ export function UnifiedPromptQueue({
           item={item}
           index={index}
           count={items.length}
+          listRef={listRef}
           busy={busy}
           disabled={disabled}
           steerDisabled={steerDisabled}
@@ -116,6 +120,7 @@ type QueuedRowProps = {
   item: ComposerQueuedMessage
   index: number
   count: number
+  listRef: RefObject<HTMLOListElement | null>
   busy: boolean
   disabled: boolean
   steerDisabled: boolean
@@ -136,6 +141,7 @@ function QueuedRow({
   item,
   index,
   count,
+  listRef,
   busy,
   disabled,
   steerDisabled,
@@ -152,6 +158,9 @@ function QueuedRow({
   onMove,
 }: QueuedRowProps) {
   const dragControls = useDragControls()
+  const [dragging, setDragging] = useState(false)
+  const rowRef = useRef<HTMLLIElement>(null)
+  const y = useMotionValue(0)
   const id = item.id
   const pending =
     Boolean(item.pending) ||
@@ -169,10 +178,27 @@ function QueuedRow({
       value={id}
       dragListener={false}
       dragControls={dragControls}
+      ref={rowRef}
+      style={{ y }}
+      onDragStart={() => setDragging(true)}
+      onDrag={() => {
+        // Keep the dragged row inside the list, which clips its overflow.
+        // motion's dragConstraints go stale once a reorder moves the row's
+        // layout slot, so clamp against the current slot on every drag frame.
+        const row = rowRef.current
+        const list = listRef.current
+        if (!row || !list) return
+        const min = list.scrollTop - row.offsetTop
+        const max = min + list.clientHeight - row.offsetHeight
+        y.set(Math.min(Math.max(y.get(), min), max))
+      }}
+      onDragEnd={() => setDragging(false)}
       data-queued-message-id={id}
       className={cn(
         'py-1.5 text-xs transition-colors',
-        highlightHead && 'rounded-md bg-accent px-1.5'
+        highlightHead && 'rounded-md bg-accent px-1.5',
+        dragging &&
+          'relative -mx-1.5 rounded-md bg-accent px-1.5 shadow-md ring-1 ring-border'
       )}
     >
       <div className="flex min-w-0 items-center gap-2">

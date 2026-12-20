@@ -507,7 +507,7 @@ test('the JSON catalog lists every public command, the exec output flags, exit 3
   const root = cliHelpCatalog('root')
   assert.deepEqual(
     root.commands.map((command) => command.name),
-    ['app-server', 'app-server daemon', 'app-server generate-json-schema', 'exec', 'exec resume', 'usage claude', 'threads close', 'bots list', 'bots get', 'bots folder', 'bots create', 'bots update', 'bots delete']
+    ['app-server', 'app-server daemon', 'app-server generate-json-schema', 'exec', 'exec resume', 'usage claude', 'threads close', 'bots list', 'bots get', 'bots folder', 'bots create', 'bots update', 'bots delete', 'native-ui']
   )
   const exec = cliHelpCatalog('exec')
   assert.deepEqual(exec.commands.map((command) => command.name), ['exec', 'exec resume'])

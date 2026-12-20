@@ -245,6 +245,14 @@ test('Vault permissions follow the verified bot instance across chats and ignore
     assert.equal(await identity('two', ['passkey', '--id', 'work']), original)
     assert.equal(await identity('two', ['browser', '--id', 'login', '--operation', 'snapshot']), original)
     assert.equal(await identity('two', ['contact', '--id', 'person', '--fields', 'email']), original)
+    const secondChat = h.threads.get('two')!
+    secondChat.driverId = 'copilot'
+    const invoke = h.coordinator.openVaultTurn({ sessionId: 'two', turnId: 'turn', driverId: 'copilot' })!
+    const contact = ['contact', '--id', 'person', '--fields', 'email']
+    assert.deepEqual((await invoke(contact)).agent, { id: original, label: 'Reports (Bot)' })
+    await assert.rejects(invoke([...contact, '--from', 'thread:one']), /Noop selects the caller/)
+    secondChat.activeTurnId = 'next'
+    await assert.rejects(invoke(contact), /active chat/)
     await bots.deleteBot(first.botId)
     const replacement = await create()
     assert.equal(replacement.botId, first.botId)
@@ -255,7 +263,7 @@ test('Vault permissions follow the verified bot instance across chats and ignore
   }
 })
 
-test('Every verified harness can sign in and continue through the same Vault CLI', async () => {
+test('Harnesses with native shell proof can sign in and continue through the same Vault CLI', async () => {
   const drivers = ['codex', 'claude', 'cursor', 'opencode', 'pi']
   const h = await createGuardHarness(Object.fromEntries(drivers.map(driverId => [driverId, {
     driverId, busy: true, nativeSessionId: driverId, activeTurnId: 'turn',
@@ -283,7 +291,7 @@ test('Every verified harness can sign in and continue through the same Vault CLI
           env.NOOP_ORCH_CALL = grant.command.split('\n')[0].split('=')[1]
         }
         const { stdout } = await h.cli(handle, env, 'vault', ...args, '--json')
-        assert.equal(JSON.parse(stdout).result.agent.id, 'chat:' + driver + ':' + driver)
+        assert.equal(JSON.parse(stdout).result.agent.id, 'chat:' + driver)
       }
     }
   } finally {
@@ -673,7 +681,7 @@ test('opencode: OPENCODE_SESSION_ID must be the main session and a noop-orch bas
   }
 })
 
-test('harnesses without a native proof (ACP, unknown) stay read-only', async () => {
+test('shells without native proof remain read-only even when the chat has a Noop Vault tool', async () => {
   const h = await createGuardHarness({
     acp: { busy: true, driverId: 'copilot', activeTurnId: 'turn-1' },
     unknown: { busy: true, driverId: null, activeTurnId: 'turn-1' },

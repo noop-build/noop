@@ -11,6 +11,7 @@ import type {
 import type {
   AgentProtocolEvent,
   AgentThread,
+  OpenVaultTurn,
   SessionMcpResolver,
 } from '@noop-build/agent-runtime-contracts' with { 'resolution-mode': 'import' }
 import { isAgentHarnessId } from '@noop-build/unified-agent-runtime/catalog'
@@ -64,7 +65,7 @@ export type StartRuntimeHost = (input: {
   config: AppServerRuntimeConfig
   stateDirectory: string
   /** The noop-orch bridge every agent session gets (its URL, token, shim and skills dirs). */
-  orchestrationBridge: { url: string; token: string; binDir: string; skillsDir: string }
+  orchestrationBridge: { url: string; token: string; binDir: string; skillsDir: string; openVaultTurn?: OpenVaultTurn }
   approvalRulesFile: string
   /** The host MCP servers for each agent session. */
   resolveSessionMcpServers: SessionMcpResolver
@@ -417,7 +418,10 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
       host = await startRuntimeHost({
         config: await aiMemory.apply(runtimeConfig),
         stateDirectory,
-        orchestrationBridge: orchestration.bridgeConfig(),
+        orchestrationBridge: {
+          ...orchestration.bridgeConfig(),
+          openVaultTurn: owner => desktop && !desktop.closed ? orchestration.coordinator.openVaultTurn(owner) : undefined,
+        },
         approvalRulesFile: approvalRulesFilePath(home.root),
         resolveSessionMcpServers,
       })

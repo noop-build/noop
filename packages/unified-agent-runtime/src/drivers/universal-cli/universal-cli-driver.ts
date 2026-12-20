@@ -23,6 +23,7 @@ import type {
   DriverDescriptor,
   InterruptAgentSession,
   JsonValue,
+  OpenVaultTurn,
   ResumeAgentSession,
   SessionMcpResolver,
   SessionMcpServer,
@@ -37,6 +38,7 @@ import {
 } from '@noop-build/agent-runtime-contracts'
 
 import { sessionInstructionsPart } from '../../driver-router.js'
+import { vaultReply } from '../../vault-turn.js'
 
 /**
  * Every Cursor model step re-reads the whole conversation, so round trips cost
@@ -50,6 +52,7 @@ const CURSOR_EFFICIENCY_RULES = [
 
 export type UniversalCliAgentSpec = {
   driverId: string
+  openVaultTurn?: OpenVaultTurn
   binary: string
   binarySha256?: string
   accountRef?: string
@@ -347,9 +350,14 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
         ? await this.#spec.resolveSessionMcpServers({ harnessId: 'cursor', workspaceRoot: session.workspaceRoot })
         : []
     const mcpPlugin = mcpServers.length > 0 ? await writeCursorMcpPlugin(mcpServers) : null
+    const driverId = this.#spec.driverId
+    const vault = driverId === 'cursor' ? undefined : vaultReply(
+      this.#spec.openVaultTurn?.({ sessionId: session.sessionId, turnId, driverId })
+    )
+    const input = vault ? prompt + '\n\n' + vault.instructions : prompt
     const invocation = buildCliInvocation(
       this.#spec.driverId,
-      prompt,
+      input,
       model,
       this.#spec.customArgs,
       session.nativeSessionId,
@@ -381,7 +389,7 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
     session.activeChild = child
     session.activeNativeSessionId = null
     if (invocation.stdinPrompt) {
-      child.stdin?.write(`${prompt}\n`)
+      child.stdin?.write(`${input}\n`)
     }
     child.stdin?.end()
 
@@ -409,7 +417,7 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
       return messageItemId
     }
 
-    const appendText = (delta: string) => {
+    const publish = (delta: string) => {
       if (!delta) return
       const id = ensureMessage()
       const current = this.#items.get(id)
@@ -424,7 +432,9 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
       }
     }
 
+    const appendText = (delta: string) => publish(vault ? vault.write(delta) : delta)
     const closeMessage = (status: 'completed' | 'interrupted') => {
+      if (vault) publish(vault.flush())
       if (!messageItemId) return
       const current = this.#items.get(messageItemId)
       if (current && current.status === 'inProgress') {
@@ -451,6 +461,10 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
         }
         try {
           const event = JSON.parse(trimmed) as Record<string, unknown>
+          if (vault && !event.type && trimmed.startsWith('{"noop_vault_')) {
+            appendText(trimmed)
+            return
+          }
           if (
             this.#spec.driverId === 'cursor' &&
             event.type === 'system' &&
@@ -491,8 +505,15 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
       })
     })
 
-    child.once('close', (code, signal) => {
+    child.once('close', async (code, signal) => {
       if (session.activeChild !== child) return
+      if (vault && code === 0 && !session.interrupted && this.#sessions.get(session.sessionId) === session) {
+        const result = await vault.finish()
+        if (this.#sessions.get(session.sessionId) !== session) return
+        if (result && !session.interrupted) {
+          return this.#runTurnProcess(session, turnId, startedAt, prompt + '\n\n' + result, turnModelRef)
+        }
+      }
       session.activeChild = null
       const status = session.interrupted
         ? 'interrupted'

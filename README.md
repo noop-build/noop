@@ -92,10 +92,13 @@ a cheap model.
   contacts and env secrets on this device. Local agents can search item
   names, hints, websites and the last four digits of a card. Keep private
   information out of names and hints. Only verified main agents can use items.
-  Noop verifies Codex, Claude Code, Cursor, Pi and OpenCode. Other harnesses
-  and subagents can search the catalog but cannot sign in or use a signed-in tab.
+  Noop identifies the active chat and its bot across all local harnesses.
+  Codex, Claude Code, Cursor, Pi and OpenCode use verified shell calls.
+  Other harnesses use a Noop Vault tool bound to the current turn.
+  A shell without proof of the main agent can only search the catalog.
   Choose **Allow once** for the current request or **Always allow** for future
-  requests by the same bot on the same harness, including in new chats.
+  requests by the same bot, including in new chats and after switching harnesses.
+  Noop asks again before extending a previous single-harness grant to the whole bot.
   Without a bot, access stays in the current chat. Revoke an agent in the
   item's Vault entry. **Payment cards always require approval for each fill.**
 
@@ -103,7 +106,7 @@ a cheap model.
   Changing the site, username or password clears access. With either approval,
   Noop submits a recognized sign-in form in the active Noop Browser tab. The
   form must use HTTPS POST to the same origin. The initiating chat can
-  continue in the same tab on that site using `noop-orch vault browser`.
+  continue in the same tab on that site using the Vault browser action.
   Revoking access stops automation in that tab. It does not sign you out of
   the site. You handle additional verification and unsupported forms.
 

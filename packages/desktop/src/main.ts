@@ -1,6 +1,7 @@
 import path from 'node:path'
 import os from 'node:os'
 import { createHash, randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { mkdir, readFile } from 'node:fs/promises'
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
@@ -106,6 +107,8 @@ import {
   listDesktopLoginBrowsers,
   openUrlInLoginBrowser
 } from './core/login-browsers'
+import { NativeUiLauncher, resolveNativeUiBin } from './core/native-ui-launcher'
+import { NativeUiBridge, captureIpcHandlers, forwardSends, nativeUiBridgeSocketPath } from './core/native-ui-bridge'
 import { resolveNoopHome, type NoopHome } from './core/noop-home'
 import {
   DESKTOP_RENDERER_BASE_URL,
@@ -498,6 +501,82 @@ function publishAppearance(status?: DesktopAppearanceStatus) {
     'desktop:appearance-changed',
     status ?? appearanceController.status()
   )
+}
+
+// The native UI reaches main through the renderer's own IPC handlers (recorded as they are
+// registered) and hears the main window's renderer events; the bridge allows only its channels.
+const nativeUiIpcHandlers = captureIpcHandlers(ipcMain)
+const nativeUiBridge = new NativeUiBridge({
+  socketPath: () => nativeUiBridgeSocketPath(requireNoopHome().run.appServerSocket),
+  invoke: (channel, args) => {
+    const handler = nativeUiIpcHandlers.get(channel)
+    if (!handler) throw new Error(`${channel} is not registered.`)
+    if (!mainWindow || mainWindow.isDestroyed()) throw new Error('Desktop window is not ready.')
+    // As if the hidden main window's renderer asked.
+    return handler({ sender: mainWindow.webContents, senderFrame: mainWindow.webContents.mainFrame }, ...args)
+  },
+})
+app.on('web-contents-created', (_event, contents) => {
+  if (contents.getType() === 'window') forwardSends(contents, (channel, payload) => nativeUiBridge.notify(channel, payload))
+})
+
+// Experimental native UI: while it runs, Desktop keeps its window hidden but
+// keeps running (it owns the daemon, vault and accounts).
+const nativeUi = new NativeUiLauncher({
+  bin: () => resolveNativeUiBin(),
+  exists: existsSync,
+  spawn: (bin, args) => spawn(bin, args, { stdio: 'inherit' }),
+  ...(process.platform === 'win32' ? {} : { bridge: nativeUiBridge }),
+  onExit: (exit) => {
+    const controller = appearanceController
+    void controller
+      ?.runExclusive(async () => {
+        await controller.reloadTheme()
+        publishAppearance(
+          exit === 'switch-to-classic' ? await controller.setNativeUi(false) : controller.status()
+        )
+      })
+      .catch((error) => console.error('[native-ui] could not sync appearance', error))
+    if (exit === 'crashed') console.error('[native-ui] Native UI exited unexpectedly')
+    showMainWindow()
+  },
+})
+// The startup launch waits for the daemon; until then the window stays hidden.
+let nativeUiStartPending = false
+
+function nativeUiOwnsScreen() {
+  return nativeUi.running() || nativeUiStartPending
+}
+
+function showMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createMainWindow()
+    return
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
+  mainWindow.focus()
+}
+
+/** At launch with the switch on: open the native client once the daemon answers. */
+async function startNativeUiAtLaunch() {
+  try {
+    if (!appServerConnection) throw new Error('App Server connection is not ready.')
+    await appServerConnection.client()
+    const started = nativeUi.start(requireNoopHome().run.appServerSocket)
+    if (!started.ok) {
+      console.error(`[native-ui] ${started.error}`)
+      const controller = appearanceController
+      if (controller) {
+        await controller.runExclusive(async () => publishAppearance(await controller.setNativeUi(false)))
+      }
+    }
+  } catch (error) {
+    console.error('[native-ui] could not start', error)
+  } finally {
+    nativeUiStartPending = false
+    if (!nativeUi.running()) showMainWindow()
+  }
 }
 
 function publishLocalAgents(snapshot = publicLocalAgentSnapshot()) {
@@ -2120,7 +2199,7 @@ function createMainWindow() {
     height: 820,
     minWidth: 980,
     minHeight: 680,
-    show: desktopWindowPresentation.showOnCreate,
+    show: desktopWindowPresentation.showOnCreate && !nativeUiOwnsScreen(),
     backgroundColor: windowBackgroundForTheme(theme),
     // macOS: no separate title bar; traffic lights float over the content.
     // Gated because any non-default titleBarStyle makes the window frameless
@@ -2248,7 +2327,7 @@ function registerDeepLinkHandling() {
       void maybeConsumeProtocolUrl(deepLink)
     }
 
-    if (desktopWindowPresentation.background) {
+    if (desktopWindowPresentation.background || nativeUiOwnsScreen()) {
       return
     }
 
@@ -2672,6 +2751,33 @@ function registerIpcHandlers() {
         // The daemon reads the file at each recruit, so nothing restarts.
         const status = await controller.setWorkerWorktrees(enabled)
         publishAppearance(status)
+        return status
+      })
+    }
+  )
+  ipcMain.handle(
+    'desktop:set-native-ui',
+    async (event, enabled: unknown) => {
+      assertTrustedSender(event)
+      if (typeof enabled !== 'boolean') throw new Error('Native UI switch is invalid.')
+      const controller = appearanceController
+      if (!controller) throw new Error('Desktop appearance is not ready.')
+      return await controller.runExclusive(async () => {
+        if (!enabled) {
+          nativeUi.stop()
+          const status = await controller.setNativeUi(false)
+          publishAppearance(status)
+          showMainWindow()
+          return status
+        }
+        const started = nativeUi.start(requireNoopHome().run.appServerSocket)
+        if (!started.ok) {
+          if (controller.status().nativeUi) publishAppearance(await controller.setNativeUi(false))
+          throw new Error(started.error)
+        }
+        const status = await controller.setNativeUi(true)
+        publishAppearance(status)
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.hide()
         return status
       })
     }
@@ -4001,7 +4107,9 @@ async function bootstrap() {
         : undefined
   })
   registerIpcHandlers()
+  nativeUiStartPending = initialAppearance.nativeUi && !desktopWindowPresentation.background
   createMainWindow()
+  if (nativeUiStartPending) void startNativeUiAtLaunch()
   if (nativeAuth) {
     let vaultOwner = nativeAuth.getStatus().user?.id
     nativeAuth.onStatusChange((status) => {
@@ -4035,6 +4143,7 @@ async function bootstrap() {
   }
 
   app.on('activate', () => {
+    if (nativeUiOwnsScreen()) return
     if (BrowserWindow.getAllWindows().length === 0) {
       createMainWindow()
     }
@@ -4080,6 +4189,7 @@ app.on('before-quit', (event) => {
   desktopUpdater?.stop()
   nativeAuth?.stopServiceAvailabilityMonitor()
   stopFileAccessPromptWatch?.()
+  nativeUi.stop()
   if (quitAfterRuntimeStop) return
 
   event.preventDefault()

@@ -43,6 +43,7 @@ const APPEARANCE_DEFAULT: DesktopAppearanceStatus = {
   managedAgentIds: ['codex', 'opencode'],
   memoryEnabled: false,
   workerWorktrees: true,
+  nativeUi: false,
   memoryWarning: null,
 }
 const LOCAL_AGENTS_DEFAULT: DesktopLocalAgentSnapshot = {

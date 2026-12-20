@@ -51,6 +51,41 @@ test('the binary comes from the submodule build in dev and from the app resource
   )
 })
 
+test('on Windows the binary is ai-memory.exe, in dev and when packaged', () => {
+  const resourcesPath = path.join('C:', 'Program Files', 'Noop', 'resources')
+  const repoRoot = path.join('C:', 'src', 'noop-desktop')
+  assert.equal(
+    aiMemoryBinaryPath({ packaged: false, resourcesPath, repoRoot, platform: 'win32' }),
+    path.join(repoRoot, 'vendor', 'ai-memory', 'target', 'release', 'ai-memory.exe')
+  )
+  assert.equal(
+    aiMemoryBinaryPath({ packaged: true, resourcesPath, repoRoot, platform: 'win32' }),
+    path.join(resourcesPath, 'ai-memory', 'ai-memory.exe')
+  )
+  assert.equal(
+    aiMemoryBinaryPath({ packaged: true, resourcesPath, repoRoot, platform: 'linux' }),
+    path.join(resourcesPath, 'ai-memory', 'ai-memory')
+  )
+})
+
+test('on Windows the dev install copies ai-memory.exe and reads the stamp the build script writes next to it', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'noop-ai-memory-install-win-'))
+  try {
+    const repoRoot = path.join(root, 'repo')
+    const release = path.join(repoRoot, 'vendor', 'ai-memory', 'target', 'release')
+    await mkdir(release, { recursive: true })
+    await mkdir(path.join(repoRoot, 'vendor', 'ai-memory', 'hooks'), { recursive: true })
+    await writeFile(path.join(release, 'ai-memory.exe'), 'v1')
+    await writeFile(path.join(release, 'ai-memory.exe.noop-commit'), 'aaa\n')
+    const targetDir = path.join(root, 'install')
+    const binary = await installAiMemoryDevBuild({ repoRoot, targetDir, platform: 'win32' })
+    assert.equal(binary, path.join(targetDir, 'ai-memory.exe'))
+    assert.equal(await readFile(binary, 'utf8'), 'v1')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test('memory hooks and MCP entry are the ones ai-memory setup writes, as Claude launch options and Codex -c values', () => {
   const binary = "/Users/me/Library/Application Support/Noop/ai-memory/ai-memory"
   const command = (event: string, agent: string) =>

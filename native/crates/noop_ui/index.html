@@ -1,0 +1,15 @@
+<!doctype html>
+<!--
+  Trunk build entry only. It produces noop_native.js + noop_native_bg.wasm; the page that
+  embeds the native UI imports noop_native.js, awaits its default export (init), and calls
+  mount(host) with a NoopNativeHost (web/noop-native-host.d.ts).
+-->
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>Noop (native, experimental)</title>
+        <link data-trunk rel="rust" data-bin="noop_native" data-bindgen-target="web"
+              data-cargo-profile-release="wasm-release" data-wasm-opt="z" />
+    </head>
+    <body></body>
+</html>

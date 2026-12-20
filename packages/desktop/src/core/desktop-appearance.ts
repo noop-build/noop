@@ -20,6 +20,8 @@ export type DesktopAppearanceStatus = {
   memoryEnabled: boolean
   /** A member recruited with `noop-orch recruit --repo` gets its own git worktree; off: it works in the folder itself. */
   workerWorktrees: boolean
+  /** Experimental: Desktop opens the native (Rust/GPUI) client on this profile and hides its own window. */
+  nativeUi: boolean
   /** What is wrong with memory right now (server down, no model provider); runtime only, never persisted. */
   memoryWarning: string | null
 }
@@ -57,6 +59,7 @@ export class DesktopAppearanceController {
       managedAgentIds: [...SUPPORTED_MANAGED_AGENT_IDS],
       memoryEnabled: false,
       workerWorktrees: true,
+      nativeUi: false,
       memoryWarning: null,
     }
     return this.#status
@@ -76,6 +79,13 @@ export class DesktopAppearanceController {
       () => undefined
     )
     return result
+  }
+
+  /** Picks up the theme the native UI wrote to the file while it ran. */
+  async reloadTheme(): Promise<DesktopAppearanceStatus> {
+    const stored = await readStoredAppearance(this.#filePath)
+    if (stored) this.#status = { ...this.status(), theme: stored.theme }
+    return this.status()
   }
 
   async setTheme(theme: DesktopThemeId): Promise<DesktopAppearanceStatus> {
@@ -112,6 +122,13 @@ export class DesktopAppearanceController {
     return next
   }
 
+  async setNativeUi(nativeUi: boolean): Promise<DesktopAppearanceStatus> {
+    const next = { ...this.status(), nativeUi }
+    await this.#persist(next)
+    this.#status = next
+    return next
+  }
+
   async completeTour(): Promise<DesktopAppearanceStatus> {
     const current = this.status()
     if (current.tourCompleted) return current
@@ -139,6 +156,7 @@ export class DesktopAppearanceController {
       managedAgentIds: normalizeManagedAgentIds(input.managedAgentIds),
       memoryEnabled: input.memoryEnabled,
       workerWorktrees: this.#status?.workerWorktrees ?? true,
+      nativeUi: this.#status?.nativeUi ?? false,
       memoryWarning: this.#status?.memoryWarning ?? null,
     }
     await this.#persist(next)
@@ -158,6 +176,7 @@ export class DesktopAppearanceController {
         managedAgentIds: status.managedAgentIds,
         memoryEnabled: status.memoryEnabled,
         workerWorktrees: status.workerWorktrees,
+        nativeUi: status.nativeUi,
       })}\n`,
       { encoding: 'utf8', mode: 0o600 }
     )
@@ -205,6 +224,7 @@ async function readStoredAppearance(
     managedAgentIds?: unknown
     memoryEnabled?: unknown
     workerWorktrees?: unknown
+    nativeUi?: unknown
   }
   if (
     parsed.version !== 1 ||
@@ -224,6 +244,7 @@ async function readStoredAppearance(
     memoryEnabled: parsed.memoryEnabled === true,
     // Absent means on.
     workerWorktrees: parsed.workerWorktrees !== false,
+    nativeUi: parsed.nativeUi === true,
     memoryWarning: null,
   }
 }

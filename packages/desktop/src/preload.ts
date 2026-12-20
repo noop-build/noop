@@ -87,6 +87,11 @@ const noopDesktopApi: NoopDesktopApi = {
         'desktop:set-worker-worktrees',
         enabled
       ) as Promise<DesktopAppearanceStatus>,
+    setNativeUi: (enabled) =>
+      ipcRenderer.invoke(
+        'desktop:set-native-ui',
+        enabled
+      ) as Promise<DesktopAppearanceStatus>,
     onChange: (listener: (status: DesktopAppearanceStatus) => void) => {
       const wrapped = (
         _event: Electron.IpcRendererEvent,

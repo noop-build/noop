@@ -17,6 +17,7 @@ import {
 import type {
   AiMemoryEnv,
   CodexAccountKind,
+  OpenVaultTurn,
   ResolvedAgentDriver,
   SessionMcpResolver,
 } from '@noop-build/agent-runtime-contracts'
@@ -103,6 +104,7 @@ export type CreateUnifiedAgentRuntimeInput = {
   drivers: readonly UnifiedAgentDriverSpec[]
   /** Shared environment variables injected into every driver (e.g. orchestration bridge URL/token or cloud sandbox metadata). */
   sharedEnvironment?: Record<string, string>
+  openVaultTurn?: OpenVaultTurn
   /** The host's MCP servers for each session; every driver calls it when a session starts. */
   resolveSessionMcpServers?: SessionMcpResolver
 }
@@ -179,6 +181,7 @@ export function createUnifiedAgentRuntime(
   }
 
   const sharedEnv = input.sharedEnvironment ?? {}
+  const openVaultTurn = input.openVaultTurn
   const sessionMcp = input.resolveSessionMcpServers
     ? { resolveSessionMcpServers: input.resolveSessionMcpServers }
     : {}
@@ -190,6 +193,7 @@ export function createUnifiedAgentRuntime(
     .map((entry) => ({
       ...entry.spec,
       ...sessionMcp,
+      openVaultTurn,
       environment: {
         ...sharedEnv,
         ...(entry.spec.environment ?? {}),
@@ -206,6 +210,7 @@ export function createUnifiedAgentRuntime(
       const mergedSpec: UniversalCliAgentSpec = {
         ...entry.spec,
         ...sessionMcp,
+        openVaultTurn,
         environment: {
           ...sharedEnv,
           ...(entry.spec.environment ?? {}),
@@ -302,6 +307,7 @@ export function createUnifiedAgentRuntime(
       configuration: {
         ...hermesCfg,
         ...sessionMcp,
+        openVaultTurn,
         environment: {
           ...sharedEnv,
           ...(hermesCfg.environment ?? {}),

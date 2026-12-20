@@ -11,7 +11,7 @@ import { VaultStore, type VaultFill } from './vault'
 import { parseVaultTotp } from './vault-totp'
 import { VaultPasskeyBrowser } from './vault-passkey'
 
-const reports = { id: 'bot:reports:one:codex', label: 'Reports · Codex' }
+const reports = { id: 'bot:reports:one', label: 'Reports (Bot)' }
 
 // A reversible marker for checking the storage boundary without using a real OS keyring.
 const storage = {
@@ -355,7 +355,7 @@ test('Vault sends a key only to its approved API and withholds echoed keys and e
   const secret = 'demo-private-key'
   const [item] = await store.save({ kind: 'env', label: 'DEMO_API_KEY', hint: '', secret })
   const origin = 'https://api.example.test'
-  const agent = { id: 'chat:one:codex', label: 'Codex · chat one' }
+  const agent = { id: 'chat:one', label: 'chat one' }
   const request = { action: 'request' as const, caller: 'chat one', agent, id: item.id, method: 'GET', path: '/v1/models' }
   const calls: Request[] = []
   let reply = Response.json({ models: ['example'] }, { headers: { 'X-Debug': secret } })
@@ -429,7 +429,7 @@ test('Always allow survives reopening, stays with one agent and key, and is revo
   assert.ok(saved.kind === 'env')
   assert.deepEqual(saved.allowedAgents, [agent])
   const search = await reopened.request({ action: 'search', query: 'REPORT_KEY' }, access)
-  assert.doesNotMatch(JSON.stringify(search), /allowedAgents|Reports · Codex/)
+  assert.doesNotMatch(JSON.stringify(search), /allowedAgents|Reports \(Bot\)/)
   await reopened.save({ ...item, hint: 'Reports only' })
   decision = 'deny'
   await reopened.request({ ...request, caller: 'chat two', method: 'POST', path: '/export', body: '{}' }, access)

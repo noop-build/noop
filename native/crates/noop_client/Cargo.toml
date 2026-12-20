@@ -1,0 +1,19 @@
+[package]
+name = "noop_client"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+async-channel.workspace = true
+serde.workspace = true
+# `preserve_order`: rewriting Desktop's appearance file keeps its keys in their order.
+serde_json = { workspace = true, features = ["preserve_order"] }
+regex = "1"
+web-time = "1"
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+sha2 = "0.10"
+futures-lite = "2"

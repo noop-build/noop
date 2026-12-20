@@ -147,7 +147,7 @@ function VaultPanel({ busy, setBusy }: { busy: boolean; setBusy(value: boolean):
           : kind === 'login' ? 'Allow an agent to sign in once or always on this site. Passwords and TOTP codes have separate permissions.'
           : kind === 'passkey' ? 'Save the sign-in page for an existing system passkey. Verify in a separate Chrome window and the agent will continue there. Close the window to end access.'
           : kind === 'contact' ? 'Allow an agent to read specific fields once or always. Other fields still need your approval.'
-          : 'Agents can search names, hints, sites and card endings. You control access to contact details, form fills and APIs.'}
+          : 'Agents can search names, hints, sites and card endings. Always allow follows a bot across chats and harnesses. In a chat without a bot, permission stays in that chat.'}
       </Dialog.Description>
       {error && <p className="mx-5 mb-3 text-xs text-destructive" role="alert">{error}</p>}
       {kind ? (

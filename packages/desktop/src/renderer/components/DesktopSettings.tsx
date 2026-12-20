@@ -254,6 +254,7 @@ export function DesktopSettings({
               </ToggleGroupItem>
             </ToggleGroup>
           </SettingRow>
+          <NativeUiSettingRow enabled={appearance.nativeUi} />
         </SettingsSection>
 
         <SettingsSection
@@ -606,6 +607,31 @@ function WorkerWorktreesSettingRow({ enabled }: { enabled: boolean }) {
         {error ? <span className="text-[11px] text-destructive">{error}</span> : null}
       </div>
       <LocalAgentSwitch checked={enabled} label="Worktrees for repository work" onChange={() => void toggle()} />
+    </SettingRow>
+  )
+}
+
+/** Experimental: opens the native (Rust/GPUI) client and hides this window. */
+function NativeUiSettingRow({ enabled }: { enabled: boolean }) {
+  const [error, setError] = useState<string | null>(null)
+  const toggle = async () => {
+    setError(null)
+    try {
+      await window.noopDesktop.appearance.setNativeUi(!enabled)
+    } catch (caught) {
+      setError(ipcErrorMessage(caught, 'Could not change the native UI setting.'))
+    }
+  }
+  return (
+    <SettingRow testId="desktop-settings-native-ui">
+      <div className="grid gap-1">
+        <strong className="text-xs font-medium text-foreground">Native UI (experimental)</strong>
+        <span className="text-[11px] text-muted-foreground">
+          Opens the Rust/GPUI client on the same data in place of this window. It is incomplete and some features are missing.
+        </span>
+        {error ? <span className="text-[11px] text-destructive">{error}</span> : null}
+      </div>
+      <LocalAgentSwitch checked={enabled} label="Native UI (experimental)" onChange={() => void toggle()} />
     </SettingRow>
   )
 }

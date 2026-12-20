@@ -253,6 +253,15 @@ async function verifyComponentManifest({
   const localRuntime = requireObject(components.localRuntime, 'localRuntime')
   const resourcesDirectory = path.dirname(manifestPath)
   const asarPath = path.join(resourcesDirectory, 'app.asar')
+  // Memory runs this binary (aiMemoryBinaryPath); electron-builder copies it per platform.
+  const aiMemoryBinary = path.join(
+    resourcesDirectory,
+    'ai-memory',
+    contract.nodePlatform === 'win32' ? 'ai-memory.exe' : 'ai-memory'
+  )
+  if (!(await lstat(aiMemoryBinary).catch(() => null))?.isFile()) {
+    fail(`packaged resources are missing ${path.relative(releaseDirectory, aiMemoryBinary)}`)
+  }
   // Desktop starts the `noop app-server` daemon from this bundle.
   if (
     !listPackage(asarPath).some(

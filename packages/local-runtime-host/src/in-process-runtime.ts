@@ -32,6 +32,7 @@ import { cliStorageEnvironment, localClaudeHome } from '@noop-build/unified-agen
 import { createCodexAgentInputResolver } from './codex-agent-input-resolver.js'
 import type {
   LocalRuntimePrimaryDriverConfig,
+  LocalRuntimeHostConfig,
   LocalRuntimeUniversalDriverConfig,
 } from './index.js'
 
@@ -62,12 +63,7 @@ export async function createInProcessLocalRuntime(input: {
   shutdownTimeoutMs: number
   primaryDrivers: readonly LocalRuntimePrimaryDriverConfig[]
   universalDrivers: readonly LocalRuntimeUniversalDriverConfig[]
-  orchestrationBridge?: {
-    url: string
-    token: string
-    binDir: string
-    skillsDir: string
-  }
+  orchestrationBridge?: LocalRuntimeHostConfig['orchestrationBridge']
   projects: readonly InProcessLocalRuntimeProject[]
   resolveSessionMcpServers?: SessionMcpResolver
 }): Promise<InProcessLocalRuntime> {
@@ -89,6 +85,7 @@ export async function createInProcessLocalRuntime(input: {
   const resolvedDriver = createUnifiedAgentRuntime({
     drivers: driverSpecs,
     sharedEnvironment,
+    openVaultTurn: input.orchestrationBridge?.openVaultTurn,
     ...(input.resolveSessionMcpServers ? { resolveSessionMcpServers: input.resolveSessionMcpServers } : {}),
   })
 

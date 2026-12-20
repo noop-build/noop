@@ -282,7 +282,11 @@ export class VaultStore {
         checkUnchanged((await this.#serial(() => this.#read(file))).find(candidate => candidate.item.id === item.id))
         if (item.totpAllowedAgents?.some(grant => grant.id === agent.id)) return
       } else if (saved && (item.kind !== 'contact' || fields?.every(field => saved.fields?.includes(field)))) return
-      const decision = await access.confirm(message, `Requested by ${request.caller}\n\n${detail}`, canRemember)
+      const scopeNote = agent.id.startsWith('bot:')
+        ? 'Always allow applies to this bot in all its chats, even if you switch harnesses.'
+        : 'Always allow applies only to this chat.'
+      const decision = await access.confirm(message,
+        [`Requested by ${request.caller}`, canRemember && scopeNote, detail].filter(Boolean).join('\n\n'), canRemember)
       if (decision === 'always' && canRemember) {
         const grant = {
           ...agent,

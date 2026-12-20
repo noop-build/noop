@@ -7,6 +7,7 @@ import type {
   CanvasLineageRecord,
   CanvasLineageRelation,
   OrchestrationSnapshot,
+  OpenVaultTurn,
   Team,
   TeamMessage,
   TeamMessageKind,
@@ -51,6 +52,7 @@ import {
   CallNonceRegistry,
   classifyNoopOrchCommand,
   isMutatingCliCommand,
+  parseCliArgv,
   parseNativeIdentity,
   subagentDenial,
   withCallNonce,
@@ -808,6 +810,22 @@ export class DesktopOrchestrationCoordinator {
     return await this.#dispatchCli(command, input.args, callerFlags, input.cwd, verified)
   }
 
+  /** In-process only. The active driver supplies the owner, never an HTTP client or the model. */
+  readonly openVaultTurn: OpenVaultTurn = ({ sessionId, turnId, driverId }) => {
+    if (!isDesktopLocalAgentId(driverId)) return undefined
+    return async argv => {
+      const thread = await this.#requireHooks().readThread(sessionId)
+      if (!thread.busy || thread.activeTurnId !== turnId || thread.driverId !== driverId) {
+        throw new Error('This Vault request no longer belongs to the active chat.')
+      }
+      const { args, flags } = parseCliArgv(['vault', ...argv])
+      if (args.length !== 1 || flags.help || flags.from || flags.agent || flags.bot || flags.thread) {
+        throw new Error('Send only a Vault action and its arguments. Noop selects the caller.')
+      }
+      return this.#dispatchCli('vault', args, { ...flags, from: `thread:${sessionId}` }, null, thread)
+    }
+  }
+
   async #dispatchCli(
     command: string,
     args: string[],
@@ -859,17 +877,17 @@ export class DesktopOrchestrationCoordinator {
         const action = args[0]
         if (action === 'search') return vault({ action, query: requireFlag(flags, 'query') })
         const { botId, threadId } = this.#caller(flags)
-        const caller = botId ? `${botId} (chat ${threadId})` : `chat ${threadId}`
         const id = requireFlag(flags, 'id')
         const driver = verified?.driverId
         if (!driver || !isDesktopLocalAgentId(driver)) throw new Error('Vault access requires a verified main agent.')
         const harness = desktopLocalAgentCatalogEntry(driver).name
+        const caller = `${botId ? 'Bot ' + botId + ' · ' : ''}${harness} · chat ${threadId}`
         const bot = botId ? await this.#bots?.bots.get(botId) : null
         if (botId && !bot) throw new Error('The requesting bot no longer exists.')
-        // A deleted bot's slug can be reused. Its creation time belongs to the original instance.
+        // The harness is the current transport. A new bot reusing a deleted slug has a different creation time.
         const agent = bot
-          ? { id: `bot:${bot.botId}:${bot.createdAt}:${driver}`, label: `${bot.name} · ${harness} (all bot chats)` }
-          : { id: `chat:${threadId}:${driver}`, label: `${harness} · chat ${threadId}` }
+          ? { id: `bot:${bot.botId}:${bot.createdAt}`, label: `${bot.name} (Bot)` }
+          : { id: `chat:${threadId}`, label: `chat ${threadId}` }
         if (action === 'contact') {
           return vault({ action, caller, agent, id, fields: requireFlag(flags, 'fields').split(',').map(field => field.trim()) })
         }

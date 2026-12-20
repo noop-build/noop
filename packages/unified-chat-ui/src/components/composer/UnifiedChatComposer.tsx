@@ -16,7 +16,6 @@ import {
 } from 'react'
 import {
   ArrowUp,
-  Box,
   CornerDownRight,
   FileText,
   ListEnd,
@@ -75,6 +74,18 @@ import {
   useSteerChordPreview,
 } from './useSteerChordPreview'
 import { cn } from '../../lib/utils'
+
+const skillAccent = 'text-[var(--chat-accent,var(--color-primary))]'
+
+function SkillIcon({ className }: { className: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 11 16" fill="currentColor" className={className}>
+      <path d="M1 14.25V6a4.5 4.5 0 0 1 9 0v.75H7.25V6a1.75 1.75 0 0 0-3.5 0v8.25a.75.75 0 0 1-.75.75H1.75a.75.75 0 0 1-.75-.75Z" />
+      <rect x="7.25" y="8.25" width="2.75" height="2.5" rx=".65" opacity=".8" />
+      <rect x="7.25" y="12.25" width="2.75" height="2.75" rx=".65" opacity=".55" />
+    </svg>
+  )
+}
 
 export type UnifiedChatComposerSubmitPayload = {
   text: string
@@ -1425,11 +1436,15 @@ export const UnifiedChatComposer = forwardRef<
                 className={cn(
                   'flex w-full cursor-pointer rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors',
                   'skill' in item ? 'items-center gap-2' : 'items-baseline justify-between gap-3',
-                  active ? 'bg-accent text-foreground' : 'hover:bg-accent/60'
+                  'skill' in item
+                    ? active
+                      ? 'bg-[color-mix(in_srgb,var(--chat-accent,var(--color-primary))_14%,transparent)]'
+                      : 'hover:bg-[color-mix(in_srgb,var(--chat-accent,var(--color-primary))_8%,transparent)]'
+                    : active ? 'bg-accent text-foreground' : 'hover:bg-accent/60'
                 )}
               >
                 {'skill' in item ? (
-                  <Box aria-hidden="true" className="size-3.5 shrink-0 text-[light-dark(#055cb6,#91c5ff)]" />
+                  <SkillIcon className={cn('size-3.5 shrink-0', skillAccent)} />
                 ) : null}
                 <span className={cn('min-w-0 truncate font-medium', 'slashCommand' in item && 'font-mono')}>
                   {item.label}
@@ -1575,10 +1590,14 @@ export const UnifiedChatComposer = forwardRef<
               {skillReferences.map(({ start, end }, index) => (
                 <span key={start}>
                   {draft.slice(skillReferences[index - 1]?.end ?? 0, start)}
-                  <span data-skill-token="" className="text-[light-dark(#055cb6,#91c5ff)]">
+                  <span data-skill-token="" className={skillAccent}>
+                    {/* Keep the icon within the sigil's width to preserve the space before it. */}
                     <span className="relative text-transparent">
                       $
-                      <Box className="absolute top-1/2 right-px size-[.9em] -translate-y-1/2 text-[light-dark(#055cb6,#91c5ff)]" />
+                      <SkillIcon className={cn(
+                        'absolute inset-x-0 top-1/2 h-[1.1em] w-full -translate-y-1/2 pr-px',
+                        skillAccent
+                      )} />
                     </span>
                     {draft.slice(start + 1, end)}
                   </span>

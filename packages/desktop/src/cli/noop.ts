@@ -1375,6 +1375,7 @@ function updatePatch(flags: BotFlags): UpdateBotPatch {
 async function readStdin() {
   if (process.stdin.isTTY) throw new CliUsageError('No prompt provided.')
   let text = ''
-  for await (const chunk of process.stdin) text += chunk.toString('utf8')
+  process.stdin.setEncoding('utf8')
+  for await (const chunk of process.stdin) text += chunk
   return text
 }

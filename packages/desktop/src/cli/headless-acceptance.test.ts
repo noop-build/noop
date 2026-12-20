@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, open, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
@@ -146,18 +146,21 @@ after(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
-function noop(args: string[], options: { noopHome?: string; stdin?: string; onSpawn?: (child: ReturnType<typeof spawn>) => void } = {}) {
+function noop(args: string[], options: { noopHome?: string; stdin?: string | number; onSpawn?: (child: ReturnType<typeof spawn>) => void } = {}) {
   return new Promise<CliRun>((resolve, reject) => {
     const started = Date.now()
-    const child = spawn(process.execPath, [CLI, ...args], { env: options.noopHome ? { ...env, NOOP_HOME: options.noopHome } : env, cwd: root, stdio: ['pipe', 'pipe', 'pipe'] })
+    const child = spawn(process.execPath, [CLI, ...args], {
+      env: options.noopHome ? { ...env, NOOP_HOME: options.noopHome } : env,
+      cwd: root,
+      stdio: [typeof options.stdin === 'number' ? options.stdin : 'pipe', 'pipe', 'pipe'],
+    })
     let stdout = ''
     let stderr = ''
     child.stdout.on('data', (chunk) => (stdout += chunk))
     child.stderr.on('data', (chunk) => (stderr += chunk))
     child.once('error', reject)
     child.once('close', (code, signal) => resolve({ code, signal, stdout, stderr, ms: Date.now() - started }))
-    if (options.stdin !== undefined) child.stdin.end(options.stdin)
-    else child.stdin.end()
+    child.stdin?.end(typeof options.stdin === 'string' ? options.stdin : undefined)
     options.onSpawn?.(child)
   })
 }
@@ -369,11 +372,18 @@ test('exec --output-schema: stdout is only the JSON value, with one repair turn,
   assert.match(badSchema.stderr, /must be a JSON object/)
 })
 
-test('exec: prompt from stdin', async () => {
-  const run = await noop(['exec', '--bot', 'Writer'], { stdin: 'Collect the meeting action items\n' })
+test('exec: preserves UTF-8 prompt text across stdin chunks', async () => {
+  // The first 64 KiB read ends after the first byte of the Han character.
+  const prefix = 'a'.repeat(64 * 1024 - 1)
+  const prompt = `${prefix}核对战报。\n`
+  const file = path.join(root, 'prompt.txt')
+  await writeFile(file, prompt)
+  const stdin = await open(file)
+  const run = await noop(['exec', '--agent', 'cursor', '-'], { stdin: stdin.fd }).finally(() => stdin.close())
   assert.equal(run.code, 0, run.stderr)
   assert.equal(run.stdout, 'Wrote NOTES.md with the summary.\n')
-  assert.ok((await entries()).some((entry) => entry.kind === 'task' && entry.prompt.includes('Collect the meeting action items')))
+  const received = (await entries()).at(-1)?.prompt
+  assert.ok(received === prompt, `Prompt changed near the stdin read boundary: ${JSON.stringify(received?.slice(prefix.length - 1))}`)
 })
 
 test('exec: usage and turn failures exit non-zero', async () => {

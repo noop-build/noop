@@ -7,7 +7,9 @@ import { createInterface } from 'node:readline'
 let initialized = false
 const send = (message) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`)
 
-createInterface({ input: process.stdin }).on('line', (line) => {
+const input = createInterface({ input: process.stdin })
+if (process.argv.includes('--slow-exit')) input.on('close', () => setTimeout(() => {}, 150))
+input.on('line', (line) => {
   const message = JSON.parse(line)
   if (message.id === undefined || message.method === undefined) return
   const { id, method, params } = message

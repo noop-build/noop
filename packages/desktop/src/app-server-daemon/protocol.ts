@@ -94,6 +94,7 @@ export type AppServerDaemonStatus = {
   version: string
   runtime: AppServerRuntimeState
   connections: number
+  draining: boolean
 }
 
 export type BotsSnapshot = BotListResult & { threadBots: Record<string, string> }

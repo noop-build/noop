@@ -5,6 +5,7 @@ import { chmod, mkdir, mkdtemp, realpath, rm, stat, utimes, writeFile } from 'no
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
 import type { LocalInProcessClient } from '@noop-build/local-runtime-host' with { 'resolution-mode': 'import' }
 import { resolveNoopHome } from '../core/noop-home'
 import { projectIdForRoot } from '../core/project-id'
@@ -132,6 +133,97 @@ test('daemon/shutdown stops the daemon and removes its socket', async () => {
     await client.request('daemon/shutdown', {})
     await daemon.closed
     await assert.rejects(stat(home.run.appServerSocket), /ENOENT/)
+  })
+})
+
+test('a new client waits for the daemon to drain before starting its replacement', { timeout: 6_000 }, async () => {
+  await withHome(async (home) => {
+    let finishDrain!: () => void
+    const drain = new Promise<void>(resolve => { finishDrain = resolve })
+    let startedDraining!: () => void
+    const draining = new Promise<void>(resolve => { startedDraining = resolve })
+    const runtime = fakeRuntime({ shutdown: async () => { startedDraining(); await drain } })
+    const daemon = await startAppServerDaemon({ home, startRuntimeHost: runtime.start })
+    let drained = false
+    void daemon.closed.then(() => { drained = true })
+    const client = await AppServerClient.connect(daemon.socketPath)
+    let replacement: Promise<AppServerClient> | undefined
+    try {
+      await client.request('runtime/configure', { config: runtimeConfig() })
+      const { version } = await client.request('daemon/status', {})
+      await client.request('daemon/shutdown', {})
+      await draining
+
+      const probe = await AppServerClient.connect(daemon.socketPath)
+      try {
+        await assert.rejects(probe.request('runtime/stop', {}), { code: 'daemon_draining' })
+        replacement = connectOrStartAppServer({
+          socketPath: daemon.socketPath,
+          logFile: home.run.appServerLog,
+          version,
+          launch: () => {
+            assert.ok(drained, 'the old daemon released its socket before the replacement started')
+            return {
+              command: process.execPath,
+              args: [path.join(__dirname, '..', '..', 'bin', 'noop.mjs'), 'app-server'],
+              env: { ...process.env, HOME: home.root, NOOP_HOME: home.root, NOOP_APP_SERVER_DISCOVERY: '0' },
+            }
+          },
+        })
+        while ((await probe.request('daemon/status', {})).connections < 3) await delay(5)
+      } finally {
+        finishDrain()
+      }
+      assert.notEqual((await (await replacement).request('daemon/status', {})).pid, process.pid)
+    } finally {
+      finishDrain()
+      await daemon.close('test')
+      const next = await replacement?.catch(() => null)
+      if (next) assert.ok(await shutdownAppServerDaemon(next))
+    }
+  })
+})
+
+test('idle shutdown waits for clients, enabled schedules and active turns before draining', { timeout: 12_000 }, async () => {
+  await withHome(async (home) => {
+    let active: string[] = []
+    const runtime = fakeRuntime({ activeThreadIds: () => active })
+    const daemon = await startAppServerDaemon({ home, startRuntimeHost: runtime.start, idleShutdownMs: 50 })
+    const clients: AppServerClient[] = []
+    try {
+      const first = await AppServerClient.connect(daemon.socketPath)
+      clients.push(first)
+      await first.request('runtime/configure', { config: runtimeConfig() })
+      await initialize(first)
+      const { threadId } = await first.agentRequest<{ threadId: string }>('thread/start', { cwd: os.tmpdir(), idempotencyKey: 'k' })
+
+      // Allow two idle checks in each state. A socket stat does not connect a client.
+      await delay(2_100)
+      assert.equal(runtime.hostsStopped(), 0, 'a connected client keeps the runtime alive')
+      await first.request('schedule/save', {
+        threadId, text: 'Review the task status.', enabled: true, time: new Date(Date.now() + 60_000).toISOString(),
+      })
+      first.close()
+      await delay(2_100)
+      assert.ok((await stat(daemon.socketPath)).isSocket(), 'an enabled schedule keeps the daemon alive')
+
+      const next = await AppServerClient.connect(daemon.socketPath)
+      clients.push(next)
+      const [schedule] = await next.request('schedule/list', {})
+      await next.request('schedule/save', { ...schedule!, enabled: false })
+      active = [threadId]
+      next.close()
+      await delay(2_100)
+      assert.ok((await stat(daemon.socketPath)).isSocket(), 'an active turn keeps the daemon alive')
+
+      active = []
+      assert.deepEqual(await daemon.closed, { drained: true })
+      assert.equal(runtime.hostsStopped(), 1)
+      await assert.rejects(stat(daemon.socketPath), { code: 'ENOENT' })
+    } finally {
+      for (const client of clients) client.close()
+      await daemon.close('test')
+    }
   })
 })
 

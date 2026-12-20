@@ -194,11 +194,12 @@ export class HostMcpRelay {
     this.#url = `http://127.0.0.1:${(this.#server.address() as AddressInfo).port}`
   }
 
-  close() {
-    for (const shared of this.#shared.values()) void shared.stop()
+  async close() {
+    const stopping = [...this.#shared.values()].map(shared => shared.stop())
     this.#shared.clear()
-    this.#server.closeAllConnections()
     this.#server.close()
+    this.#server.closeAllConnections()
+    await Promise.allSettled(stopping)
   }
 
   /** Stops shared processes whose server was removed, edited, or is no longer shared. Call after the list or credentials change. */
@@ -364,7 +365,7 @@ const STDERR_TAIL_CHARS = 2000
  */
 class SharedStdioProcess {
   readonly key: string
-  #client: Promise<Client> | null = null
+  #connection: { client: Client; ready: Promise<Client> } | null = null
   readonly #sessions = new Map<string, { server: Server; transport: StreamableHTTPServerTransport }>()
 
   constructor(
@@ -401,21 +402,30 @@ class SharedStdioProcess {
   }
 
   async stop() {
-    const client = this.#client
-    this.#client = null
+    const connection = this.#connection
+    this.#connection = null
     this.#endSessions()
-    await (await client?.catch(() => null))?.close()
+    await connection?.client.close()
   }
 
   #start() {
-    this.#client ??= this.#connect().catch((error: unknown) => {
-      this.#client = null
+    if (this.#connection) return this.#connection.ready
+    const client = new Client({ name: 'noop', version: '1' })
+    client.onclose = () => {
+      if (this.#connection?.client === client) {
+        this.#connection = null
+        this.#endSessions()
+      }
+    }
+    const ready = this.#connect(client).catch((error: unknown) => {
+      if (this.#connection?.client === client) this.#connection = null
       throw error
     })
-    return this.#client
+    this.#connection = { client, ready }
+    return ready
   }
 
-  async #connect() {
+  async #connect(client: Client) {
     const env: Record<string, string> = {}
     // The same env the daemon gives agents (it adopts its configurer's), then the server's own.
     for (const [name, value] of Object.entries(process.env)) if (value !== undefined) env[name] = value
@@ -425,7 +435,6 @@ class SharedStdioProcess {
     transport.stderr?.on('data', (chunk: Buffer) => {
       stderrTail = (stderrTail + chunk.toString('utf8')).slice(-STDERR_TAIL_CHARS)
     })
-    const client = new Client({ name: 'noop', version: '1' })
     client.fallbackNotificationHandler = async (notification) => {
       for (const { server } of this.#sessions.values()) {
         await server.notification(notification as ServerNotification).catch(() => {})
@@ -436,13 +445,6 @@ class SharedStdioProcess {
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
       throw new Error(`MCP server ${this.name} did not start: ${reason}${stderrTail.trim() ? `\n${stderrTail.trim()}` : ''}`)
-    }
-    const current = this.#client
-    client.onclose = () => {
-      if (this.#client === current) {
-        this.#client = null
-        this.#endSessions()
-      }
     }
     return client
   }

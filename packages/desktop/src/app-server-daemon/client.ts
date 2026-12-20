@@ -181,7 +181,16 @@ export async function connectOrStartAppServer(input: {
 }
 
 async function keepRunningDaemon(client: AppServerClient, version: string) {
-  const status = await client.request('daemon/status', {})
+  const status = await client.request('daemon/status', {}).catch(error => {
+    if (client.closed) return null
+    throw error
+  })
+  if (!status) return false
+  if (status.draining) {
+    if (await shutdownAppServerDaemon(client)) return false
+    client.close()
+    throw new Error(`The noop app-server (pid ${status.pid}) is still shutting down.`)
+  }
   if (status.version === version) return true
   console.error(`[app-server] replacing the daemon (pid ${status.pid}) of build ${status.version} with build ${version}`)
   await stopDaemon(client, status.pid)

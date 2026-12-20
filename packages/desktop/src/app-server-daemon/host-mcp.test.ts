@@ -12,7 +12,7 @@ import type { SessionMcpResolver } from '@noop-build/agent-runtime-contracts' wi
 import type { HostMcpCredentials, HostMcpOAuthState, HostMcpServer } from '../core/mcp-servers/types'
 import { resolveNoopHome } from '../core/noop-home'
 import { AppServerClient } from './client'
-import { startAppServerDaemon, type StartRuntimeHost } from './daemon'
+import { startAppServerDaemon, type AppServerDaemon, type StartRuntimeHost } from './daemon'
 import { HostMcpRelay, hostMcpServersForSession, MCP_BRIDGE_AUTHORIZATION_ENV } from './host-mcp'
 import type { AppServerRuntimeConfig } from './protocol'
 
@@ -329,13 +329,14 @@ type DaemonFixture = {
   root: string
   workspace: string
   client: AppServerClient
+  daemon: AppServerDaemon
   resolveSessionMcpServers: SessionMcpResolver
   hostsStarted: () => number
   writeServers: (servers: HostMcpServer[]) => Promise<void>
 }
 
 /** A daemon over a fresh NOOP_HOME with a stand-in runtime host, configured with one project and `hostMcpCredentials`. */
-async function withDaemon(servers: HostMcpServer[], hostMcpCredentials: HostMcpCredentials, run: (fixture: DaemonFixture) => Promise<void>) {
+async function withDaemon(servers: HostMcpServer[], hostMcpCredentials: HostMcpCredentials, run: (fixture: DaemonFixture) => Promise<void>, idleShutdownMs?: number) {
   const root = await realpath(await mkdtemp(path.join(process.platform === 'win32' ? os.tmpdir() : '/tmp', 'noopd-')))
   try {
     const home = resolveNoopHome({ env: { NOOP_HOME: root }, homePath: root })
@@ -354,7 +355,7 @@ async function withDaemon(servers: HostMcpServer[], hostMcpCredentials: HostMcpC
       const createInProcessClient = () => ({ request, notify: async () => {}, waitForEvents: async () => {}, close: async () => {} }) as never
       return { createInProcessClient, shutdown: async () => {} }
     }
-    const daemon = await startAppServerDaemon({ home, startRuntimeHost })
+    const daemon = await startAppServerDaemon({ home, startRuntimeHost, idleShutdownMs })
     const client = await AppServerClient.connect(home.run.appServerSocket)
     const config: AppServerRuntimeConfig = {
       driver: { driverId: 'pi', binary: '/bin/false', binarySha256: '0'.repeat(64), home: path.join(root, 'pi') },
@@ -377,7 +378,7 @@ async function withDaemon(servers: HostMcpServer[], hostMcpCredentials: HostMcpC
     }
     try {
       await client.request('runtime/configure', { config })
-      await run({ root, workspace, client, resolveSessionMcpServers: resolveSessionMcpServers!, hostsStarted: () => hostsStarted, writeServers })
+      await run({ root, workspace, client, daemon, resolveSessionMcpServers: resolveSessionMcpServers!, hostsStarted: () => hostsStarted, writeServers })
     } finally {
       client.close()
       await daemon.close('test')
@@ -471,4 +472,29 @@ test('a shared command server runs once in the daemon, serves several agents ove
       await Promise.all(agents.map((agent) => agent.close()))
     }
   })
+})
+
+test('idle shutdown waits for the shared MCP child to exit', { timeout: 8_000 }, async () => {
+  const fixture = path.join(__dirname, 'host-mcp-stdio-fixture.mjs')
+  const shared = server({
+    id: 'srv-shared', name: 'shared', sharedProcess: true,
+    transport: { type: 'stdio', command: process.execPath, args: [fixture, '--slow-exit'], env: {}, secretEnvKeys: [] },
+  })
+  await withDaemon([shared], {}, async ({ workspace, client, daemon, resolveSessionMcpServers }) => {
+    const [entry] = await resolveSessionMcpServers({ harnessId: 'stand-in-agent', workspaceRoot: workspace })
+    assert.ok(entry?.type === 'http')
+    const agent = new Client({ name: 'test-agent', version: '1' })
+    try {
+      await agent.connect(new StreamableHTTPClientTransport(new URL(entry.url), { requestInit: { headers: entry.headers } }))
+      const result = await agent.callTool({ name: 'whoami', arguments: { text: 'shared' } }) as { content: Array<{ text: string }> }
+      const pid = Number(result.content[0]!.text.split(':')[0])
+      assert.doesNotThrow(() => process.kill(pid, 0))
+
+      client.close()
+      assert.deepEqual(await daemon.closed, { drained: true })
+      assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' })
+    } finally {
+      await agent.close()
+    }
+  }, 50)
 })

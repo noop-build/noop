@@ -10,6 +10,7 @@ import type {
 } from '@noop-build/local-runtime-host' with { 'resolution-mode': 'import' }
 import type {
   AgentProtocolEvent,
+  AgentThread,
   SessionMcpResolver,
 } from '@noop-build/agent-runtime-contracts' with { 'resolution-mode': 'import' }
 import { isAgentHarnessId } from '@noop-build/unified-agent-runtime/catalog'
@@ -85,6 +86,8 @@ export type AppServerDaemonOptions = {
   discoverRuntimeConfig?: () => Promise<AppServerRuntimeConfig>
   /** Tests shorten it: how long shutdown may drain before the daemon closes anyway. */
   shutdownDeadlineMs?: number
+  /** Tests shorten the idle window without changing the daemon's default. */
+  idleShutdownMs?: number
   /** Tests stub ai-memory's binary and server. */
   aiMemory?: { binary?: () => Promise<string>; server?: AiMemoryServer }
   /** Tests pass 0: how long a settled leader turn waits before team messages (the coordinator's userInputGraceMs). */
@@ -108,6 +111,8 @@ export class DaemonAlreadyRunningError extends Error {
 }
 
 const SHUTDOWN_DEADLINE_MS = 10_000
+const IDLE_SHUTDOWN_MS = 5 * 60_000
+const BUSY_IDLE_CHECK_MS = 30_000
 
 class DaemonRequestError extends Error {
   constructor(
@@ -208,6 +213,9 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
   let hostGeneration = 0
   let runtimeOperation: Promise<unknown> = Promise.resolve()
   let shuttingDown: Promise<{ drained: boolean }> | null = null
+  let pendingWork = 0
+  let idleWindow: { confirmedIdle: boolean; checkAt: number } | null = null
+  let checkingIdle = false
   let resolveClosed!: (outcome: { drained: boolean }) => void
   const closed = new Promise<{ drained: boolean }>((resolve) => {
     resolveClosed = resolve
@@ -560,6 +568,15 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
     params: Record<string, unknown>,
     on?: DaemonRuntimeHost
   ): Promise<Record<string, unknown>> {
+    if (method === 'turn/start') return await runWork(() => callRuntime(method, params, on))
+    return await callRuntime(method, params, on)
+  }
+
+  async function callRuntime(
+    method: string,
+    params: Record<string, unknown>,
+    on?: DaemonRuntimeHost
+  ): Promise<Record<string, unknown>> {
     const client = on ? await internalClientOn(on) : await internalClient()
     const response = (await client.request({
       jsonrpc: '2.0',
@@ -602,8 +619,10 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
     // Fanning out all reads fills the App Server ingress queue on large profiles.
     const active: string[] = []
     for (const threadId of threadIds) {
-      const { thread } = await internalCall('thread/read', { threadId }, current)
-      if (isRecord(thread) && isRecord(thread.status) && thread.status.state === 'active') active.push(threadId)
+      const { thread } = await internalCall('thread/read', { threadId }, current) as { thread: AgentThread }
+      if (thread.status.state === 'active' || thread.turns?.data.some(
+        turn => turn.status === 'accepted' || turn.status === 'queued' || turn.status === 'inProgress'
+      )) active.push(threadId)
     }
     return active
   }
@@ -778,6 +797,7 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
       version: NOOP_BUILD_VERSION,
       runtime: runtimeState,
       connections: connections.size,
+      draining: shuttingDown !== null,
     }),
     'daemon/shutdown': async () => {
       setImmediate(() => void close('shutdown-requested'))
@@ -961,6 +981,9 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
   }
 
   async function dispatch(connection: Connection, message: JsonRpcIncoming): Promise<JsonRpcResponse | null> {
+    if (shuttingDown && message.method !== 'daemon/status' && message.method !== 'daemon/shutdown') {
+      throw new DaemonRequestError('daemon_draining', 'The noop app-server is shutting down.')
+    }
     const params = isRecord(message.params) ? message.params : {}
     if (Object.hasOwn(handlers, message.method)) {
       const handler = handlers[message.method as AppServerDaemonMethod] as Handler<AppServerDaemonMethod>
@@ -998,6 +1021,7 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
   }
 
   function serve(input: Readable, output: Writable) {
+    idleWindow = null
     const connection: Connection = {
       id: `daemon-${randomUUID()}`,
       peer: null as unknown as JsonlPeer,
@@ -1006,7 +1030,7 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
       watches: new Map(),
     }
     connection.peer = new JsonlPeer(input, output, (message) => {
-      void dispatch(connection, message)
+      void runWork(() => dispatch(connection, message))
         .then((response) => {
           if (response) connection.peer.send(response)
         })
@@ -1035,24 +1059,72 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
     return connection.peer
   }
 
+  async function runWork<T>(work: () => Promise<T>): Promise<T> {
+    idleWindow = null
+    pendingWork += 1
+    try {
+      return await work()
+    } finally {
+      pendingWork -= 1
+    }
+  }
+
+  const idleShutdownMs = options.idleShutdownMs ?? IDLE_SHUTDOWN_MS
+  const busyIdleCheckMs = Math.min(BUSY_IDLE_CHECK_MS, idleShutdownMs)
+  const hasEnabledSchedule = () => schedules.list().some(row => row.enabled)
+  const canCheckIdle = () => !shuttingDown && connections.size === 0 && pendingWork === 0 && !hasEnabledSchedule()
+
+  async function checkIdle() {
+    if (!canCheckIdle()) {
+      idleWindow = null
+      return
+    }
+    const window = idleWindow ??= { confirmedIdle: false, checkAt: 0 }
+    if (checkingIdle || performance.now() < window.checkAt) return
+    checkingIdle = true
+    try {
+      await serializeRuntime(async () => {
+        if (idleWindow !== window || !canCheckIdle()) return
+        const busy = host !== null && (await activeThreadIds(host)).length > 0
+        // A client or a background turn may have arrived while the runtime answered.
+        if (idleWindow !== window || !canCheckIdle()) return
+        if (!busy && window.confirmedIdle) {
+          void close('idle-timeout')
+          return
+        }
+        window.confirmedIdle = !busy
+        window.checkAt = performance.now() + (busy ? busyIdleCheckMs : idleShutdownMs)
+      })
+    } catch (error) {
+      window.confirmedIdle = false
+      window.checkAt = performance.now() + busyIdleCheckMs
+      console.error('[app-server] could not check for idle shutdown', error)
+    } finally {
+      checkingIdle = false
+    }
+  }
+
   bound.serve((socket) => serve(socket, socket))
   const scheduleClock = setInterval(() => {
-    if (runtimeState.state === 'running' && schedules.list().some(row => row.enabled)) {
+    if (runtimeState.state === 'running' && hasEnabledSchedule()) {
       void schedules.tick(new Date()).catch(error => console.error('[schedules]', error))
     }
+    void checkIdle()
   }, 1_000).unref()
 
   /** Drains within the shutdown deadline, then lets go of the socket before its clients see it close. */
   async function close(reason: string) {
     shuttingDown ??= (async () => {
       clearInterval(scheduleClock)
-      bound.server.close()
       const deadlineMs = options.shutdownDeadlineMs ?? SHUTDOWN_DEADLINE_MS
       let timer: NodeJS.Timeout | undefined
+      let closingMcp: Promise<void> | undefined
       const drained = await Promise.race([
         (async () => {
           await serializeRuntime(() => stopHost(reason, 'daemon-shutdown'))
           await orchestration.dispose()
+          // Close shared MCP after the harnesses have finished their SessionEnd hooks.
+          await (closingMcp ??= mcpRelay.close())
           return true
         })(),
         new Promise<false>((resolve) => {
@@ -1064,10 +1136,12 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
         console.error(`[app-server] shutdown did not drain within ${deadlineMs}ms; closing anyway`)
         // The stuck drain never got to it: noop-orch's bridge stops with the daemon regardless.
         void orchestration.dispose().catch(() => undefined)
+        void (closingMcp ??= mcpRelay.close())
       }
       // Last, so the harnesses' SessionEnd hooks above still reach it.
       aiMemory.stop()
-      mcpRelay.close()
+      // The live listener owns the profile until the runtime finishes draining.
+      bound.server.close()
       await bound.release()
       for (const connection of connections) connection.peer.close()
       const outcome = { drained }

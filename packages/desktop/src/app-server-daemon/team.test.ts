@@ -6,6 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { pathToFileURL } from 'node:url'
+import type { AgentThread } from '@noop-build/agent-runtime-contracts' with { 'resolution-mode': 'import' }
 import { readAgentHooks } from '../core/agent-hooks'
 import { writeFileAtomic } from '../core/bots/fs-utils'
 import { AiMemoryServer } from '../core/ai-memory'
@@ -211,7 +212,8 @@ test('Vault remembers a bot across CLI and ACP sign-ins and keeps another bot se
     const binary = path.join(home.root, 'fake-vault-driver')
     await writeFile(binary, `#!/usr/bin/env node
 const reply = prompt => {
-  if (prompt.includes('Noop Vault error')) return 'Denied'
+  if (/private-user|private-password|GEZDGNBV/.test(prompt)) return 'Exposed login credentials'
+  if (prompt.includes('Noop Vault error')) return prompt.includes('noop_vault_') ? 'Unexpected retry' : 'Denied'
   if (prompt.includes('"submitted":true')) return 'Signed in'
   const name = prompt.match(/noop_vault_[a-f0-9]+/)?.[0]
   return name ? JSON.stringify({ [name]: ['fill', '--id', '${login.id}', '--origin', '${origin}'] }) : 'No tool'
@@ -254,7 +256,8 @@ else if (process.argv.includes('--acp') || ['stdio', 'acp'].includes(process.arg
         assert.equal(request.action, 'fill')
         callers.push({ id: request.agent.id, caller: request.caller })
         return vault.request(request, {
-          confirm: async message => {
+          confirm: async (message, detail) => {
+            assert.match(detail, /all its chats, even if you switch harnesses/)
             approvals.push(message)
             return approvals.length <= 2 ? 'always' : 'deny'
           },
@@ -274,13 +277,12 @@ else if (process.argv.includes('--acp') || ['stdio', 'acp'].includes(process.arg
           input: { schemaVersion: '1', parts: [{ type: 'text', text: 'Sign in to the reports site.' }] },
         })
         const turn = await waitFor('the sign-in result', async () => {
-          type Turn = { status: string; items: { type: string; text?: string }[] }
-          const read = await cli.agentRequest<{ thread: { turns: { data: Turn[] } } }>('thread/read', { threadId })
-          const last = read.thread.turns.data.at(-1)
+          const read = await cli.agentRequest<{ thread: AgentThread }>('thread/read', { threadId })
+          const last = read.thread.turns?.data.at(-1)
           return last && ['completed', 'failed'].includes(last.status) && last
         })
         assert.equal(turn.status, 'completed', JSON.stringify(turn))
-        return turn.items.filter(item => item.type === 'agentMessage').map(item => item.text?.trim())
+        return turn.items.filter(item => item.type === 'agentMessage').map(item => item.text.trim())
       }
       const reports = await create('Reports')
       assert.deepEqual(await signIn(reports.botId, 'first'), ['Signed in'])
@@ -296,6 +298,10 @@ else if (process.argv.includes('--acp') || ['stdio', 'acp'].includes(process.arg
       assert.equal(approvals.length, 3)
       assert.equal(fills, drivers.length)
       assert.notEqual(callers[0].id, callers.at(-1)!.id)
+      await vault.revoke(login.id, callers[0].id)
+      assert.deepEqual(await signIn(reports.botId, 'revoked'), ['Denied'])
+      assert.equal(approvals.length, 4)
+      assert.equal(fills, drivers.length)
     } finally {
       cli.close()
       desktop.close()

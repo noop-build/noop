@@ -115,7 +115,7 @@ pub fn description(kind: Option<&str>) -> &'static str {
         Some("login") => "Allow an agent to sign in once or always on this site. Passwords and TOTP codes have separate permissions.",
         Some("passkey") => "Save the sign-in page for an existing system passkey. Verify in a separate Chrome window and the agent will continue there. Close the window to end access.",
         Some("contact") => "Allow an agent to read specific fields once or always. Other fields still need your approval.",
-        _ => "Agents can search names, hints, sites and card endings. You control access to contact details, form fills and APIs.",
+        _ => "Agents can search names, hints, sites and card endings. Always allow follows a bot across chats and harnesses. In a chat without a bot, permission stays in that chat.",
     }
 }
 

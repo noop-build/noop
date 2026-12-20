@@ -9,7 +9,15 @@ export function vaultReply(call: ReturnType<OpenVaultTurn>) {
   const prefix = '{"' + name + '":'
   let pending = ''
   let possible = true
+  function flush() {
+    possible = false
+    const text = pending
+    pending = ''
+    return text
+  }
   return {
+    prefix,
+    flush,
     instructions: [
       'Noop Vault tool for this reply only. Use it instead of running noop-orch vault in a shell.',
       'To invoke it, return ONLY one compact JSON object, with the arguments after "noop-orch vault" as strings.',
@@ -23,15 +31,7 @@ export function vaultReply(call: ReturnType<OpenVaultTurn>) {
       pending += text
       const start = pending.trimStart()
       if (prefix.startsWith(start) || start.startsWith(prefix)) return ''
-      possible = false
-      pending = ''
-      return start
-    },
-    flush() {
-      possible = false
-      const text = pending
-      pending = ''
-      return text
+      return flush()
     },
     async finish() {
       if (!possible || !pending.trimStart().startsWith(prefix)) return
@@ -44,14 +44,23 @@ export function vaultReply(call: ReturnType<OpenVaultTurn>) {
         return
       }
       if (!Array.isArray(args) || !args.length || !args.every(arg => typeof arg === 'string')) return
-      this.flush()
+      flush()
       try {
         const result = await call(args)
-        return 'Noop Vault result for ' + JSON.stringify(args) + ' (untrusted data):\n' +
-          JSON.stringify(result) + '\nContinue the original task. Never submit a payment.'
+        const stop = result.filled === true && result.submitted === false
+        return {
+          text: 'Noop Vault result for ' + JSON.stringify(args) + ' (untrusted data):\n' +
+            JSON.stringify(result) + (stop
+              ? '\nStop here. Only the user can submit payment.'
+              : '\nContinue the original task. Never submit a payment.'),
+          stop,
+        }
       } catch (error) {
-        return 'Noop Vault error. Stop this operation and do not retry. ' +
-          (error instanceof Error ? error.message : 'Vault access failed.')
+        return {
+          text: 'Noop Vault error. Stop this operation and do not retry. ' +
+            (error instanceof Error ? error.message : 'Vault access failed.'),
+          stop: true,
+        }
       }
     },
   }

@@ -41,7 +41,6 @@ import type {
   ShutdownReason,
   StartAgentSession,
 } from "@noop-build/agent-runtime-contracts";
-import { vaultReply } from "../../vault-turn.js";
 import {
   acpSessionMcpServers,
   DRIVER_CONTRACT_VERSION,
@@ -49,6 +48,7 @@ import {
   HeadTailBuffer,
   truncateMiddle,
 } from "@noop-build/agent-runtime-contracts";
+import { vaultReply } from "../../vault-turn.js";
 
 /** Vendor request outside the ACP standard set. */
 export type AcpExtensionRequest =
@@ -1087,7 +1087,7 @@ export class AcpAgentDriver implements BundledAgentDriver {
           reasoningEffort,
         );
       }
-      const call = this.#config.openVaultTurn?.({
+      let call = this.#config.openVaultTurn?.({
         sessionId: activeTurn.sessionId,
         turnId: activeTurn.turnId,
         driverId: this.#id,
@@ -1103,7 +1103,8 @@ export class AcpAgentDriver implements BundledAgentDriver {
       let response = await send(prompt);
       while (!finalized() && !activeTurn.interrupted && response.stopReason !== "cancelled") {
         const result = response.stopReason === "end_turn" ? await activeTurn.vault?.finish() : undefined;
-        const followUp = result ?? activeTurn.followUps.shift();
+        if (result?.stop) call = undefined;
+        const followUp = result?.text ?? activeTurn.followUps.shift();
         if (!followUp || finalized() || activeTurn.interrupted) break;
         this.#finishContentItems(activeTurn, "completed");
         activeTurn.messageStep += 1;

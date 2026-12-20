@@ -7,11 +7,11 @@ import type { Readable, Writable } from 'node:stream'
 import type {
   LocalInProcessClient,
   LocalRuntimeHost,
+  LocalRuntimeHostConfig,
 } from '@noop-build/local-runtime-host' with { 'resolution-mode': 'import' }
 import type {
   AgentProtocolEvent,
   AgentThread,
-  OpenVaultTurn,
   SessionMcpResolver,
 } from '@noop-build/agent-runtime-contracts' with { 'resolution-mode': 'import' }
 import { isAgentHarnessId } from '@noop-build/unified-agent-runtime/catalog'
@@ -64,8 +64,7 @@ export type DaemonRuntimeHost = Pick<LocalRuntimeHost, 'createInProcessClient' |
 export type StartRuntimeHost = (input: {
   config: AppServerRuntimeConfig
   stateDirectory: string
-  /** The noop-orch bridge every agent session gets (its URL, token, shim and skills dirs). */
-  orchestrationBridge: { url: string; token: string; binDir: string; skillsDir: string; openVaultTurn?: OpenVaultTurn }
+  orchestrationBridge: NonNullable<LocalRuntimeHostConfig['orchestrationBridge']>
   approvalRulesFile: string
   /** The host MCP servers for each agent session. */
   resolveSessionMcpServers: SessionMcpResolver

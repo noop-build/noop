@@ -282,11 +282,17 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
     const prompt = this.#spec.driverId === 'cursor' && session.instructions?.trim()
       ? sessionInstructionsPart(`${session.instructions.trim()}\n\n${CURSOR_EFFICIENCY_RULES}`).text + '\n' + contextualPrompt
       : contextualPrompt
+    const driverId = this.#spec.driverId
+    // Cursor already proves each shell call through its native session.
+    const call = driverId === 'cursor' ? undefined : this.#spec.openVaultTurn?.({
+      sessionId: session.sessionId, turnId, driverId,
+    })
     void this.#runTurnProcess(
       session,
       turnId,
       startedAt,
       prompt,
+      call,
       input.command.options?.modelRef
     )
 
@@ -338,6 +344,7 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
     turnId: string,
     startedAt: string,
     prompt: string,
+    call: ReturnType<OpenVaultTurn>,
     turnModelRef?: string
   ) {
     const model = resolveModelName(
@@ -350,10 +357,7 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
         ? await this.#spec.resolveSessionMcpServers({ harnessId: 'cursor', workspaceRoot: session.workspaceRoot })
         : []
     const mcpPlugin = mcpServers.length > 0 ? await writeCursorMcpPlugin(mcpServers) : null
-    const driverId = this.#spec.driverId
-    const vault = driverId === 'cursor' ? undefined : vaultReply(
-      this.#spec.openVaultTurn?.({ sessionId: session.sessionId, turnId, driverId })
-    )
+    const vault = vaultReply(call)
     const input = vault ? prompt + '\n\n' + vault.instructions : prompt
     const invocation = buildCliInvocation(
       this.#spec.driverId,
@@ -432,7 +436,11 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
       }
     }
 
-    const appendText = (delta: string) => publish(vault ? vault.write(delta) : delta)
+    let sawText = false
+    const appendText = (delta: string) => {
+      if (delta) sawText = true
+      publish(vault ? vault.write(delta) : delta)
+    }
     const closeMessage = (status: 'completed' | 'interrupted') => {
       if (vault) publish(vault.flush())
       if (!messageItemId) return
@@ -461,8 +469,18 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
         }
         try {
           const event = JSON.parse(trimmed) as Record<string, unknown>
-          if (vault && !event.type && trimmed.startsWith('{"noop_vault_')) {
+          if (vault && trimmed.startsWith(vault.prefix)) {
             appendText(trimmed)
+            return
+          }
+          // Only the root assistant's text is a possible Vault invocation.
+          // Never interpret tool output, a nested message or a failed result.
+          if (vault && (event.parent_tool_use_id || event.is_error || event.type === 'tool_result' ||
+              (event.type === 'message' && event.role !== 'assistant' && event.role !== 'user'))) {
+            publish(vault.flush())
+          }
+          if (vault && !sawText && event.type === 'result' && typeof event.result === 'string' && !event.is_error) {
+            appendText(event.result)
             return
           }
           if (
@@ -480,7 +498,7 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
             turnId,
             event,
             toolItems,
-            appendText,
+            event.type === 'message' || event.type === 'assistant' ? appendText : publish,
             () => closeMessage('completed')
           )
           if (usage) turnUsage = usage
@@ -507,11 +525,20 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
 
     child.once('close', async (code, signal) => {
       if (session.activeChild !== child) return
-      if (vault && code === 0 && !session.interrupted && this.#sessions.get(session.sessionId) === session) {
+      if (vault && !toolItems.size && code === 0 && !session.interrupted && this.#sessions.get(session.sessionId) === session) {
         const result = await vault.finish()
         if (this.#sessions.get(session.sessionId) !== session) return
         if (result && !session.interrupted) {
-          return this.#runTurnProcess(session, turnId, startedAt, prompt + '\n\n' + result, turnModelRef)
+          try {
+            return await this.#runTurnProcess(session, turnId, startedAt,
+              prompt + '\n\n' + result.text, result.stop ? undefined : call, turnModelRef)
+          } catch {
+            session.activeChild = null
+            this.#finishTurn(session, turnId, startedAt, 'failed', '', {
+              code: 'cli_spawn_failed', message: 'Could not resume the CLI with the Vault result.',
+            })
+            return
+          }
         }
       }
       session.activeChild = null

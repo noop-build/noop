@@ -284,6 +284,10 @@ export class OrchestrationHost {
       driverId,
       nativeSessionId: binding?.nativeSessionId ?? null,
       activeTurnId: activeTurn && typeof activeTurn.turnId === 'string' ? activeTurn.turnId : null,
+      userSaid: (value: string) => turns.some(turn => Array.isArray(turn.items) && turn.items.some(item =>
+        isRecord(item) && item.type === 'userMessage' && item.visibility === 'user' && Array.isArray(item.content) &&
+        item.content.some(part => isRecord(part) && part.type === 'text' && typeof part.text === 'string' && part.text.includes(value))
+      )),
       inFlightCommands,
       lastAssistantText,
       title: typeof thread.title === 'string' ? thread.title : null,

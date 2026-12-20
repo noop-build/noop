@@ -16,7 +16,7 @@ import type {
 } from '@noop-build/agent-runtime-contracts' with { 'resolution-mode': 'import' }
 import { desktopLocalAgentCatalogEntry, isDesktopLocalAgentId, type DesktopLocalAgentId } from '../shared/local-agents'
 import { isDailyTime, type MessageDraft, type ScheduledMessage } from '../shared/schedules'
-import type { VaultHandler } from '../shared/vault'
+import { VAULT_KINDS, type VaultHandler } from '../shared/vault'
 import type { readClaudeLimits } from './claude-usage'
 import {
   CLI_LISTED_MODEL_AGENT_IDS,
@@ -140,6 +140,7 @@ export type OrchestrationActionHooks = {
     driverId?: string | null
     nativeSessionId?: string | null
     activeTurnId?: string | null
+    userSaid?(value: string): boolean
     inFlightCommands?: ReadonlyArray<{ itemId: string; command: string }>
   }>
   /**
@@ -877,7 +878,6 @@ export class DesktopOrchestrationCoordinator {
         const action = args[0]
         if (action === 'search') return vault({ action, query: requireFlag(flags, 'query') })
         const { botId, threadId } = this.#caller(flags)
-        const id = requireFlag(flags, 'id')
         const driver = verified?.driverId
         if (!driver || !isDesktopLocalAgentId(driver)) throw new Error('Vault access requires a verified main agent.')
         const harness = desktopLocalAgentCatalogEntry(driver).name
@@ -888,6 +888,25 @@ export class DesktopOrchestrationCoordinator {
         const agent = bot
           ? { id: `bot:${bot.botId}:${bot.createdAt}`, label: `${bot.name} (Bot)` }
           : { id: `chat:${threadId}`, label: `chat ${threadId}` }
+        if (action === 'suggest') {
+          const turnId = verified?.activeTurnId
+          if (!turnId) throw new Error('Save to Vault requires an active chat turn.')
+          const kind = VAULT_KINDS.find(value => value === flags.kind)
+          if (!kind) throw new Error('Choose --kind login, passkey, payment, contact or env.')
+          const allowed = ['from', 'kind', 'label', ...(kind === 'contact' ? ['name', 'email'] : [])]
+          if (args.length !== 1 || Object.keys(flags).some(key => !allowed.includes(key))) {
+            throw new Error('Only suggest a public label and existing contact name or email. Users enter private values locally.')
+          }
+          const prefill = (field: string) => {
+            const value = optionalFlag(flags, field)?.trim()
+            return value && verified.userSaid?.(value) ? value : undefined
+          }
+          return vault({ action, agent, suggestion: {
+            threadId, turnId, kind, label: optionalFlag(flags, 'label') ?? '',
+            name: prefill('name'), email: prefill('email'),
+          } })
+        }
+        const id = requireFlag(flags, 'id')
         if (action === 'contact') {
           return vault({ action, caller, agent, id, fields: requireFlag(flags, 'fields').split(',').map(field => field.trim()) })
         }
@@ -907,7 +926,7 @@ export class DesktopOrchestrationCoordinator {
             body: optionalFlag(flags, 'body'),
           })
         }
-        throw new Error('Usage: noop-orch vault search|contact|fill|passkey|browser|request. See noop-orch help.')
+        throw new Error('Usage: noop-orch vault suggest|search|contact|fill|passkey|browser|request. See noop-orch help.')
       }
       case 'usage': {
         if (args[0] !== 'claude') throw new Error('Usage: noop-orch usage claude')

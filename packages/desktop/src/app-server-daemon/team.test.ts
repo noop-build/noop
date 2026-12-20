@@ -180,6 +180,7 @@ test('a new Desktop chat gets Vault instructions and can look up a saved login w
       const result = await waitFor('Vault search', async () => (await entries())[0])
       assert.match(result.prompt, /Keep existing instructions\./)
       assert.match(result.prompt, /noop-orch vault search/)
+      assert.match(result.prompt, /noop-orch vault suggest/)
       assert.match(result.prompt, /noop-orch vault request/)
       assert.match(result.prompt, /TOTP/)
       assert.match(result.prompt, /noop-orch vault passkey/)
@@ -195,7 +196,7 @@ test('a new Desktop chat gets Vault instructions and can look up a saved login w
   })
 })
 
-test('Vault remembers a bot across CLI and ACP sign-ins and keeps another bot separate', async () => {
+test('CLI and ACP chats can suggest Vault cards and share sign-in grants only within the same bot', async () => {
   await withHome(async home => {
     const { config } = await fakeHarnesses(home)
     const vault = new VaultStore(home.config.root, {
@@ -215,7 +216,11 @@ const reply = prompt => {
   if (/private-user|private-password|GEZDGNBV/.test(prompt)) return 'Exposed login credentials'
   if (prompt.includes('Noop Vault error')) return prompt.includes('noop_vault_') ? 'Unexpected retry' : 'Denied'
   if (prompt.includes('"submitted":true')) return 'Signed in'
+  if (prompt.includes('"shown":true')) return 'Card ready'
   const name = prompt.match(/noop_vault_[a-f0-9]+/)?.[0]
+  if (name && prompt.includes('SAVE-CONTACT') && prompt.includes('noop-orch vault suggest')) return JSON.stringify({
+    [name]: ['suggest', '--kind', 'contact', '--label', 'Editor', '--email', 'editor@example.test', '--name', 'Not supplied']
+  })
   return name ? JSON.stringify({ [name]: ['fill', '--id', '${login.id}', '--origin', '${origin}'] }) : 'No tool'
 }
 if (process.argv.includes('--version')) console.log('1.0.112')
@@ -253,6 +258,12 @@ else if (process.argv.includes('--acp') || ['stdio', 'acp'].includes(process.arg
       const callers: { id: string; caller: string }[] = []
       let fills = 0
       desktop.onVaultRequest = request => {
+        if (request.action === 'suggest') {
+          return vault.request(request, {
+            confirm: async () => assert.fail('A suggestion must not ask to use an item.'),
+            prepareFill: () => assert.fail('A suggestion must not fill a form.'),
+          })
+        }
         assert.equal(request.action, 'fill')
         callers.push({ id: request.agent.id, caller: request.caller })
         return vault.request(request, {
@@ -270,36 +281,42 @@ else if (process.argv.includes('--acp') || ['stdio', 'acp'].includes(process.arg
       await desktop.request('runtime/configure', { config })
       await initialize(cli)
       const create = (name: string) => cli.request('bot/create', { input: { name, charter: 'Review reports.', harness: 'gemini', createdBy: 'user' } })
-      const signIn = async (botId: string, key: string) => {
+      const run = async (botId: string, key: string, text = 'Sign in to the reports site.') => {
         const { threadId } = await cli.agentRequest<{ threadId: string }>('thread/start', { botId, idempotencyKey: key })
         await cli.agentRequest('turn/start', {
           threadId, idempotencyKey: key + '-turn',
-          input: { schemaVersion: '1', parts: [{ type: 'text', text: 'Sign in to the reports site.' }] },
+          input: { schemaVersion: '1', parts: [{ type: 'text', text }] },
         })
-        const turn = await waitFor('the sign-in result', async () => {
+        const turn = await waitFor('the Vault result', async () => {
           const read = await cli.agentRequest<{ thread: AgentThread }>('thread/read', { threadId })
           const last = read.thread.turns?.data.at(-1)
           return last && ['completed', 'failed'].includes(last.status) && last
         })
         assert.equal(turn.status, 'completed', JSON.stringify(turn))
+        if (text.includes('SAVE-CONTACT')) {
+          const card = vault.cards().find(c => c.threadId === threadId && c.turnId === turn.turnId)
+          assert.equal(card?.status, 'pending')
+          assert.equal(card.email, 'editor@example.test')
+          assert.equal(card.name, '')
+        }
         return turn.items.filter(item => item.type === 'agentMessage').map(item => item.text.trim())
       }
       const reports = await create('Reports')
-      assert.deepEqual(await signIn(reports.botId, 'first'), ['Signed in'])
-      assert.equal(approvals.length, 2)
-      for (const harness of drivers.filter(id => id !== 'gemini')) {
-        await cli.request('bot/update', { botId: reports.botId, patch: { harness } })
-        assert.deepEqual(await signIn(reports.botId, 'switch-' + harness), ['Signed in'], harness)
+      for (const harness of ['gemini' as const, ...drivers.filter(id => id !== 'gemini')]) {
+        if (harness !== 'gemini') await cli.request('bot/update', { botId: reports.botId, patch: { harness } })
+        assert.deepEqual(await run(reports.botId, 'suggest-' + harness, 'SAVE-CONTACT editor@example.test'), ['Card ready'], harness)
+        assert.deepEqual(await run(reports.botId, 'switch-' + harness), ['Signed in'], harness)
         assert.ok(callers.at(-1)!.caller.includes(desktopLocalAgentCatalogEntry(harness).name), harness)
         assert.equal(callers[0].id, callers.at(-1)!.id, harness)
         assert.equal(approvals.length, 2, harness)
       }
-      assert.deepEqual(await signIn((await create('Other')).botId, 'other'), ['Denied'])
+      assert.equal((await vault.list()).length, 1)
+      assert.deepEqual(await run((await create('Other')).botId, 'other'), ['Denied'])
       assert.equal(approvals.length, 3)
       assert.equal(fills, drivers.length)
       assert.notEqual(callers[0].id, callers.at(-1)!.id)
       await vault.revoke(login.id, callers[0].id)
-      assert.deepEqual(await signIn(reports.botId, 'revoked'), ['Denied'])
+      assert.deepEqual(await run(reports.botId, 'revoked'), ['Denied'])
       assert.equal(approvals.length, 4)
       assert.equal(fills, drivers.length)
     } finally {

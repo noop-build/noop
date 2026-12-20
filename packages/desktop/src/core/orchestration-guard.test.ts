@@ -201,6 +201,7 @@ test('no handle: only help and Vault search are allowed, including with a forged
     for (const args of [
       ['skills', 'get', 'orchestration'], ['team'], ['whoami'], ['inbox'], ['stop', '--all', '--from', 'thread:lead'],
       ['vault', 'contact', '--id', 'x', '--fields', 'email'],
+      ['vault', 'suggest', '--kind', 'contact'],
       ['vault', 'fill', '--id', 'x', '--origin', 'https://example.test', '--from', 'thread:lead'],
       ['vault', 'passkey', '--id', 'x'],
       ['vault', 'request', '--id', 'x', '--method', 'GET', '--path', '/v1/models'],
@@ -263,7 +264,21 @@ test('Vault permissions follow the verified bot instance across chats and ignore
   }
 })
 
-test('Harnesses with native shell proof can sign in and continue through the same Vault CLI', async () => {
+test('Vault suggestions reject private fields and cannot target another chat or an existing item', async () => {
+  const h = await createGuardHarness({ chat: { driverId: 'copilot', activeTurnId: 'turn', busy: true } })
+  try {
+    const call = h.coordinator.openVaultTurn({ driverId: 'copilot', sessionId: 'chat', turnId: 'turn' })!
+    for (const flag of ['--secret', '--totp', '--id', '--threadId', '--email']) {
+      await assert.rejects(call(['suggest', '--kind', 'login', flag, 'disallowed']), /Only suggest a public label/)
+    }
+    h.threads.get('chat')!.activeTurnId = 'other'
+    await assert.rejects(call(['suggest', '--kind', 'env']), /no longer belongs/)
+  } finally {
+    await h.dispose()
+  }
+})
+
+test('Harnesses with native shell proof can suggest, sign in and continue through the same Vault CLI', async () => {
   const drivers = ['codex', 'claude', 'cursor', 'opencode', 'pi']
   const h = await createGuardHarness(Object.fromEntries(drivers.map(driverId => [driverId, {
     driverId, busy: true, nativeSessionId: driverId, activeTurnId: 'turn',
@@ -273,6 +288,7 @@ test('Harnesses with native shell proof can sign in and continue through the sam
     for (const driver of drivers) {
       const handle = 'thread:' + driver
       for (const args of [
+        ['suggest', '--kind', 'contact', '--label', 'Studio'],
         ['fill', '--id', 'login', '--origin', 'https://example.test'],
         ['passkey', '--id', 'work'],
         ['browser', '--id', 'work', '--operation', 'snapshot'],

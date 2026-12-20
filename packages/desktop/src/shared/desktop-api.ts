@@ -1,5 +1,5 @@
 import type { ScheduledMessage, MessageDraft } from './schedules'
-import type { VaultDraft, VaultItem } from './vault'
+import type { VaultCard, VaultDraft, VaultItem } from './vault'
 import type { CodexAccountKind } from '@noop-build/agent-runtime-contracts' with { 'resolution-mode': 'import' }
 import type {
   ModelsChangedEvent,
@@ -706,7 +706,10 @@ export type NoopDesktopApi = {
   vault: {
     list(): Promise<VaultItem[]>
     copyEnv(id: string): Promise<boolean>
-    save(draft: VaultDraft): Promise<VaultItem[]>
+    cards(): Promise<VaultCard[]>
+    onCardsChanged(listener: (cards: VaultCard[]) => void): () => void
+    dismissCard(id: string): Promise<void>
+    save(draft: VaultDraft, cardId?: string): Promise<VaultItem[]>
     remove(id: string): Promise<VaultItem[]>
     revoke(id: string, agentId: string, scope?: 'totp'): Promise<VaultItem[]>
   }

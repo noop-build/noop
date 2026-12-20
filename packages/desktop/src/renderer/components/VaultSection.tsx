@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactElement } from 'react'
 import { Dialog } from 'radix-ui'
 import {
   ChevronDown, ChevronLeft, ChevronRight, Copy, CreditCard, Fingerprint, KeyRound, LockKeyhole,
@@ -11,9 +11,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { VAULT_KINDS, type VaultDraft, type VaultItem, type VaultKind } from '../../shared/vault'
+import { VAULT_KINDS, type VaultCard, type VaultDraft, type VaultItem, type VaultKind } from '../../shared/vault'
 
-const categories = {
+export const categories = {
   login: { title: 'Logins', item: 'login', icon: KeyRound },
   passkey: { title: 'Passkeys', item: 'passkey', icon: Fingerprint },
   payment: { title: 'Payments', item: 'payment card', icon: CreditCard },
@@ -32,8 +32,6 @@ function subtitle(item: VaultItem) {
 }
 
 export function VaultSection() {
-  const [open, setOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
   return (
     <Card as="section" className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-start gap-2.5 bg-inset p-5">
       <Vault className="mt-0.5 text-primary" size={17} aria-hidden="true" />
@@ -43,34 +41,44 @@ export function VaultSection() {
           Manage logins, passkeys, cards, contact info and env secrets for your local agents.
         </p>
       </div>
-      <Dialog.Root open={open} onOpenChange={value => { if (!busy) setOpen(value) }}>
-        <Dialog.Trigger asChild>
-          <Button variant="outline" size="sm">Open Vault</Button>
-        </Dialog.Trigger>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-          <Dialog.Content className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-48px)] w-[min(720px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border bg-card text-card-foreground shadow-2xl outline-none">
-            <VaultPanel busy={busy} setBusy={setBusy} />
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <VaultDialog><Button variant="outline" size="sm">Open Vault</Button></VaultDialog>
     </Card>
   )
 }
 
-function VaultPanel({ busy, setBusy }: { busy: boolean; setBusy(value: boolean): void }) {
+export function VaultDialog({ card, children }: { card?: VaultCard; children: ReactElement }) {
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  return (
+    <Dialog.Root open={open} onOpenChange={value => { if (!busy) setOpen(value) }}>
+      <Dialog.Trigger asChild>{children}</Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-48px)] w-[min(720px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border bg-card text-card-foreground shadow-2xl outline-none">
+          <VaultPanel busy={busy} setBusy={setBusy} card={card} close={() => setOpen(false)} />
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  )
+}
+
+function VaultPanel({ busy, setBusy, card, close }: {
+  busy: boolean; setBusy(value: boolean): void; card?: VaultCard; close(): void
+}) {
   const [items, setItems] = useState<VaultItem[] | null>(null)
   const [filter, setFilter] = useState<VaultKind | 'all'>('all')
   const [query, setQuery] = useState('')
-  const [editor, setEditor] = useState<{ kind: VaultKind; item?: VaultItem } | null>(null)
+  const [editor, setEditor] = useState<{ kind: VaultKind; item?: VaultItem } | null>(card ? { kind: card.kind } : null)
   const [error, setError] = useState('')
   const [removing, setRemoving] = useState(false)
   const [copied, setCopied] = useState(false)
   useEffect(() => {
+    if (card) return
     window.noopDesktop.vault.list().then(setItems, cause => setError(ipcErrorMessage(cause, 'Could not open Vault.')))
-  }, [])
+  }, [card])
 
   const back = () => {
+    if (card) return close()
     setError('')
     setCopied(false)
     setEditor(null)
@@ -106,7 +114,7 @@ function VaultPanel({ busy, setBusy }: { busy: boolean; setBusy(value: boolean):
     setError('')
     try {
       const api = window.noopDesktop.vault
-      setItems(await (typeof draft === 'string' ? api.remove(draft) : api.save(draft)))
+      setItems(await (typeof draft === 'string' ? api.remove(draft) : api.save(draft, card?.id)))
       if (typeof draft !== 'string') {
         setQuery('')
         if (filter !== 'all') setFilter(draft.kind)
@@ -131,7 +139,7 @@ function VaultPanel({ busy, setBusy }: { busy: boolean; setBusy(value: boolean):
   return (
     <>
       <header className="flex items-center gap-2 px-5 pt-5 pb-3">
-        {editor ? (
+        {editor && !card ? (
           <Button variant="ghost" size="icon-sm" aria-label="Back to Vault" onClick={back} disabled={busy}><ChevronLeft /></Button>
         ) : <Vault size={19} aria-hidden="true" />}
         <Dialog.Title className="flex-1 text-base font-semibold">
@@ -164,7 +172,7 @@ function VaultPanel({ busy, setBusy }: { busy: boolean; setBusy(value: boolean):
           <fieldset className="grid gap-3 text-xs font-medium" disabled={busy || removing}>
             <label className="grid gap-1.5">
               {kind === 'env' ? 'Variable name' : 'Item name'}
-              <Input name="label" required maxLength={200} defaultValue={item?.label}
+              <Input name="label" required maxLength={200} defaultValue={item?.label ?? card?.label}
                 placeholder={{ login: 'Work account', passkey: 'Work passkey', contact: 'Home', payment: 'Travel card', env: 'SERVICE_API_KEY' }[kind]} />
             </label>
             {kind === 'login' && (
@@ -187,9 +195,9 @@ function VaultPanel({ busy, setBusy }: { busy: boolean; setBusy(value: boolean):
               </label>
             ) : kind === 'contact' ? (
               <>
-                <label className="grid gap-1.5">Full name<Input name="name" defaultValue={item?.kind === 'contact' ? item.name : ''} /></label>
+                <label className="grid gap-1.5">Full name<Input name="name" defaultValue={item?.kind === 'contact' ? item.name : card?.name} /></label>
                 <div className="grid grid-cols-2 gap-3">
-                  <label className="grid gap-1.5">Email<Input name="email" type="email" defaultValue={item?.kind === 'contact' ? item.email : ''} /></label>
+                  <label className="grid gap-1.5">Email<Input name="email" type="email" defaultValue={item?.kind === 'contact' ? item.email : card?.email} /></label>
                   <label className="grid gap-1.5">Phone<Input name="phone" type="tel" defaultValue={item?.kind === 'contact' ? item.phone : ''} /></label>
                 </div>
                 <label className="grid gap-1.5">Address<Textarea name="address" rows={2} defaultValue={item?.kind === 'contact' ? item.address : ''} /></label>

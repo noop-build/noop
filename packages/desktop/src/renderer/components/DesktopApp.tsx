@@ -108,6 +108,7 @@ import { useMcpChangeNotices } from './mcp-servers/change-notices'
 import { parseTeamMessages } from '@noop-build/unified-chat-ui'
 import { teamGroupTitle, teamPartiesInOrder } from '@noop-build/unified-chat-ui'
 import { renderTeamCommand } from './TeamCommandCard'
+import { useVaultCards } from './VaultSaveCard'
 import { openChatInProject } from '../../shared/open-chat'
 // --- end bots ---
 
@@ -464,6 +465,7 @@ export function DesktopApp() {
     )
   }, [orchestration.snapshot.messages, openGroup])
 
+  const renderVaultCards = useVaultCards()
   const renderCommand = useCallback(
     (command: TranscriptCommand) => renderTeamCommand(command, orchestration.snapshot),
     [orchestration.snapshot]
@@ -1232,6 +1234,7 @@ export function DesktopApp() {
                 followUpBehavior={followUpBehavior}
                 renderUserMessage={renderTeamMessages}
                 renderCommand={renderCommand}
+                renderTurnFooter={isCloudMode ? undefined : renderVaultCards}
                 accentColor={
                   selectedThreadIdForAccent
                     ? defaultChatAccentForThread(selectedThreadIdForAccent)

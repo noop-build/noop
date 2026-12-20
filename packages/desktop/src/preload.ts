@@ -35,6 +35,7 @@ import type {
   NoopDesktopApi,
 } from './shared/desktop-api'
 import type { HostMcpIpcResult } from './shared/host-mcp-ipc'
+import type { VaultCard } from './shared/vault'
 
 /**
  * `desktop:mcp-servers:<name>`; a HostMcpError result rejects with an error
@@ -870,7 +871,14 @@ const noopDesktopApi: NoopDesktopApi = {
   vault: {
     list: () => ipcRenderer.invoke('desktop:vault-list'),
     copyEnv: id => ipcRenderer.invoke('desktop:vault-copy-env', id),
-    save: draft => ipcRenderer.invoke('desktop:vault-save', draft),
+    cards: () => ipcRenderer.invoke('desktop:vault-cards'),
+    onCardsChanged: listener => {
+      const wrapped = (_event: Electron.IpcRendererEvent, cards: VaultCard[]) => listener(cards)
+      ipcRenderer.on('desktop:vault-cards-changed', wrapped)
+      return () => ipcRenderer.removeListener('desktop:vault-cards-changed', wrapped)
+    },
+    dismissCard: id => ipcRenderer.invoke('desktop:vault-dismiss-card', id),
+    save: (draft, cardId) => ipcRenderer.invoke('desktop:vault-save', draft, cardId),
     remove: id => ipcRenderer.invoke('desktop:vault-remove', id),
     revoke: (id, agentId, scope) => ipcRenderer.invoke('desktop:vault-revoke', id, agentId, scope),
   },

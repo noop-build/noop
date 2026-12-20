@@ -128,6 +128,7 @@ export type ConversationWorkspaceProps = {
   /** Renders app-specific turn input. Return null for the standard user bubble. */
   renderUserMessage?: (text: string) => ReactNode
   renderCommand?: import('./UnifiedTurnTranscript').UnifiedTurnTranscriptProps['renderCommand']
+  renderTurnFooter?: import('./UnifiedTurnTranscript').UnifiedTurnTranscriptProps['renderTurnFooter']
   /** All open threads across workspaces for the empty-state waiting/activity summary */
   allThreads?: readonly AgentThread[]
   /** Optional resolver mapping a thread to its harness id */
@@ -226,6 +227,7 @@ export function ConversationWorkspace({
   onSelectThread,
   renderUserMessage,
   renderCommand,
+  renderTurnFooter,
   allThreads = [],
   resolveThreadAgent,
   uncommittedFileCount = 0,
@@ -461,7 +463,7 @@ export function ConversationWorkspace({
     const viewport = scrollRef.current
     if (!viewport || !followOutputRef.current) return
     viewport.scrollTop = viewport.scrollHeight
-  }, [visibleApprovals.length, turns, userInputs.length, streamDisconnected, error])
+  }, [visibleApprovals.length, turns, userInputs.length, streamDisconnected, error, renderTurnFooter])
 
   useEffect(() => {
     followOutputRef.current = true
@@ -872,6 +874,7 @@ export function ConversationWorkspace({
             onSelectThread={onSelectThread}
             renderUserMessage={renderUserMessage}
             renderCommand={renderCommand}
+            renderTurnFooter={renderTurnFooter}
             onRetryTurn={retryTurn}
             onForkResponse={
               onFork

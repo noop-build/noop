@@ -2370,9 +2370,17 @@ function registerIpcHandlers() {
     await vault.copyEnv(id, value => clipboard.writeText(value))
     return true
   })
-  ipcMain.handle('desktop:vault-save', async (event, draft: VaultDraft) => {
+  ipcMain.handle('desktop:vault-cards', event => {
     assertTrustedSender(event)
-    const items = await vault.save(draft)
+    return vault.cards()
+  })
+  ipcMain.handle('desktop:vault-dismiss-card', (event, id: string) => {
+    assertTrustedSender(event)
+    return vault.dismissCard(id)
+  })
+  ipcMain.handle('desktop:vault-save', async (event, draft: VaultDraft, cardId?: string) => {
+    assertTrustedSender(event)
+    const items = await vault.save(draft, cardId)
     if (draft.kind === 'login' && draft.id) desktopBrowserGuests.endVaultLogin(draft.id)
     if (draft.kind === 'passkey' && draft.id) await passkeyBrowser.end(draft.id)
     return items
@@ -3924,6 +3932,9 @@ async function bootstrap() {
   })
   agentApiKeys = new AgentApiKeyStore(requireNoopHome().config.root, safeStorage)
   vault = new VaultStore(requireNoopHome().config.root, safeStorage, () => nativeAuth?.getStatus().user?.id)
+  vault.onCardsChanged = cards => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('desktop:vault-cards-changed', cards)
+  }
   hostMcp = createHostMcpService()
   claudeAccountManager = new DesktopClaudeAccountManager({
     noopHome: requireNoopHome(),
@@ -4114,6 +4125,7 @@ async function bootstrap() {
     let vaultOwner = nativeAuth.getStatus().user?.id
     nativeAuth.onStatusChange((status) => {
       if (status.user?.id !== vaultOwner) {
+        vault.clearCards()
         desktopBrowserGuests.endVaultLogin()
         void passkeyBrowser.end()
         vaultOwner = status.user?.id

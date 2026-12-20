@@ -8,6 +8,17 @@ export type VaultApproval = 'deny' | 'once' | 'always'
 export type VaultAgent = { id: string; label: string }
 export type VaultGrant = VaultAgent & { fields?: ContactField[]; signIn?: true }
 
+/** A card can suggest a public label and contact details the user already typed in chat. */
+export type VaultSuggestion = {
+  threadId: string
+  turnId: string
+  kind: VaultKind
+  label: string
+  name?: string
+  email?: string
+}
+export type VaultCard = VaultSuggestion & { id: string; status: 'pending' | 'saved' }
+
 /** The Settings view excludes passwords, TOTP keys and codes, card numbers and env values. */
 export type VaultItem = { id: string; label: string; hint: string } & (
   | { kind: 'login'; origin: string; username: string; allowedAgents?: VaultGrant[]; hasTotp?: boolean; totpAllowedAgents?: VaultAgent[] }
@@ -36,6 +47,7 @@ export type VaultDraft = {
 /** The only operations an agent can request over the daemon connection. */
 export type VaultRequest =
   | { action: 'search'; query: string }
+  | { action: 'suggest'; agent: VaultAgent; suggestion: VaultSuggestion }
   | ({ caller: string; agent: VaultAgent; id: string } & (
       | { action: 'contact'; fields: string[] }
       | { action: 'fill'; origin: string; threadId: string }

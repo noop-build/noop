@@ -112,6 +112,8 @@ export type UnifiedTurnTranscriptProps = {
   renderUserMessage?: (text: string) => ReactNode
   /** Renders an app-specific view of a shell command (see TranscriptCommandView). Return null for the standard row. */
   renderCommand?: RenderCommand
+  /** Host-provided actions attached to this turn, outside the activity fold. */
+  renderTurnFooter?: (turn: AgentTurn) => ReactNode
   onRetryTurn?: (promptText: string) => void
   onForkResponse?: (payload: AgentResponseActionPayload) => void | Promise<void>
   onHandoffResponse?: (
@@ -137,6 +139,7 @@ export function UnifiedTurnTranscript({
   onSelectThread,
   renderUserMessage,
   renderCommand,
+  renderTurnFooter,
   onRetryTurn,
   onForkResponse,
   onHandoffResponse,
@@ -170,6 +173,7 @@ export function UnifiedTurnTranscript({
               onHandoffResponse={onHandoffResponse}
               busy={busy}
             />
+            {renderTurnFooter?.(turn)}
             {markers.length > 0 ? (
               <div className="-mt-6 space-y-1">
                 {markers.map((approval) => (

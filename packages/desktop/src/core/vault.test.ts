@@ -20,6 +20,38 @@ const storage = {
   decryptString: (bytes: Buffer) => Buffer.from(bytes.toString(), 'base64').toString(),
 }
 
+test('A Vault card can only create an item after a local save, and dismissal discards the proposal', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'noop-vault-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const store = new VaultStore(directory, storage, () => 'one')
+  const access = {
+    confirm: async () => assert.fail('No access requested'),
+    prepareFill: () => assert.fail('No fill requested'),
+  }
+  const suggest = (turnId: string) => store.request({
+    action: 'suggest', agent: reports,
+    suggestion: { kind: 'env', label: 'STUDIO_KEY', threadId: 'studio', turnId },
+  }, access)
+  await suggest('first')
+  const [card] = store.cards()
+  assert.deepEqual(await readdir(directory), [])
+  const draft = { kind: 'env' as const, label: 'STUDIO_KEY', hint: '', secret: 'local-only' }
+  await assert.rejects(store.save({ ...draft, secret: '' }, card.id), /valid password/)
+  assert.equal(store.cards()[0].status, 'pending')
+  await store.dismissCard(card.id)
+  assert.deepEqual(store.cards(), [])
+  await assert.rejects(store.save(draft, card.id), /no longer available/)
+  await suggest('second')
+  const [next] = store.cards()
+  await store.save(draft, next.id)
+  assert.equal(store.cards()[0].status, 'saved')
+  assert.doesNotMatch(JSON.stringify(store.cards()), /local-only/)
+  await assert.rejects(store.save(draft, next.id), /no longer available/)
+  assert.equal((await store.list()).length, 1)
+  store.clearCards()
+  assert.deepEqual(store.cards(), [])
+})
+
 test('Vault separates users, keeps env values out of search, and shares only approved contact fields', async t => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'noop-vault-'))
   t.after(() => rm(directory, { recursive: true, force: true }))

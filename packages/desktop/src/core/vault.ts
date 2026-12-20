@@ -7,7 +7,7 @@ import { createSerialQueue } from './bots/fs-utils'
 import { requestVaultApi } from './vault-api'
 import { parseVaultTotp } from './vault-totp'
 import {
-  CONTACT_FIELDS, type ContactField, type VaultApproval, type VaultDraft, type VaultItem, type VaultRequest,
+  CONTACT_FIELDS, type ContactField, type VaultApproval, type VaultCard, type VaultDraft, type VaultItem, type VaultRequest,
 } from '../shared/vault'
 
 type Entry = { item: VaultItem; secret?: string; totp?: string }
@@ -152,6 +152,9 @@ function searchable({ item }: Entry) {
 /** Only Desktop main owns the encrypted file. The daemon never gets the stored entries. */
 export class VaultStore {
   readonly #serial = createSerialQueue()
+  // Card state belongs to this Desktop session. A proposal is not a saved item or a grant.
+  readonly #cards = new Map<string, VaultCard>()
+  onCardsChanged?: (cards: VaultCard[]) => void
 
   constructor(
     private readonly directory: string,
@@ -206,8 +209,39 @@ export class VaultStore {
     copy(entry.secret)
   }
 
-  save(draft: VaultDraft) {
-    return this.#change(draft.id, previous => entryFor(draft, previous))
+  cards() {
+    return [...this.#cards.values()]
+  }
+
+  clearCards() {
+    this.#cards.clear()
+    this.onCardsChanged?.([])
+  }
+
+  #settleCard(id: string, status: 'saved' | 'dismissed') {
+    const card = this.#cards.get(id)
+    if (card?.status !== 'pending') return
+    if (status === 'dismissed') this.#cards.delete(id)
+    else this.#cards.set(id, { ...card, status, name: undefined, email: undefined, label: '' })
+    this.onCardsChanged?.(this.cards())
+  }
+
+  dismissCard(id: string) {
+    return this.#serial(async () => this.#settleCard(id, 'dismissed'))
+  }
+
+  async save(draft: VaultDraft, cardId?: string) {
+    const items = await this.#change(draft.id, previous => {
+      if (cardId !== undefined) {
+        const card = this.#cards.get(cardId)
+        if (card?.status !== 'pending' || card.kind !== draft.kind || draft.id !== undefined) {
+          throw new Error('This Save to Vault card is no longer available.')
+        }
+      }
+      return entryFor(draft, previous)
+    })
+    if (cardId !== undefined) this.#settleCard(cardId, 'saved')
+    return items
   }
 
   remove(id: string) {
@@ -250,6 +284,18 @@ export class VaultStore {
   }
 
   async request(request: VaultRequest, access: VaultAccess): Promise<Record<string, unknown>> {
+    if (request.action === 'suggest') {
+      const { threadId, turnId, kind } = request.suggestion
+      const label = text(request.suggestion.label)
+      const id = randomUUID()
+      this.#cards.set(id, {
+        id, status: 'pending', threadId, turnId, kind, label,
+        name: kind === 'contact' ? text(request.suggestion.name) : undefined,
+        email: kind === 'contact' ? text(request.suggestion.email, 320) : undefined,
+      })
+      this.onCardsChanged?.(this.cards())
+      return { shown: true, next: 'The Save to Vault card is ready. Only the user can save it. Continue the task without asking for private values.' }
+    }
     const file = this.#file()
     // Order permission checks after pending revocations, but never hold the queue over a dialog or HTTP call.
     const entries = await this.#serial(() => this.#read(file))

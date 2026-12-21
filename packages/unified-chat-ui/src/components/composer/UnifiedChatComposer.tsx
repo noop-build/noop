@@ -79,9 +79,11 @@ const skillAccent = 'text-[var(--chat-accent,var(--color-primary))]'
 
 function SkillIcon({ className }: { className: string }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 12 16" fill="currentColor" className={className}>
-      <path d="M5.6 1.4a.4.4 0 0 1 .8 0c.45 2.65 1.55 3.75 4.2 4.2a.4.4 0 0 1 0 .8c-2.65.45-3.75 1.55-4.2 4.2a.4.4 0 0 1-.8 0C5.15 7.95 4.05 6.85 1.4 6.4a.4.4 0 0 1 0-.8C4.05 5.15 5.15 4.05 5.6 1.4Z" />
-      <rect x="3" y="12.75" width="6" height="1.75" rx=".875" />
+    <svg aria-hidden="true" viewBox="0 0 9 13" fill="currentColor" className={className}>
+      <path d="M2 2v9m0-4.5h5" stroke="currentColor" strokeWidth="1.4" />
+      <rect width="4" height="4" rx="1" />
+      <rect x="5" y="4.5" width="4" height="4" rx="1" />
+      <rect y="9" width="4" height="4" rx="1" />
     </svg>
   )
 }
@@ -1391,7 +1393,8 @@ export const UnifiedChatComposer = forwardRef<
   const draftTextClassName = cn(
     'px-2 py-1.5 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:break-word] pointer-coarse:text-base',
     variant === 'standalone' && 'text-base leading-7',
-    skillReferences.length > 0 && '[word-spacing:.18em]'
+    // Leave room for the connector on wrapped lines as well as between words.
+    skillReferences.length > 0 && 'pl-[calc(0.5rem+0.2em)] [word-spacing:.2em]'
   )
 
   return (
@@ -1590,11 +1593,11 @@ export const UnifiedChatComposer = forwardRef<
                 <span key={start}>
                   {draft.slice(skillReferences[index - 1]?.end ?? 0, start)}
                   <span data-skill-token="" className={skillAccent}>
-                    {/* Keep the icon within the sigil's width to preserve the space before it. */}
+                    {/* Keep the raw sigil's advance in sync with the textarea. */}
                     <span className="relative text-transparent">
                       $
                       <SkillIcon className={cn(
-                        'absolute inset-x-0 top-1/2 h-[1.1em] w-full -translate-y-1/2 pr-px',
+                        'absolute right-[.2em] top-[55%] h-[.9em] w-[.625em] -translate-y-1/2',
                         skillAccent
                       )} />
                     </span>

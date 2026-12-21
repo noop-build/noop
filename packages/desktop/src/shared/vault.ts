@@ -5,6 +5,7 @@ export type ContactField = (typeof CONTACT_FIELDS)[number]
 export type VaultApiAuth = 'bearer' | 'x-api-key'
 export type VaultApiCall = { method: string; path: string; body?: string }
 export type VaultApproval = 'deny' | 'once' | 'always'
+type SaveApproval = Exclude<VaultApproval, 'deny'>
 /** Derived by the daemon from the verified main agent, never from CLI flags. */
 export type VaultAgent = { id: string; label: string }
 export type VaultGrant = VaultAgent & { fields?: ContactField[]; signIn?: true }
@@ -19,10 +20,18 @@ export type VaultSuggestion = {
   waitForSave?: boolean
   /** Only for a missing API key. The user supplies the origin and authentication locally. */
   api?: VaultApiCall
+  loginOrigin?: string
+  contactFields?: ContactField[]
   name?: string
   email?: string
 }
-export type VaultCard = VaultSuggestion & { id: string; status: 'pending' | 'saved'; agent: VaultAgent }
+export type VaultCard = VaultSuggestion & {
+  id: string
+  status: 'pending' | 'saved'
+  agent: VaultAgent
+  /** Only Desktop can request setup during an active sign-in. */
+  totpOnly?: boolean
+}
 
 /** The Settings view excludes passwords, TOTP keys and codes, card numbers and env values. */
 export type VaultItem = { id: string; label: string; hint: string } & (
@@ -40,8 +49,11 @@ export type VaultDraft = {
   hint: string
   origin?: string
   auth?: VaultApiAuth
-  /** Local decision for the pending API request on this card only. */
-  apiApproval?: 'once' | 'always'
+  /** Local decisions for the operation displayed on this card only. */
+  apiApproval?: SaveApproval
+  loginApproval?: SaveApproval
+  totpApproval?: SaveApproval
+  contactApproval?: SaveApproval
   username?: string
   signInUrl?: string
   totp?: string
@@ -57,7 +69,7 @@ export type VaultRequest =
   | { action: 'suggest'; agent: VaultAgent; suggestion: VaultSuggestion }
   | ({ caller: string; agent: VaultAgent; id: string } & (
       | { action: 'contact'; fields: string[] }
-      | { action: 'fill'; origin: string; threadId: string }
+      | { action: 'fill'; origin: string; threadId: string; turnId?: string }
       | { action: 'passkey'; threadId: string }
       | { action: 'browser'; threadId: string; input: { operation: string; selector?: string; value?: string } }
       | ({ action: 'request' } & VaultApiCall)

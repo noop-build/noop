@@ -146,6 +146,36 @@ test('Vault separates users, keeps env values out of search, and shares only app
   assert.equal((await search('DEMO_KEY')).count, 0)
 })
 
+test('Contact cards return only requested values and remember only those fields when selected', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'noop-vault-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const store = new VaultStore(directory, storage, () => 'owner')
+  const access = {
+    confirm: async (): Promise<VaultApproval> => 'deny',
+    prepareFill: () => assert.fail('No form access requested'),
+  }
+  for (const choice of ['once', 'always'] as const) {
+    const need = store.request({
+      action: 'suggest', agent: reports,
+      suggestion: {
+        threadId: 'studio', turnId: choice, kind: 'contact', label: 'Editor', waitForSave: true,
+        contactFields: ['email'], name: 'Unrequested',
+      },
+    }, access)
+    const card = store.cards().at(-1)!
+    assert.ok(!card.name)
+    const draft = { kind: 'contact' as const, label: card.label, hint: '', name: 'Private', contactApproval: choice }
+    await assert.rejects(store.save(draft, card.id), /requested contact fields/)
+    const email = 'editor@example.test'
+    const item = (await store.save({ ...draft, email }, card.id)).at(-1)!
+    assert.deepEqual((await need).contact, { email })
+    const read = { action: 'contact' as const, caller: 'chat two', agent: reports, id: item.id, fields: ['email'] }
+    if (choice === 'always') assert.deepEqual(await store.request(read, access), { contact: { email } })
+    else await assert.rejects(store.request(read, access), /declined/)
+    await assert.rejects(store.request({ ...read, fields: ['name'] }, access), /declined/)
+  }
+})
+
 test('Contact permissions cover only approved fields and edits invalidate just the changed values', async t => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'noop-vault-'))
   t.after(() => rm(directory, { recursive: true, force: true }))
@@ -232,6 +262,89 @@ test('Login access stays with one agent, account and origin and never returns cr
   await store.save({ ...login, secret: 'replacement' })
   decision = 'deny'
   await assert.rejects(store.request(request, access), /declined/)
+})
+
+test('Saving a login signs in on the pinned site with independent password and TOTP approvals', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'noop-vault-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const store = new VaultStore(directory, storage, () => 'owner')
+  const origin = 'https://accounts.example.test'
+  const prompts: string[] = []
+  let pinnedId = ''
+  let code = ''
+  const access = {
+    confirm: async (message: string): Promise<VaultApproval> => { prompts.push(message); return 'deny' },
+    prepareFill: (site: string, request: { id: string }) => {
+      assert.equal(site, origin)
+      pinnedId = request.id
+      return async (values: VaultFill, issue?: () => Promise<string>) => {
+        assert.deepEqual(values, { kind: 'login', username: 'reviewer', password: 'private-password' })
+        assert.ok(issue)
+        code = await issue()
+        assert.match(code, /^\d{6}$/)
+        await assert.rejects(issue(), /already been used/)
+      }
+    },
+  }
+  const need = store.request({
+    action: 'suggest', agent: reports,
+    suggestion: { kind: 'login', threadId: 'studio', turnId: 'one', label: 'Review', loginOrigin: origin, waitForSave: true },
+  }, access)
+  const [card] = store.cards()
+  assert.equal(pinnedId, card.id)
+  const draft = {
+    kind: 'login', label: 'Review', hint: '', origin, username: 'reviewer', secret: 'private-password',
+    totp: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', loginApproval: 'always',
+  } as const
+  await assert.rejects(store.save({ ...draft, origin: 'https://other.test' }, card.id), /must match/)
+  await assert.rejects(store.save(draft, card.id), /Choose how/)
+  const [login] = await store.save({ ...draft, totpApproval: 'once' }, card.id)
+  const result = await need
+  assert.equal(result.submitted, true)
+  assert.equal(result.id, pinnedId)
+  assert.equal(login.id, pinnedId)
+  assert.doesNotMatch(JSON.stringify([result, store.cards()]), new RegExp([draft.username, draft.secret, draft.totp, code].join('|')))
+  assert.deepEqual(prompts, [])
+  await assert.rejects(store.request({
+    action: 'fill', id: login.id, agent: reports, origin, caller: 'other chat', threadId: 'two',
+  }, access), /declined/)
+  assert.equal(prompts.length, 1)
+  assert.match(prompts[0], /TOTP/)
+})
+
+test('A TOTP challenge adds the setup key to the existing login and continues the same sign-in', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'noop-vault-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const store = new VaultStore(directory, storage, () => 'owner')
+  const origin = 'https://accounts.example.test'
+  const [login] = await store.save({ kind: 'login', label: 'Review', hint: '', origin, username: 'user', secret: 'password' })
+  const prompted = Promise.withResolvers<string>()
+  store.onCardsChanged = cards => {
+    const card = cards.find(item => item.totpOnly && item.status === 'pending')
+    if (card) prompted.resolve(card.id)
+  }
+  let prompts = 0
+  let fills = 0
+  const access = {
+    confirm: async (): Promise<VaultApproval> => { prompts++; return 'always' },
+    prepareFill: () => async (values: VaultFill, issue?: () => Promise<string>) => {
+      fills++
+      assert.deepEqual(values, { kind: 'login', username: 'user', password: 'password' })
+      assert.ok(issue)
+      assert.match(await issue(), /^\d{6}$/)
+    },
+  }
+  const request = { action: 'fill', id: login.id, agent: reports, origin, caller: 'chat', threadId: 'studio', turnId: 'one' } as const
+  const pending = store.request(request, access)
+  const id = await prompted.promise
+  const items = await store.save({ kind: 'login', label: '', hint: '', totp: 'JBSWY3DPEHPK3PXP', totpApproval: 'always' }, id)
+  assert.equal((await pending).submitted, true)
+  assert.equal(items.length, 1)
+  assert.equal(items[0].id, login.id)
+  assert.equal(fills, 1)
+  await store.request({ ...request, threadId: 'two', turnId: 'two' }, access)
+  assert.equal(fills, 2)
+  assert.equal(prompts, 1)
 })
 
 test('TOTP supports RFC 6238 and keeps its one-time and persistent grants separate from passwords', async t => {
@@ -401,7 +514,15 @@ test('Payment fills always require a fresh one-time approval', async t => {
   const [login] = await store.save({
     kind: 'login', label: 'Work', hint: '', origin: 'accounts.example.test', username: 'user', secret: ' kept spaces ',
   })
-  const [, card] = await store.save({ kind: 'payment', label: 'Travel', hint: '', secret: '4242 4242 4242 4242', expiry: '09/30' })
+  const need = store.request({
+    action: 'suggest', agent: reports,
+    suggestion: { kind: 'payment', label: 'Travel', threadId: 'test', turnId: 'one', waitForSave: true },
+  }, { confirm: async () => assert.fail('Save only'), prepareFill: () => assert.fail('Save only') })
+  const [proposal] = store.cards()
+  const draft = { kind: 'payment', label: 'Travel', hint: '', secret: '4242 4242 4242 4242', expiry: '09/30' } as const
+  await assert.rejects(store.save({ ...draft, loginApproval: 'always' }, proposal.id), /No pending password/)
+  const [, card] = await store.save(draft, proposal.id)
+  assert.equal((await need).id, card.id)
   const views = await store.save({ ...card, expiry: '12/31', secret: '' })
   assert.doesNotMatch(JSON.stringify(views), /42424242|kept spaces/)
   const origin = 'https://checkout.example.test'

@@ -11,13 +11,14 @@ import {
 } from '../shared/vault'
 
 type Entry = { item: VaultItem; secret?: string; totp?: string }
+type FillRequest = Extract<VaultRequest, { action: 'fill' }>
 export type VaultFill =
   | { kind: 'login'; username: string; password: string }
   | { kind: 'payment'; number: string; expiry: string }
 
 type VaultAccess = {
   confirm(message: string, detail: string, allowAlways: boolean): Promise<VaultApproval>
-  prepareFill(origin: string, request: Extract<VaultRequest, { action: 'fill' }>): (values: VaultFill, issueTotp?: () => Promise<string>) => Promise<void>
+  prepareFill(origin: string, request: FillRequest): (values: VaultFill, issueTotp?: () => Promise<string>) => Promise<void>
   passkey?(request: Extract<VaultRequest, { action: 'passkey' }>, url: string): Promise<void>
   passkeyBrowser?(request: Extract<VaultRequest, { action: 'browser' }>): Promise<unknown>
   browser?(request: Extract<VaultRequest, { action: 'browser' }>): Promise<unknown>
@@ -29,6 +30,18 @@ function text(value: unknown, limit = 200) {
     throw new Error('Invalid or oversized Vault field.')
   }
   return value.trim()
+}
+
+function remember(choice: VaultApproval | undefined) {
+  if (choice !== 'once' && choice !== 'always') throw new Error('Choose how to allow this request.')
+  return choice === 'always'
+}
+
+function contactValues(item: Extract<VaultItem, { kind: 'contact' }>, fields: ContactField[]) {
+  if (!fields.length || fields.some(field => !CONTACT_FIELDS.includes(field) || !item[field])) {
+    throw new Error('Enter the requested contact fields.')
+  }
+  return Object.fromEntries(fields.map(field => [field, item[field]]))
 }
 
 function entryFor(draft: VaultDraft, previous?: Entry): Entry {
@@ -140,7 +153,7 @@ export class VaultStore {
   readonly #serial = createSerialQueue()
   // Card state belongs to this Desktop session. A proposal is not a saved item or a grant.
   readonly #cards = new Map<string, VaultCard>()
-  readonly #waiting = new Map<string, (entry?: Entry) => void>()
+  readonly #waiting = new Map<string, { finish(entry?: Entry): void; login?: Entry }>()
   onCardsChanged?: (cards: VaultCard[]) => void
 
   constructor(
@@ -200,8 +213,16 @@ export class VaultStore {
     return [...this.#cards.values()]
   }
 
+  #show(card: VaultCard, login?: Entry) {
+    this.#cards.set(card.id, card)
+    // Register before notifying the UI. Never hold the write queue while the user decides.
+    const pending = card.waitForSave ? new Promise<Entry | undefined>(finish => this.#waiting.set(card.id, { finish, login })) : undefined
+    this.onCardsChanged?.(this.cards())
+    return pending
+  }
+
   clearCards() {
-    for (const finish of this.#waiting.values()) finish()
+    for (const { finish } of this.#waiting.values()) finish()
     this.#waiting.clear()
     this.#cards.clear()
     this.onCardsChanged?.([])
@@ -221,7 +242,7 @@ export class VaultStore {
     if (card?.status !== 'pending') return
     if (!entry) this.#cards.delete(id)
     else this.#cards.set(id, { ...card, status: 'saved', api: undefined, name: undefined, email: undefined, label: '' })
-    this.#waiting.get(id)?.(entry)
+    this.#waiting.get(id)?.finish(entry)
     this.#waiting.delete(id)
     this.onCardsChanged?.(this.cards())
   }
@@ -232,20 +253,37 @@ export class VaultStore {
 
   async save(draft: VaultDraft, cardId?: string) {
     let created: Entry | undefined
-    const items = await this.#change(draft.id, previous => {
+    const login = cardId === undefined ? undefined : this.#waiting.get(cardId)?.login
+    const items = await this.#change(login?.item.id ?? draft.id, previous => {
       const card = cardId === undefined ? undefined : this.#cards.get(cardId)
       if (cardId !== undefined && (card?.status !== 'pending' || card.kind !== draft.kind || draft.id !== undefined)) {
         throw new Error('This Save to Vault card is no longer available.')
       }
+      if (draft.apiApproval !== undefined && !card?.api) throw new Error('API approval requires a pending API key request.')
+      if (draft.contactApproval !== undefined && !card?.contactFields) throw new Error('No pending contact request.')
+      if (draft.loginApproval !== undefined && (!card?.loginOrigin || card.totpOnly)) throw new Error('No pending password request.')
+      if (draft.totpApproval !== undefined && (!card?.loginOrigin || !draft.totp)) throw new Error('No pending TOTP setup.')
+      if (login) {
+        // A verification challenge can only add a seed to the unchanged login that opened it.
+        if (login.item.kind !== 'login' || login.totp || !draft.totp || JSON.stringify(login) !== JSON.stringify(previous)) {
+          throw new Error('The login changed or the TOTP setup key is missing.')
+        }
+        draft = { ...login.item, totp: draft.totp, totpApproval: draft.totpApproval }
+      }
       const entry = entryFor(draft, previous)
       if (card?.api && entry.item.kind === 'env') {
         if (!entry.item.origin) throw new Error('Enter the trusted API origin for this request.')
-        if (draft.apiApproval !== 'once' && draft.apiApproval !== 'always') {
-          throw new Error('Choose how to allow this API request.')
+        if (remember(draft.apiApproval)) entry.item.allowedAgents = [card.agent]
+      } else if (card?.contactFields && entry.item.kind === 'contact') {
+        contactValues(entry.item, card.contactFields)
+        if (remember(draft.contactApproval)) entry.item.allowedAgents = [{ ...card.agent, fields: card.contactFields }]
+      } else if (card?.loginOrigin && entry.item.kind === 'login') {
+        if (entry.item.origin !== card.loginOrigin) throw new Error('The site must match the requested sign-in.')
+        if (!login) {
+          entry.item.id = card.id
+          if (remember(draft.loginApproval)) entry.item.allowedAgents = [{ ...card.agent, signIn: true }]
         }
-        if (draft.apiApproval === 'always') entry.item.allowedAgents = [card.agent]
-      } else if (draft.apiApproval !== undefined) {
-        throw new Error('API approval requires a pending API key request.')
+        if (entry.totp && remember(draft.totpApproval)) entry.item.totpAllowedAgents = [card.agent]
       }
       created = entry
       return entry
@@ -294,6 +332,34 @@ export class VaultStore {
     })
   }
 
+  async #signIn(request: FillRequest, fill: ReturnType<VaultAccess['prepareFill']>, entry: Entry, approveTotp?: () => Promise<void>) {
+    const { item, secret, totp } = entry
+    if (item.kind !== 'login' || !secret) throw new Error('Login unavailable.')
+    const { origin } = item
+    let issued = false
+    const issueTotp = async () => {
+      if (issued) throw new Error('A code has already been used for this sign-in.')
+      issued = true
+      if (totp) {
+        await approveTotp?.()
+        return parseVaultTotp(totp).generate()
+      }
+      // Only a recognized verification form can open this card. The model cannot select a login to edit.
+      if (!request.turnId) throw new Error('TOTP setup requires an active chat turn.')
+      const saved = await this.#show({
+        id: randomUUID(), status: 'pending', kind: 'login', label: item.label, loginOrigin: origin,
+        agent: request.agent, threadId: request.threadId, turnId: request.turnId, waitForSave: true, totpOnly: true,
+      }, entry)
+      if (!saved?.totp) throw new Error('TOTP setup cancelled. Stop this sign-in. Do not retry.')
+      return parseVaultTotp(saved.totp).generate()
+    }
+    await fill({ kind: 'login', username: item.username, password: secret }, issueTotp)
+    return {
+      filled: true, submitted: true, origin,
+      next: `Check the sign-in result with noop-orch vault browser --id ${item.id} --operation snapshot and continue the task. For verification or a failed login, ask the user to take over. Do not resubmit.`,
+    }
+  }
+
   async request(request: VaultRequest, access: VaultAccess): Promise<Record<string, unknown>> {
     if (request.action === 'suggest') {
       const { threadId, turnId, kind, waitForSave, api } = request.suggestion
@@ -303,18 +369,34 @@ export class VaultStore {
       } else if (api) throw new Error('Only a required API key can include a request.')
       const label = text(request.suggestion.label)
       const id = randomUUID()
-      this.#cards.set(id, {
-        id, status: 'pending', threadId, turnId, kind, label, waitForSave, agent: request.agent, api,
-        name: kind === 'contact' ? text(request.suggestion.name) : undefined,
-        email: kind === 'contact' ? text(request.suggestion.email, 320) : undefined,
+      const contactFields = waitForSave && kind === 'contact' ? request.suggestion.contactFields : undefined
+      if (kind === 'contact' && waitForSave && (!contactFields?.length || contactFields.some(field => !CONTACT_FIELDS.includes(field)))) {
+        throw new Error('Specify the required contact fields.')
+      }
+      const loginOrigin = waitForSave && kind === 'login' ? vaultWebsite(text(request.suggestion.loginOrigin, 2048)).origin : undefined
+      // Pin the active tab and URL before asking the user to authorize this sign-in.
+      const login: FillRequest | undefined = loginOrigin ? {
+        action: 'fill', id, origin: loginOrigin, threadId, turnId, agent: request.agent, caller: request.agent.label,
+      } : undefined
+      const fill = login && access.prepareFill(login.origin, login)
+      const pending = this.#show({
+        id, status: 'pending', threadId, turnId, kind, label, waitForSave, agent: request.agent, api, loginOrigin, contactFields,
+        name: kind === 'contact' && (!contactFields || contactFields.includes('name')) ? text(request.suggestion.name) : undefined,
+        email: kind === 'contact' && (!contactFields || contactFields.includes('email')) ? text(request.suggestion.email, 320) : undefined,
       })
-      // Hold only this tool call, never the Vault write queue. Register before notifying the UI.
-      const pending = waitForSave ? new Promise<Entry | undefined>(resolve => this.#waiting.set(id, resolve)) : undefined
-      this.onCardsChanged?.(this.cards())
       if (pending) {
         const entry = await pending
         if (!entry) return { cancelled: true, next: 'Vault request cancelled. Stop this operation and do not ask again.' }
         const { item, secret } = entry
+        if (login && fill) {
+          return { saved: true, id: item.id, kind, ...await this.#signIn(login, fill, entry) }
+        }
+        if (contactFields && item.kind === 'contact') {
+          return {
+            saved: true, id: item.id, kind, contact: contactValues(item, contactFields),
+            next: 'Continue the task with these approved details. Do not request them again.',
+          }
+        }
         if (api && item.kind === 'env' && secret) {
           // One use is the exact request shown on the card. No transferable permission or second tool call.
           const response = await requestVaultApi(item, secret, api, 'approved-on-save')
@@ -397,7 +479,7 @@ export class VaultStore {
       await confirm(`Share ${fields.join(', ')} for “${item.label}” with ${agent.label}?`,
         'These details may appear in chat history. Always allow lets this agent read these fields again without asking. Revoke access in Settings → Vault.',
         fields)
-      return { contact: Object.fromEntries(fields.map(field => [field, item[field]])) }
+      return { contact: contactValues(item, fields) }
     }
     if (request.action === 'request' && item.kind === 'env' && secret) {
       return requestVaultApi(item, secret, request, { agent, confirm })
@@ -435,20 +517,9 @@ export class VaultStore {
       await confirm(`Allow ${agent.label} to sign in to ${origin} using “${item.label}”?`,
         `Noop will submit the login for ${item.username}. The agent can continue working in the signed-in tab. ` +
         'Always allow lets this agent sign in again without asking. Revoke access in Settings → Vault.')
-      const totp = entry.totp
-      let issued = false
-      const issueTotp = totp ? async () => {
-        if (issued) throw new Error('A code has already been used for this sign-in.')
-        issued = true
-        await confirm(`Allow ${agent.label} to use a TOTP code on ${origin}?`,
-          `Noop will submit a sign-in code for ${item.username}. Always allow covers future sign-ins with this account and setup key. Revoke TOTP access in Settings → Vault.`, 'totp')
-        return parseVaultTotp(totp).generate()
-      } : undefined
-      await fill({ kind: 'login', username: item.username, password: secret }, issueTotp)
-      return {
-        filled: true, submitted: true, origin,
-        next: `Check the sign-in result with noop-orch vault browser --id ${item.id} --operation snapshot and continue the task. For verification or a failed login, ask the user to take over. Do not resubmit.`,
-      }
+      return this.#signIn(request, fill, authorizedEntry, () =>
+        confirm(`Allow ${agent.label} to use a TOTP code on ${origin}?`,
+          `Noop will submit a sign-in code for ${item.username}. Always allow covers future sign-ins with this account and setup key. Revoke TOTP access in Settings → Vault.`, 'totp'))
     }
     throw new Error('That action is not available for this item. Vault cannot reveal secret values.')
   }

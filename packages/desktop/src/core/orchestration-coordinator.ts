@@ -16,7 +16,7 @@ import type {
 } from '@noop-build/agent-runtime-contracts' with { 'resolution-mode': 'import' }
 import { desktopLocalAgentCatalogEntry, isDesktopLocalAgentId, type DesktopLocalAgentId } from '../shared/local-agents'
 import { isDailyTime, type MessageDraft, type ScheduledMessage } from '../shared/schedules'
-import { VAULT_KINDS, type VaultHandler } from '../shared/vault'
+import { CONTACT_FIELDS, VAULT_KINDS, type VaultHandler } from '../shared/vault'
 import type { readClaudeLimits } from './claude-usage'
 import {
   CLI_LISTED_MODEL_AGENT_IDS,
@@ -891,13 +891,22 @@ export class DesktopOrchestrationCoordinator {
         const apiCall = () => ({
           method: requireFlag(flags, 'method'), path: requireFlag(flags, 'path'), body: optionalFlag(flags, 'body'),
         })
+        const contactFields = () => {
+          const requested = requireFlag(flags, 'fields').split(',').map(field => field.trim())
+          const fields = CONTACT_FIELDS.filter(field => requested.includes(field))
+          if (!fields.length || fields.length !== requested.length) throw new Error('Choose distinct fields from name,email,phone,address.')
+          return fields
+        }
         if (action === 'suggest' || action === 'need') {
           const turnId = verified?.activeTurnId
           if (!turnId) throw new Error('Save to Vault requires an active chat turn.')
           const kind = VAULT_KINDS.find(value => value === flags.kind)
           if (!kind) throw new Error('Choose --kind login, passkey, payment, contact or env.')
           const needsKey = action === 'need' && kind === 'env'
+          const needsLogin = action === 'need' && kind === 'login'
+          const needsContact = action === 'need' && kind === 'contact'
           const allowed = ['from', 'kind', 'label', ...(kind === 'contact' ? ['name', 'email'] : []),
+            ...(needsLogin ? ['origin'] : []), ...(needsContact ? ['fields'] : []),
             ...(needsKey ? ['method', 'path', 'body'] : [])]
           if (args.length !== 1 || Object.keys(flags).some(key => !allowed.includes(key))) {
             if (needsKey) throw new Error('Supply only the variable name, method, path and optional JSON body. The user chooses the key, origin and access locally.')
@@ -911,14 +920,16 @@ export class DesktopOrchestrationCoordinator {
             threadId, turnId, kind, label: optionalFlag(flags, 'label') ?? '',
             waitForSave: action === 'need',
             api: needsKey ? apiCall() : undefined,
+            loginOrigin: needsLogin ? requireFlag(flags, 'origin') : undefined,
+            contactFields: needsContact ? contactFields() : undefined,
             name: prefill('name'), email: prefill('email'),
           } })
         }
         const id = requireFlag(flags, 'id')
         if (action === 'contact') {
-          return vault({ action, caller, agent, id, fields: requireFlag(flags, 'fields').split(',').map(field => field.trim()) })
+          return vault({ action, caller, agent, id, fields: contactFields() })
         }
-        if (action === 'fill') return vault({ action, caller, agent, id, threadId, origin: requireFlag(flags, 'origin') })
+        if (action === 'fill') return vault({ action, caller, agent, id, threadId, turnId: verified.activeTurnId ?? undefined, origin: requireFlag(flags, 'origin') })
         if (action === 'passkey') return vault({ action, caller, agent, id, threadId })
         if (action === 'browser') {
           const operation = requireFlag(flags, 'operation')

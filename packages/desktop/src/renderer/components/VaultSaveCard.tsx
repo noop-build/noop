@@ -4,7 +4,8 @@ import { ipcErrorMessage } from '@noop-build/unified-chat-ui'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { vaultApiOrigin, type VaultCard, type VaultDraft } from '../../shared/vault'
+import { Textarea } from '@/components/ui/textarea'
+import { vaultApiOrigin, type ContactField, type VaultCard, type VaultDraft } from '../../shared/vault'
 import { VaultApiFields, VaultDialog, categories } from './VaultSection'
 
 // Only Desktop's verified suggestions can render cards. Never interpret assistant text or shell output.
@@ -44,7 +45,7 @@ function VaultSaveCard({ card }: { card: VaultCard }) {
   if (card.status === 'saved') {
     return (
       <div className="-mt-4 flex items-center gap-2 text-xs text-muted-foreground" role="status">
-        <Check size={15} aria-hidden="true" /> Saved to Vault · {item[0].toUpperCase() + item.slice(1)}
+        <Check size={15} aria-hidden="true" /> Saved to Vault · {card.totpOnly ? 'TOTP' : item[0].toUpperCase() + item.slice(1)}
       </div>
     )
   }
@@ -73,7 +74,7 @@ function VaultSaveCard({ card }: { card: VaultCard }) {
       </span>
     </header>
   )
-  if (card.api) {
+  if (card.api || card.loginOrigin || card.contactFields) {
     return (
       <Card as="section" aria-label="Save to Vault" className="-mt-4 max-w-[540px] gap-3 rounded-xl">
         {header}
@@ -81,10 +82,11 @@ function VaultSaveCard({ card }: { card: VaultCard }) {
           event.preventDefault()
           if (busy) return
           const fields = Object.fromEntries(new FormData(event.currentTarget))
-          void respond({ kind: 'env', hint: '', ...fields } as VaultDraft)
+          void respond({ kind, hint: '', label, origin: card.loginOrigin, ...fields } as VaultDraft)
         }}>
           <fieldset disabled={busy} className="@container grid min-w-0 gap-3 text-xs font-medium">
-            <ApiKeyRequest card={card} />
+            {card.loginOrigin ? <LoginRequest card={card} /> : card.contactFields ?
+              <ContactRequest card={card} fields={card.contactFields} /> : <ApiKeyRequest card={card} />}
             {error && <p className="text-destructive" role="alert">{error}</p>}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Button type="button" variant="ghost" onClick={() => void respond()}>Dismiss</Button>
@@ -125,6 +127,95 @@ function VaultSaveCard({ card }: { card: VaultCard }) {
   )
 }
 
+function AccessChoice({ name, title, once, always }: {
+  name: 'loginApproval' | 'totpApproval' | 'contactApproval' | 'apiApproval'
+  title: string
+  once: string
+  always: string
+}) {
+  return (
+    <fieldset className="grid min-w-0 gap-2 @min-[380px]:grid-cols-2">
+      <legend className={name === 'apiApproval' ? 'sr-only' : 'mb-1.5 font-semibold'}>{title}</legend>
+      {(['once', 'always'] as const).map(value => (
+        <label key={value} className="flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 has-checked:border-primary has-checked:bg-accent">
+          <input type="radio" name={name} value={value} defaultChecked={value === 'once'} className="mt-0.5 accent-primary" />
+          <span>{value === 'once' ? 'Allow once' : 'Always allow'}
+            <span className="mt-1 block font-normal text-muted-foreground">{value === 'once' ? once : always}</span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+
+function LoginRequest({ card }: { card: VaultCard }) {
+  const [hasSetup, setHasSetup] = useState(false)
+  const bot = card.agent.id.startsWith('bot:')
+  const scope = bot ? 'across this bot’s chats' : 'in this chat only'
+  return (
+    <>
+      <p className="font-normal break-words" role="status">
+        <strong>{bot ? card.agent.label : 'This chat'}</strong> {card.totpOnly ? <>needs a TOTP code for <strong>{card.label}</strong> on </> : 'wants to sign in to '}
+        <strong className="break-all">{card.loginOrigin}</strong>. Noop will submit the form and let the agent continue in this tab.
+      </p>
+      {!card.totpOnly && (
+        <>
+          <label className="grid gap-1.5">Item name
+            <Input name="label" required maxLength={200} defaultValue={card.label || card.loginOrigin} />
+          </label>
+          <div className="grid gap-3 @min-[380px]:grid-cols-2">
+            <label className="grid gap-1.5">Username or email
+              <Input name="username" required maxLength={320} spellCheck={false} />
+            </label>
+            <label className="grid gap-1.5">Password
+              <Input name="secret" type="password" autoComplete="new-password" required />
+            </label>
+          </div>
+          <AccessChoice name="loginApproval" title="Password access" once="Only this sign-in."
+            always={`Future sign-ins to this account ${scope}.`} />
+        </>
+      )}
+      <label className="grid gap-1.5">TOTP setup key{!card.totpOnly && ' (optional)'}
+        <Input name="totp" type="password" autoComplete="off" spellCheck={false} maxLength={4096} required={card.totpOnly}
+          placeholder="Base32 setup key or otpauth://totp/ URI" onChange={event => setHasSetup(!!event.target.value)} />
+      </label>
+      {(hasSetup || card.totpOnly) && <AccessChoice name="totpApproval" title="TOTP access" once="One code for this sign-in."
+        always={`Future codes for this account ${scope}.`} />}
+      <p className="text-[11px] leading-relaxed font-normal text-muted-foreground">
+        Passwords, setup keys and codes stay out of chat. Agents can search the item name and site.
+      </p>
+    </>
+  )
+}
+
+const contactLabels = { name: 'Full name', email: 'Email', phone: 'Phone', address: 'Address' }
+
+function ContactRequest({ card, fields }: { card: VaultCard; fields: ContactField[] }) {
+  const bot = card.agent.id.startsWith('bot:')
+  return (
+    <>
+      <p className="font-normal break-words" role="status">
+        <strong>{bot ? card.agent.label : 'This chat'}</strong> needs the following contact details. Saving shares them with the agent and resumes this task.
+      </p>
+      <label className="grid gap-1.5">Item name
+        <Input name="label" required maxLength={200} defaultValue={card.label} placeholder="Work contact" />
+      </label>
+      {fields.map(field => (
+        <label className="grid gap-1.5" key={field}>{contactLabels[field]}
+          {field === 'address' ? <Textarea name="address" rows={2} required maxLength={1000} /> :
+            <Input name={field} type={field === 'email' ? 'email' : field === 'phone' ? 'tel' : 'text'} required
+              maxLength={field === 'email' ? 320 : 200} defaultValue={field === 'phone' ? '' : card[field]} />}
+        </label>
+      ))}
+      <AccessChoice name="contactApproval" title="Contact access" once="Share these fields once."
+        always={`Read these fields again ${bot ? 'across this bot’s chats' : 'in this chat only'}.`} />
+      <p className="text-[11px] font-normal text-muted-foreground">
+        Shared details may appear in chat history. All agents can search the item name.
+      </p>
+    </>
+  )
+}
+
 function ApiKeyRequest({ card }: { card: VaultCard }) {
   const [site, setSite] = useState('')
   const { api, agent } = card
@@ -154,23 +245,8 @@ function ApiKeyRequest({ card }: { card: VaultCard }) {
         <code className="break-all" dir="ltr">{api.method} {origin ? new URL(api.path, origin).href : api.path}</code>
         {api.body && <pre className="max-h-32 overflow-auto font-normal break-all whitespace-pre-wrap" dir="ltr">{api.body}</pre>}
       </div>
-      <fieldset className="grid min-w-0 gap-2 @min-[380px]:grid-cols-2">
-        <legend className="sr-only">Access to this key on this origin</legend>
-        <label className="flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 has-checked:border-primary has-checked:bg-accent">
-          <input type="radio" name="apiApproval" value="once" defaultChecked className="mt-0.5 accent-primary" />
-          <span>Allow once
-            <span className="mt-1 block font-normal text-muted-foreground">Only this request.</span>
-          </span>
-        </label>
-        <label className="flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 has-checked:border-primary has-checked:bg-accent">
-          <input type="radio" name="apiApproval" value="always" className="mt-0.5 accent-primary" />
-          <span>Always allow
-            <span className="mt-1 block font-normal text-muted-foreground">
-              All GET and POST requests on this origin {bot ? 'across this bot’s chats' : 'in this chat only'}.
-            </span>
-          </span>
-        </label>
-      </fieldset>
+      <AccessChoice name="apiApproval" title="Access to this key on this origin" once="Only this request."
+        always={`All GET and POST requests on this origin ${bot ? 'across this bot’s chats' : 'in this chat only'}.`} />
       <p className="text-[11px] leading-relaxed font-normal text-muted-foreground">
         The service receives the key. The agent sees the response. Calls may change data or incur charges.
       </p>

@@ -197,7 +197,7 @@ test('a new Desktop chat gets Vault instructions and can look up a saved login w
   })
 })
 
-test('CLI and ACP chats can approve a key on save and share sign-in grants only within the same bot', async t => {
+test('CLI and ACP chats can approve Vault actions on save and share sign-in grants only within the same bot', async t => {
   await withHome(async home => {
     const { config } = await fakeHarnesses(home)
     const vault = new VaultStore(home.config.root, {
@@ -223,9 +223,16 @@ const reply = prompt => {
   if (/private-user|private-password|GEZDGNBV|private-api-key/.test(prompt)) return 'Exposed credentials'
   if (prompt.includes('Noop Vault error')) return prompt.includes('noop_vault_') ? 'Unexpected retry' : 'Denied'
   if (prompt.includes('"submitted":true')) return 'Signed in'
+  if (prompt.includes('"contact":{"email":"qa@example.test"}')) return 'Contact received'
   if (prompt.includes('"shown":true')) return 'Card ready'
   if (prompt.includes('"saved":true') && prompt.includes('"reports":7')) return 'Resumed with ' + prompt.match(/"saved":true,"id":"([^"]+)"/)?.[1]
   const name = prompt.match(/noop_vault_[a-f0-9]+/)?.[0]
+  if (name && prompt.includes('NEED-LOGIN') && prompt.includes('noop-orch vault need --kind login')) return JSON.stringify({
+    [name]: ['need', '--kind', 'login', '--label', 'Studio', '--origin', '${origin}']
+  })
+  if (name && prompt.includes('NEED-CONTACT') && prompt.includes('noop-orch vault need --kind contact')) return JSON.stringify({
+    [name]: ['need', '--kind', 'contact', '--label', 'QA', '--fields', 'email']
+  })
   if (name && prompt.includes('NEED-KEY') && prompt.includes('noop-orch vault need')) return JSON.stringify({
     [name]: ['need', '--kind', 'env', '--label', 'REPORTS_KEY', '--method', 'GET', '--path', '/reports']
   })
@@ -272,7 +279,11 @@ else if (process.argv.includes('--acp') || ['stdio', 'acp'].includes(process.arg
         if (request.action === 'suggest') {
           return vault.request(request, {
             confirm: async () => assert.fail('A suggestion must not ask to use an item.'),
-            prepareFill: () => assert.fail('A suggestion must not fill a form.'),
+            prepareFill: target => async (_, issue) => {
+              assert.equal(target, origin)
+              assert.equal(request.suggestion.kind, 'login')
+              assert.match(await issue!(), /^\d{6}$/)
+            },
           })
         }
         assert.equal(request.action, 'fill')
@@ -298,14 +309,26 @@ else if (process.argv.includes('--acp') || ['stdio', 'acp'].includes(process.arg
           threadId, idempotencyKey: key + '-turn',
           input: { schemaVersion: '1', parts: [{ type: 'text', text }] },
         })
-        if (text === 'NEED-KEY') {
-          const card = await waitFor('the required key card', async () => vault.cards().find(c => c.threadId === threadId))
+        if (text.startsWith('NEED-')) {
+          const card = await waitFor('the required Vault card', async () => vault.cards().find(c => c.threadId === threadId))
           assert.equal(card.waitForSave, true)
-          assert.equal(card.api?.path, '/reports')
           assert.equal(card.agent.label, 'Reports (Bot)')
           const { thread } = await cli.agentRequest<{ thread: AgentThread }>('thread/read', { threadId })
           assert.equal(thread.turns?.data[0]?.status, 'inProgress')
-          await vault.save({ kind: 'env', label: card.label, hint: '', origin, secret: 'private-api-key', apiApproval: 'once' }, card.id)
+          const base = { label: card.label, hint: '' }
+          if (text === 'NEED-KEY') {
+            assert.equal(card.api?.path, '/reports')
+            await vault.save({ ...base, kind: 'env', origin, secret: 'private-api-key', apiApproval: 'once' }, card.id)
+          } else if (text === 'NEED-CONTACT') {
+            assert.deepEqual(card.contactFields, ['email'])
+            await vault.save({ ...base, kind: 'contact', email: 'qa@example.test', contactApproval: 'once' }, card.id)
+          } else {
+            assert.equal(card.loginOrigin, origin)
+            await vault.save({
+              ...base, kind: 'login', origin, username: 'private-user', secret: 'private-password',
+              totp: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', loginApproval: 'once', totpApproval: 'once',
+            }, card.id)
+          }
         }
         const turn = await waitFor('the Vault result', async () => {
           const read = await cli.agentRequest<{ thread: AgentThread }>('thread/read', { threadId })
@@ -313,7 +336,7 @@ else if (process.argv.includes('--acp') || ['stdio', 'acp'].includes(process.arg
           return last && ['completed', 'failed'].includes(last.status) && last
         })
         assert.equal(turn.status, 'completed', JSON.stringify(turn))
-        if (text === 'NEED-KEY') assert.equal(turn.turnId, vault.cards().find(c => c.threadId === threadId)?.turnId)
+        if (text.startsWith('NEED-')) assert.equal(turn.turnId, vault.cards().find(c => c.threadId === threadId)?.turnId)
         if (text.includes('SAVE-CONTACT')) {
           const card = vault.cards().find(c => c.threadId === threadId && c.turnId === turn.turnId)
           assert.equal(card?.status, 'pending')
@@ -330,6 +353,9 @@ else if (process.argv.includes('--acp') || ['stdio', 'acp'].includes(process.arg
         const saved = (await vault.list()).find(item => item.kind === 'env')!
         assert.deepEqual(resumed, ['Resumed with ' + saved.id], harness)
         await vault.remove(saved.id)
+        assert.deepEqual(await run(reports.botId, 'contact-' + harness, 'NEED-CONTACT'), ['Contact received'], harness)
+        assert.deepEqual(await run(reports.botId, 'login-' + harness, 'NEED-LOGIN'), ['Signed in'], harness)
+        for (const item of await vault.list()) if (item.id !== login.id) await vault.remove(item.id)
         assert.deepEqual(await run(reports.botId, 'switch-' + harness), ['Signed in'], harness)
         assert.ok(callers.at(-1)!.caller.includes(desktopLocalAgentCatalogEntry(harness).name), harness)
         assert.equal(callers[0].id, callers.at(-1)!.id, harness)

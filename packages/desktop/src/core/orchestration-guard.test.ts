@@ -279,6 +279,8 @@ test('Vault suggestions reject private fields and cannot target another chat or 
     for (const flag of ['--origin', '--secret', '--apiApproval']) {
       await assert.rejects(call(['need', ...api, flag, 'disallowed']), /user chooses the key, origin and access locally/)
     }
+    await assert.rejects(call(['need', '--kind', 'contact', '--fields', 'email,secret']), /distinct fields/)
+    await assert.rejects(call(['need', '--kind', 'login', '--origin', 'https://example.test', '--loginApproval', 'always']), /Only suggest/)
     h.threads.get('chat')!.activeTurnId = 'other'
     await assert.rejects(call(['suggest', '--kind', 'env']), /no longer belongs/)
   } finally {
@@ -298,12 +300,14 @@ test('Harnesses with native shell proof can suggest, sign in and continue throug
       for (const args of [
         ['suggest', '--kind', 'contact', '--label', 'Studio'],
         ['need', '--kind', 'env', '--label', 'QA_KEY', '--method', 'GET', '--path', '/reports'],
+        ['need', '--kind', 'contact', '--label', 'Editor', '--fields', 'email'],
+        ['need', '--kind', 'login', '--label', 'Work', '--origin', 'https://example.test'],
         ['fill', '--id', 'login', '--origin', 'https://example.test'],
         ['passkey', '--id', 'work'],
         ['browser', '--id', 'work', '--operation', 'snapshot'],
       ]) {
         const command = 'noop-orch vault ' + args.join(' ')
-        const itemId = driver + '-' + args[0]
+        const itemId = driver + '-' + args[0] + '-' + args[2]
         h.threads.get(driver)!.inFlightCommands = [{ itemId, command }]
         const env: Record<string, string> = {}
         if (driver === 'codex') Object.assign(env, { CODEX_THREAD_ID: driver, CODEX_TOOL_CALL_ID: itemId })

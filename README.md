@@ -106,7 +106,9 @@ a cheap model.
   Without a bot, access stays in the current chat. Revoke an agent in the
   item's Vault entry. **Payment cards always require approval for each fill.**
 
-  Saved access to a login covers only that account on its exact HTTPS origin.
+  For a missing login, open the sign-in page in Noop Browser and review the
+  site on the card. **Save and continue** signs in on that tab without asking
+  again. Saved access covers only that account on its exact HTTPS origin.
   Changing the site, username or password clears access. With either approval,
   Noop submits a recognized sign-in form in the active Noop Browser tab. The
   form must use HTTPS POST to the same origin. The initiating chat can
@@ -114,10 +116,12 @@ a cheap model.
   Revoking access stops automation in that tab. It does not sign you out of
   the site. You handle additional verification and unsupported forms.
 
-  To add **TOTP**, edit a login and enter its Base32 setup key or
-  `otpauth://totp/` link. Noop asks separately before using a code on a
-  recognized sign-in form or the following verification page. You can allow
-  one use, remember permission for that agent, or revoke it independently.
+  To add **TOTP**, enter a Base32 setup key or `otpauth://totp/` link on the
+  login card or in Settings. Choose password and TOTP access independently
+  on the card. If a recognized sign-in form or the next verification page
+  needs TOTP and the login has no setup key, Noop shows a card for just
+  that key. Saving it resumes the same sign-in. You can revoke TOTP access
+  independently.
   Replacing the setup key clears TOTP permissions. Neither the key nor the
   code is part of the agent's Vault response.
 
@@ -131,8 +135,9 @@ a cheap model.
   popup-based sign-ins require manual handling.
 
   For cards, Noop fills the details and leaves the tab under your control.
-  You submit the payment. For contacts, agents can read only the approved
-  fields. Editing a field clears access to that field.
+  You submit the payment. For a missing contact, the card shows the requested
+  fields. **Save and continue** shares only those fields with the agent.
+  **Always allow** covers the same fields. Editing a field clears access to it.
 
   To use an API key, set a trusted HTTPS origin and choose Bearer or X-API-Key.
   When a task needs a missing key, review the first request on the card.

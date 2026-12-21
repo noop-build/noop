@@ -99,7 +99,7 @@ a cheap model.
   If a required item is missing, the agent can pause on a **Save to Vault**
   card. Enter the details locally and choose **Save and continue** to resume
   the same task. **Dismiss** cancels the request. Optional suggestions let
-  the agent keep working. Saving an item grants no access to it.
+  the agent keep working. Optional suggestions and Settings saves grant no access.
   Choose **Allow once** for the current request or **Always allow** for future
   requests by the same bot, including in new chats and after switching harnesses.
   Noop asks again before extending a previous single-harness grant to the whole bot.
@@ -135,7 +135,11 @@ a cheap model.
   fields. Editing a field clears access to that field.
 
   To use an API key, set a trusted HTTPS origin and choose Bearer or X-API-Key.
-  Leave the origin blank to disable API calls. Saved permission covers GET
+  When a task needs a missing key, review the first request on the card.
+  **Allow once** sends only the displayed request. **Always allow** also
+  remembers permission for this bot, key and origin. **Save and continue**
+  saves the key locally and sends the request without a second prompt.
+  In Settings, leave the origin blank to disable API calls. Saved permission covers GET
   and JSON POST calls to all paths on that origin with that key. Changing
   the key, origin or authentication clears access. You can copy env values
   from Settings after confirmation.

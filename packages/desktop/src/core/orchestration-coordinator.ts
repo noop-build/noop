@@ -888,13 +888,19 @@ export class DesktopOrchestrationCoordinator {
         const agent = bot
           ? { id: `bot:${bot.botId}:${bot.createdAt}`, label: `${bot.name} (Bot)` }
           : { id: `chat:${threadId}`, label: `chat ${threadId}` }
+        const apiCall = () => ({
+          method: requireFlag(flags, 'method'), path: requireFlag(flags, 'path'), body: optionalFlag(flags, 'body'),
+        })
         if (action === 'suggest' || action === 'need') {
           const turnId = verified?.activeTurnId
           if (!turnId) throw new Error('Save to Vault requires an active chat turn.')
           const kind = VAULT_KINDS.find(value => value === flags.kind)
           if (!kind) throw new Error('Choose --kind login, passkey, payment, contact or env.')
-          const allowed = ['from', 'kind', 'label', ...(kind === 'contact' ? ['name', 'email'] : [])]
+          const needsKey = action === 'need' && kind === 'env'
+          const allowed = ['from', 'kind', 'label', ...(kind === 'contact' ? ['name', 'email'] : []),
+            ...(needsKey ? ['method', 'path', 'body'] : [])]
           if (args.length !== 1 || Object.keys(flags).some(key => !allowed.includes(key))) {
+            if (needsKey) throw new Error('Supply only the variable name, method, path and optional JSON body. The user chooses the key, origin and access locally.')
             throw new Error('Only suggest a public label and existing contact name or email. Users enter private values locally.')
           }
           const prefill = (field: string) => {
@@ -904,6 +910,7 @@ export class DesktopOrchestrationCoordinator {
           return vault({ action: 'suggest', agent, suggestion: {
             threadId, turnId, kind, label: optionalFlag(flags, 'label') ?? '',
             waitForSave: action === 'need',
+            api: needsKey ? apiCall() : undefined,
             name: prefill('name'), email: prefill('email'),
           } })
         }
@@ -921,12 +928,7 @@ export class DesktopOrchestrationCoordinator {
             input: { operation, selector: optionalFlag(flags, 'selector'), value: operation === 'fill' ? requireFlag(flags, 'value') : undefined },
           })
         }
-        if (action === 'request') {
-          return vault({
-            action, caller, agent, id, method: requireFlag(flags, 'method'), path: requireFlag(flags, 'path'),
-            body: optionalFlag(flags, 'body'),
-          })
-        }
+        if (action === 'request') return vault({ action, caller, agent, id, ...apiCall() })
         throw new Error('Usage: noop-orch vault suggest|need|search|contact|fill|passkey|browser|request. See noop-orch help.')
       }
       case 'usage': {

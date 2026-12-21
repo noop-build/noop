@@ -274,6 +274,11 @@ test('Vault suggestions reject private fields and cannot target another chat or 
       await assert.rejects(call(['suggest', '--kind', 'login', flag, 'disallowed']), /Only suggest a public label/)
       await assert.rejects(call(['need', '--kind', 'login', flag, 'disallowed']), /Only suggest a public label/)
     }
+    const api = ['--kind', 'env', '--label', 'QA_KEY', '--method', 'GET', '--path', '/reports']
+    await assert.rejects(call(['suggest', ...api]), /Only suggest a public label/)
+    for (const flag of ['--origin', '--secret', '--apiApproval']) {
+      await assert.rejects(call(['need', ...api, flag, 'disallowed']), /user chooses the key, origin and access locally/)
+    }
     h.threads.get('chat')!.activeTurnId = 'other'
     await assert.rejects(call(['suggest', '--kind', 'env']), /no longer belongs/)
   } finally {
@@ -292,7 +297,7 @@ test('Harnesses with native shell proof can suggest, sign in and continue throug
       const handle = 'thread:' + driver
       for (const args of [
         ['suggest', '--kind', 'contact', '--label', 'Studio'],
-        ['need', '--kind', 'env', '--label', 'QA_KEY'],
+        ['need', '--kind', 'env', '--label', 'QA_KEY', '--method', 'GET', '--path', '/reports'],
         ['fill', '--id', 'login', '--origin', 'https://example.test'],
         ['passkey', '--id', 'work'],
         ['browser', '--id', 'work', '--operation', 'snapshot'],

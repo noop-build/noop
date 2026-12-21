@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import { useEffect, useId, useState, type ReactElement } from 'react'
 import { Dialog } from 'radix-ui'
 import {
   ChevronDown, ChevronLeft, ChevronRight, Copy, CreditCard, Fingerprint, KeyRound, LockKeyhole,
@@ -19,6 +19,33 @@ export const categories = {
   payment: { title: 'Payments', item: 'payment card', icon: CreditCard },
   contact: { title: 'Contact info', item: 'contact', icon: UserRound },
   env: { title: 'Env secrets', item: 'env secret', icon: Terminal },
+}
+
+export function VaultApiFields({ item, onOriginChange }: {
+  item?: Extract<VaultItem, { kind: 'env' }>
+  onOriginChange?(value: string): void
+}) {
+  const authId = useId()
+  return (
+    <div className="@container">
+      <div className="grid gap-3 @min-[380px]:grid-cols-[minmax(0,1fr)_auto]">
+        <label className="grid gap-1.5">Allowed API origin{!onOriginChange && ' (optional)'}
+          <Input name="origin" required={!!onOriginChange} placeholder="https://api.example.com" spellCheck={false}
+            defaultValue={item?.origin ?? ''} onChange={event => onOriginChange?.(event.target.value)} />
+        </label>
+        <div className="grid gap-1.5">
+          <label htmlFor={authId}>Authentication</label>
+          <Select name="auth" defaultValue={item?.auth ?? 'bearer'}>
+            <SelectTrigger id={authId} className="w-full @min-[380px]:w-48"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="bearer">Authorization · Bearer</SelectItem>
+              <SelectItem value="x-api-key">X-API-Key</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 function subtitle(item: VaultItem) {
@@ -236,24 +263,9 @@ function VaultPanel({ busy, setBusy, card, close }: {
             )}
             {kind === 'env' && (
               <div className="grid gap-1.5">
-                <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-                  <label className="grid gap-1.5">Allowed API origin{!card?.waitForSave && ' (optional)'}
-                    <Input name="origin" required={card?.waitForSave} placeholder="https://api.example.com" spellCheck={false}
-                      defaultValue={item?.kind === 'env' ? item.origin : ''} />
-                  </label>
-                  <div className="grid gap-1.5">
-                    <label htmlFor="vault-auth">Authentication</label>
-                    <Select name="auth" defaultValue={item?.kind === 'env' ? item.auth ?? 'bearer' : 'bearer'}>
-                      <SelectTrigger id="vault-auth" className="w-48"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="bearer">Authorization · Bearer</SelectItem>
-                        <SelectItem value="x-api-key">X-API-Key</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
+                <VaultApiFields item={item?.kind === 'env' ? item : undefined} />
                 <p className="text-[11px] font-normal text-muted-foreground">
-                  {!card?.waitForSave && 'Leave the origin blank to disable API calls. '}Use an HTTPS domain without a path.
+                  Leave the origin blank to disable API calls. Use an HTTPS domain without a path.
                 </p>
               </div>
             )}

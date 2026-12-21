@@ -3,6 +3,7 @@ export type VaultKind = (typeof VAULT_KINDS)[number]
 export const CONTACT_FIELDS = ['name', 'email', 'phone', 'address'] as const
 export type ContactField = (typeof CONTACT_FIELDS)[number]
 export type VaultApiAuth = 'bearer' | 'x-api-key'
+export type VaultApiCall = { method: string; path: string; body?: string }
 export type VaultApproval = 'deny' | 'once' | 'always'
 /** Derived by the daemon from the verified main agent, never from CLI flags. */
 export type VaultAgent = { id: string; label: string }
@@ -16,10 +17,12 @@ export type VaultSuggestion = {
   label: string
   /** The requesting turn is blocked until this card is saved or dismissed. */
   waitForSave?: boolean
+  /** Only for a missing API key. The user supplies the origin and authentication locally. */
+  api?: VaultApiCall
   name?: string
   email?: string
 }
-export type VaultCard = VaultSuggestion & { id: string; status: 'pending' | 'saved' }
+export type VaultCard = VaultSuggestion & { id: string; status: 'pending' | 'saved'; agent: VaultAgent }
 
 /** The Settings view excludes passwords, TOTP keys and codes, card numbers and env values. */
 export type VaultItem = { id: string; label: string; hint: string } & (
@@ -37,6 +40,8 @@ export type VaultDraft = {
   hint: string
   origin?: string
   auth?: VaultApiAuth
+  /** Local decision for the pending API request on this card only. */
+  apiApproval?: 'once' | 'always'
   username?: string
   signInUrl?: string
   totp?: string
@@ -55,7 +60,27 @@ export type VaultRequest =
       | { action: 'fill'; origin: string; threadId: string }
       | { action: 'passkey'; threadId: string }
       | { action: 'browser'; threadId: string; input: { operation: string; selector?: string; value?: string } }
-      | { action: 'request'; method: string; path: string; body?: string }
+      | ({ action: 'request' } & VaultApiCall)
     ))
 
 export type VaultHandler = (request: VaultRequest) => Promise<Record<string, unknown>>
+
+export function vaultWebsite(value: string) {
+  let url: URL
+  try {
+    url = new URL(value.includes('://') ? value : 'https://' + value)
+  } catch {
+    throw new Error('Enter a valid website.')
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || !url.hostname) {
+    throw new Error('Use an HTTPS website without embedded credentials.')
+  }
+  return url
+}
+
+/** Use the same normalized origin in the approval preview and the authenticated request. */
+export function vaultApiOrigin(site: string) {
+  const url = vaultWebsite(site.trim())
+  if (url.href !== url.origin + '/') throw new Error('Enter just the API origin, without a path, query or fragment.')
+  return url.origin
+}

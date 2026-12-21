@@ -4,10 +4,10 @@ import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { isFileMissing, writePrivate, type SafeStorage } from './account-registry-store'
 import { createSerialQueue } from './bots/fs-utils'
-import { requestVaultApi } from './vault-api'
+import { requestVaultApi, validateVaultApiCall } from './vault-api'
 import { parseVaultTotp } from './vault-totp'
 import {
-  CONTACT_FIELDS, type ContactField, type VaultApproval, type VaultCard, type VaultDraft, type VaultItem, type VaultRequest,
+  CONTACT_FIELDS, vaultApiOrigin, vaultWebsite, type ContactField, type VaultApproval, type VaultCard, type VaultDraft, type VaultItem, type VaultRequest,
 } from '../shared/vault'
 
 type Entry = { item: VaultItem; secret?: string; totp?: string }
@@ -21,19 +21,6 @@ type VaultAccess = {
   passkey?(request: Extract<VaultRequest, { action: 'passkey' }>, url: string): Promise<void>
   passkeyBrowser?(request: Extract<VaultRequest, { action: 'browser' }>): Promise<unknown>
   browser?(request: Extract<VaultRequest, { action: 'browser' }>): Promise<unknown>
-}
-
-function website(value: string) {
-  let url: URL
-  try {
-    url = new URL(value.includes('://') ? value : 'https://' + value)
-  } catch {
-    throw new Error('Enter a valid website.')
-  }
-  if (url.protocol !== 'https:' || url.username || url.password || !url.hostname) {
-    throw new Error('Use an HTTPS website without embedded credentials.')
-  }
-  return url
 }
 
 function text(value: unknown, limit = 200) {
@@ -54,7 +41,7 @@ function entryFor(draft: VaultDraft, previous?: Entry): Entry {
   if (!label) throw new Error('Give the item a name.')
   const base = { id, label, hint }
   if (draft.kind === 'passkey') {
-    const url = website(text(draft.signInUrl, 2048))
+    const url = vaultWebsite(text(draft.signInUrl, 2048))
     if (url.search || url.hash) throw new Error('Use a stable HTTPS sign-in URL without a query or fragment.')
     return { item: { ...base, kind: 'passkey', origin: url.origin, signInUrl: url.href } }
   }
@@ -80,7 +67,7 @@ function entryFor(draft: VaultDraft, previous?: Entry): Entry {
   }
   switch (draft.kind) {
     case 'login': {
-      const { origin } = website(text(draft.origin, 2048))
+      const { origin } = vaultWebsite(text(draft.origin, 2048))
       const username = text(draft.username, 320)
       if (!username) throw new Error('Enter a username or email.')
       if (old?.kind === 'login' && old.origin !== origin && !draft.secret) {
@@ -122,14 +109,13 @@ function entryFor(draft: VaultDraft, previous?: Entry): Entry {
         throw new Error('Keep the secret value out of fields shared with agents.')
       }
       if (!site) return { item: { ...base, kind: 'env' }, secret }
-      const url = website(site)
-      if (url.href !== url.origin + '/') throw new Error('Enter just the API origin, without a path, query or fragment.')
+      const origin = vaultApiOrigin(site)
       const auth = draft.auth ?? 'bearer'
       if (auth !== 'bearer' && auth !== 'x-api-key') throw new Error('Choose a supported API authentication method.')
       if (!/^[\x21-\x7e]+$/.test(secret)) throw new Error('API keys must contain only visible ASCII characters without spaces.')
-      const allowedAgents = old?.kind === 'env' && old.origin === url.origin && old.auth === auth && previous?.secret === secret
+      const allowedAgents = old?.kind === 'env' && old.origin === origin && old.auth === auth && previous?.secret === secret
         ? old.allowedAgents : undefined
-      return { item: { ...base, kind: 'env', origin: url.origin, auth, allowedAgents }, secret }
+      return { item: { ...base, kind: 'env', origin, auth, allowedAgents }, secret }
     }
     default:
       throw new Error('Unknown Vault item type.')
@@ -154,7 +140,7 @@ export class VaultStore {
   readonly #serial = createSerialQueue()
   // Card state belongs to this Desktop session. A proposal is not a saved item or a grant.
   readonly #cards = new Map<string, VaultCard>()
-  readonly #waiting = new Map<string, (item?: VaultItem) => void>()
+  readonly #waiting = new Map<string, (entry?: Entry) => void>()
   onCardsChanged?: (cards: VaultCard[]) => void
 
   constructor(
@@ -230,12 +216,12 @@ export class VaultStore {
     }
   }
 
-  #settleCard(id: string, item?: VaultItem) {
+  #settleCard(id: string, entry?: Entry) {
     const card = this.#cards.get(id)
     if (card?.status !== 'pending') return
-    if (!item) this.#cards.delete(id)
-    else this.#cards.set(id, { ...card, status: 'saved', name: undefined, email: undefined, label: '' })
-    this.#waiting.get(id)?.(item)
+    if (!entry) this.#cards.delete(id)
+    else this.#cards.set(id, { ...card, status: 'saved', api: undefined, name: undefined, email: undefined, label: '' })
+    this.#waiting.get(id)?.(entry)
     this.#waiting.delete(id)
     this.onCardsChanged?.(this.cards())
   }
@@ -245,20 +231,27 @@ export class VaultStore {
   }
 
   async save(draft: VaultDraft, cardId?: string) {
+    let created: Entry | undefined
     const items = await this.#change(draft.id, previous => {
-      if (cardId !== undefined) {
-        const card = this.#cards.get(cardId)
-        if (card?.status !== 'pending' || card.kind !== draft.kind || draft.id !== undefined) {
-          throw new Error('This Save to Vault card is no longer available.')
-        }
-        if (card.waitForSave && draft.kind === 'env' && !draft.origin?.trim()) {
-          throw new Error('Enter the trusted API origin so the agent can request access.')
-        }
+      const card = cardId === undefined ? undefined : this.#cards.get(cardId)
+      if (cardId !== undefined && (card?.status !== 'pending' || card.kind !== draft.kind || draft.id !== undefined)) {
+        throw new Error('This Save to Vault card is no longer available.')
       }
-      return entryFor(draft, previous)
+      const entry = entryFor(draft, previous)
+      if (card?.api && entry.item.kind === 'env') {
+        if (!entry.item.origin) throw new Error('Enter the trusted API origin for this request.')
+        if (draft.apiApproval !== 'once' && draft.apiApproval !== 'always') {
+          throw new Error('Choose how to allow this API request.')
+        }
+        if (draft.apiApproval === 'always') entry.item.allowedAgents = [card.agent]
+      } else if (draft.apiApproval !== undefined) {
+        throw new Error('API approval requires a pending API key request.')
+      }
+      created = entry
+      return entry
     })
-    // A card can only append a new entry. Resume after the encrypted write succeeds.
-    if (cardId !== undefined) this.#settleCard(cardId, items.at(-1))
+    // Only the original waiting call gets this entry, after the encrypted write succeeds.
+    if (cardId !== undefined) this.#settleCard(cardId, created)
     return items
   }
 
@@ -303,20 +296,33 @@ export class VaultStore {
 
   async request(request: VaultRequest, access: VaultAccess): Promise<Record<string, unknown>> {
     if (request.action === 'suggest') {
-      const { threadId, turnId, kind, waitForSave } = request.suggestion
+      const { threadId, turnId, kind, waitForSave, api } = request.suggestion
+      if (kind === 'env' && waitForSave) {
+        if (!api) throw new Error('Include the API request to approve with this key.')
+        validateVaultApiCall(api)
+      } else if (api) throw new Error('Only a required API key can include a request.')
       const label = text(request.suggestion.label)
       const id = randomUUID()
       this.#cards.set(id, {
-        id, status: 'pending', threadId, turnId, kind, label, waitForSave,
+        id, status: 'pending', threadId, turnId, kind, label, waitForSave, agent: request.agent, api,
         name: kind === 'contact' ? text(request.suggestion.name) : undefined,
         email: kind === 'contact' ? text(request.suggestion.email, 320) : undefined,
       })
       // Hold only this tool call, never the Vault write queue. Register before notifying the UI.
-      const pending = waitForSave ? new Promise<VaultItem | undefined>(resolve => this.#waiting.set(id, resolve)) : undefined
+      const pending = waitForSave ? new Promise<Entry | undefined>(resolve => this.#waiting.set(id, resolve)) : undefined
       this.onCardsChanged?.(this.cards())
       if (pending) {
-        const item = await pending
-        if (!item) return { cancelled: true, next: 'Vault request cancelled. Stop this operation and do not ask again.' }
+        const entry = await pending
+        if (!entry) return { cancelled: true, next: 'Vault request cancelled. Stop this operation and do not ask again.' }
+        const { item, secret } = entry
+        if (api && item.kind === 'env' && secret) {
+          // One use is the exact request shown on the card. No transferable permission or second tool call.
+          const response = await requestVaultApi(item, secret, api, 'approved-on-save')
+          return {
+            saved: true, id: item.id, kind: item.kind, origin: item.origin, ...response,
+            next: 'Noop already sent this request. Continue with the result. Do not send it again.',
+          }
+        }
         return {
           saved: true, id: item.id, kind: item.kind,
           ...('origin' in item && { origin: item.origin }),
@@ -394,7 +400,7 @@ export class VaultStore {
       return { contact: Object.fromEntries(fields.map(field => [field, item[field]])) }
     }
     if (request.action === 'request' && item.kind === 'env' && secret) {
-      return requestVaultApi(item, secret, request, confirm)
+      return requestVaultApi(item, secret, request, { agent, confirm })
     }
     if (item.kind === 'passkey' && request.action === 'passkey' && access.passkey) {
       await confirm(`Allow ${agent.label} to continue after you sign in to ${item.origin}?`,
@@ -417,7 +423,7 @@ export class VaultStore {
       return { result }
     }
     if (request.action === 'fill' && secret && (item.kind === 'payment' || item.kind === 'login')) {
-      const { origin } = website(text(request.origin, 2048))
+      const { origin } = vaultWebsite(text(request.origin, 2048))
       if (item.kind === 'login' && origin !== item.origin) throw new Error('This login belongs to a different website.')
       const fill = access.prepareFill(origin, request)
       if (item.kind === 'payment') {

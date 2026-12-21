@@ -197,7 +197,7 @@ test('a new Desktop chat gets Vault instructions and can look up a saved login w
   })
 })
 
-test('CLI and ACP chats can suggest Vault cards and share sign-in grants only within the same bot', async () => {
+test('CLI and ACP chats can approve a key on save and share sign-in grants only within the same bot', async t => {
   await withHome(async home => {
     const { config } = await fakeHarnesses(home)
     const vault = new VaultStore(home.config.root, {
@@ -206,6 +206,12 @@ test('CLI and ACP chats can suggest Vault cards and share sign-in grants only wi
       decryptString: bytes => bytes.toString(),
     }, () => 'test')
     const origin = 'https://example.test'
+    const fetch = globalThis.fetch
+    t.mock.method(globalThis, 'fetch', async (url: URL, init: RequestInit) => {
+      if (url.href !== origin + '/reports') return fetch(url, init)
+      assert.equal(new Headers(init.headers).get('Authorization'), 'Bearer private-api-key')
+      return Response.json({ reports: 7 })
+    })
     const [login] = await vault.save({
       kind: 'login', label: 'Work', hint: '', origin, username: 'private-user',
       secret: 'private-password', totp: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
@@ -218,10 +224,10 @@ const reply = prompt => {
   if (prompt.includes('Noop Vault error')) return prompt.includes('noop_vault_') ? 'Unexpected retry' : 'Denied'
   if (prompt.includes('"submitted":true')) return 'Signed in'
   if (prompt.includes('"shown":true')) return 'Card ready'
-  if (prompt.includes('"saved":true')) return 'Resumed with ' + prompt.match(/"saved":true,"id":"([^"]+)"/)?.[1]
+  if (prompt.includes('"saved":true') && prompt.includes('"reports":7')) return 'Resumed with ' + prompt.match(/"saved":true,"id":"([^"]+)"/)?.[1]
   const name = prompt.match(/noop_vault_[a-f0-9]+/)?.[0]
   if (name && prompt.includes('NEED-KEY') && prompt.includes('noop-orch vault need')) return JSON.stringify({
-    [name]: ['need', '--kind', 'env', '--label', 'REPORTS_KEY']
+    [name]: ['need', '--kind', 'env', '--label', 'REPORTS_KEY', '--method', 'GET', '--path', '/reports']
   })
   if (name && prompt.includes('SAVE-CONTACT') && prompt.includes('noop-orch vault suggest')) return JSON.stringify({
     [name]: ['suggest', '--kind', 'contact', '--label', 'Editor', '--email', 'editor@example.test', '--name', 'Not supplied']
@@ -295,9 +301,11 @@ else if (process.argv.includes('--acp') || ['stdio', 'acp'].includes(process.arg
         if (text === 'NEED-KEY') {
           const card = await waitFor('the required key card', async () => vault.cards().find(c => c.threadId === threadId))
           assert.equal(card.waitForSave, true)
+          assert.equal(card.api?.path, '/reports')
+          assert.equal(card.agent.label, 'Reports (Bot)')
           const { thread } = await cli.agentRequest<{ thread: AgentThread }>('thread/read', { threadId })
           assert.equal(thread.turns?.data[0]?.status, 'inProgress')
-          await vault.save({ kind: 'env', label: card.label, hint: '', origin, secret: 'private-api-key' }, card.id)
+          await vault.save({ kind: 'env', label: card.label, hint: '', origin, secret: 'private-api-key', apiApproval: 'once' }, card.id)
         }
         const turn = await waitFor('the Vault result', async () => {
           const read = await cli.agentRequest<{ thread: AgentThread }>('thread/read', { threadId })

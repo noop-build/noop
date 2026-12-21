@@ -96,6 +96,10 @@ a cheap model.
   Codex, Claude Code, Cursor, Pi and OpenCode use verified shell calls.
   Other harnesses use a Noop Vault tool bound to the current turn.
   A shell without proof of the main agent can only search the catalog.
+  If a required item is missing, the agent can pause on a **Save to Vault**
+  card. Enter the details locally and choose **Save and continue** to resume
+  the same task. **Dismiss** cancels the request. Optional suggestions let
+  the agent keep working. Saving an item grants no access to it.
   Choose **Allow once** for the current request or **Always allow** for future
   requests by the same bot, including in new chats and after switching harnesses.
   Noop asks again before extending a previous single-harness grant to the whole bot.

@@ -14,6 +14,8 @@ export type VaultSuggestion = {
   turnId: string
   kind: VaultKind
   label: string
+  /** The requesting turn is blocked until this card is saved or dismissed. */
+  waitForSave?: boolean
   name?: string
   email?: string
 }

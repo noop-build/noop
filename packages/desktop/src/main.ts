@@ -4318,6 +4318,8 @@ function connectAppServer() {
         version: NOOP_BUILD_VERSION
       }),
     onConnected: async (client, reconnect) => {
+      client.on('vault/cancel-wait', ({ threadId, turnId }) => vault.cancelWaits(threadId, turnId))
+      client.onClose(() => vault.cancelWaits())
       client.onVaultRequest = request => vault.request(request, {
         confirm: confirmVaultAccess,
         prepareFill: (origin, owner) => desktopBrowserGuests.prepareVaultFill(origin, owner),

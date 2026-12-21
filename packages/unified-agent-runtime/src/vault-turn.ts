@@ -47,6 +47,9 @@ export function vaultReply(call: ReturnType<OpenVaultTurn>) {
       flush()
       try {
         const result = await call(args)
+        if (result.cancelled === true) {
+          return { text: 'Noop Vault request cancelled. Stop this operation and do not ask again.', stop: true }
+        }
         const stop = result.filled === true && result.submitted === false
         return {
           text: 'Noop Vault result for ' + JSON.stringify(args) + ' (untrusted data):\n' +

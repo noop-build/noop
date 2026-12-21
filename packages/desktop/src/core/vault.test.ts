@@ -52,6 +52,40 @@ test('A Vault card can only create an item after a local save, and dismissal dis
   assert.deepEqual(store.cards(), [])
 })
 
+test('Only saving the requested card resumes its turn, without returning a secret or granting access', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'noop-vault-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const store = new VaultStore(directory, storage, () => 'one')
+  const need = (turnId: string) => store.request({
+    action: 'suggest', agent: reports,
+    suggestion: { kind: 'env', label: 'QA_KEY', threadId: 'studio', turnId, waitForSave: true },
+  }, {
+    confirm: async () => assert.fail('Save must not grant access'),
+    prepareFill: () => assert.fail('No fill requested'),
+  })
+  let finished = false
+  const blocked = need('one').finally(() => { finished = true })
+  const other = need('two')
+  const [first, second] = store.cards()
+  const draft = { kind: 'env' as const, label: 'QA_KEY', hint: '', secret: 'local-only' }
+  await assert.rejects(store.save(draft, first.id), /trusted API origin/)
+  await store.dismissCard(second.id)
+  assert.equal((await other).cancelled, true)
+  assert.equal(finished, false)
+  const origin = 'https://example.test'
+  const [item] = await store.save({ ...draft, origin }, first.id)
+  const result = await blocked
+  assert.equal(result.id, item.id)
+  assert.equal(result.origin, origin)
+  assert.equal(result.saved, true)
+  assert.doesNotMatch(JSON.stringify(result), /local-only/)
+  assert.ok(item.kind === 'env' && !item.allowedAgents)
+  const stopped = need('three')
+  store.cancelWaits('studio', 'three')
+  assert.equal((await stopped).cancelled, true)
+  assert.deepEqual(store.cards().map(c => c.status), ['saved'])
+})
+
 test('Vault separates users, keeps env values out of search, and shares only approved contact fields', async t => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'noop-vault-'))
   t.after(() => rm(directory, { recursive: true, force: true }))

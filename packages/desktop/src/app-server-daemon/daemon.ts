@@ -568,6 +568,14 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
     return { ...params, instructions }
   }
 
+  // Both external clients and the coordinator can stop a turn while its Vault tool is waiting.
+  function cancelVaultWait(method: string, params: Record<string, unknown>) {
+    const { threadId, turnId } = params
+    if (typeof threadId !== 'string') return
+    if (method === 'turn/interrupt' && typeof turnId === 'string') desktop?.notify('vault/cancel-wait', { threadId, turnId })
+    if (method === 'thread/close') desktop?.notify('vault/cancel-wait', { threadId })
+  }
+
   async function internalCall(
     method: string,
     params: Record<string, unknown>,
@@ -590,6 +598,7 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
       params: method === 'thread/start' ? withVault(await withProjectCwd(params)) : params,
     } as never)) as unknown as JsonRpcResponse
     if ('error' in response) throw new Error(response.error.message)
+    cancelVaultWait(method, params)
     const result = isRecord(response.result) ? response.result : {}
     if (method === 'thread/start' || method === 'thread/fork') {
       void announceThread(typeof result.threadId === 'string' ? result.threadId : null, params.projectId).catch((error) =>
@@ -704,12 +713,14 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
       await link.client.notify({ jsonrpc: '2.0', method: message.method, params: message.params } as never)
       return null
     }
-    return (await link.client.request({
+    const response = (await link.client.request({
       jsonrpc: '2.0',
       id: message.id,
       method: message.method,
       params: message.method === 'thread/start' && isRecord(message.params) ? withVault(message.params) : message.params,
     } as never)) as unknown as JsonRpcResponse
+    if ('result' in response && isRecord(message.params)) cancelVaultWait(message.method, message.params)
+    return response
   }
 
   /**

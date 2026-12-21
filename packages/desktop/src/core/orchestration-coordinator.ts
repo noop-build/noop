@@ -888,7 +888,7 @@ export class DesktopOrchestrationCoordinator {
         const agent = bot
           ? { id: `bot:${bot.botId}:${bot.createdAt}`, label: `${bot.name} (Bot)` }
           : { id: `chat:${threadId}`, label: `chat ${threadId}` }
-        if (action === 'suggest') {
+        if (action === 'suggest' || action === 'need') {
           const turnId = verified?.activeTurnId
           if (!turnId) throw new Error('Save to Vault requires an active chat turn.')
           const kind = VAULT_KINDS.find(value => value === flags.kind)
@@ -901,8 +901,9 @@ export class DesktopOrchestrationCoordinator {
             const value = optionalFlag(flags, field)?.trim()
             return value && verified.userSaid?.(value) ? value : undefined
           }
-          return vault({ action, agent, suggestion: {
+          return vault({ action: 'suggest', agent, suggestion: {
             threadId, turnId, kind, label: optionalFlag(flags, 'label') ?? '',
+            waitForSave: action === 'need',
             name: prefill('name'), email: prefill('email'),
           } })
         }
@@ -926,7 +927,7 @@ export class DesktopOrchestrationCoordinator {
             body: optionalFlag(flags, 'body'),
           })
         }
-        throw new Error('Usage: noop-orch vault suggest|search|contact|fill|passkey|browser|request. See noop-orch help.')
+        throw new Error('Usage: noop-orch vault suggest|need|search|contact|fill|passkey|browser|request. See noop-orch help.')
       }
       case 'usage': {
         if (args[0] !== 'claude') throw new Error('Usage: noop-orch usage claude')

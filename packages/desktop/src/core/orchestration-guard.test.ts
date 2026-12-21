@@ -46,7 +46,8 @@ async function createGuardHarness(threads: Record<string, GuardThread>, options:
     cursorStrictGuard: options.cursorStrictGuard ?? false,
   })
   coordinator.setHooks({
-    vault: async request => request.action === 'search' ? { action: request.action } : { agent: request.agent },
+    vault: async request => request.action === 'search' ? { action: request.action }
+      : { agent: request.agent, waiting: request.action === 'suggest' && request.suggestion.waitForSave },
     async launchWorkerSession() {
       return { threadId: `worker-${map.size}` }
     },
@@ -202,6 +203,7 @@ test('no handle: only help and Vault search are allowed, including with a forged
       ['skills', 'get', 'orchestration'], ['team'], ['whoami'], ['inbox'], ['stop', '--all', '--from', 'thread:lead'],
       ['vault', 'contact', '--id', 'x', '--fields', 'email'],
       ['vault', 'suggest', '--kind', 'contact'],
+      ['vault', 'need', '--kind', 'env'],
       ['vault', 'fill', '--id', 'x', '--origin', 'https://example.test', '--from', 'thread:lead'],
       ['vault', 'passkey', '--id', 'x'],
       ['vault', 'request', '--id', 'x', '--method', 'GET', '--path', '/v1/models'],
@@ -270,6 +272,7 @@ test('Vault suggestions reject private fields and cannot target another chat or 
     const call = h.coordinator.openVaultTurn({ driverId: 'copilot', sessionId: 'chat', turnId: 'turn' })!
     for (const flag of ['--secret', '--totp', '--id', '--threadId', '--email']) {
       await assert.rejects(call(['suggest', '--kind', 'login', flag, 'disallowed']), /Only suggest a public label/)
+      await assert.rejects(call(['need', '--kind', 'login', flag, 'disallowed']), /Only suggest a public label/)
     }
     h.threads.get('chat')!.activeTurnId = 'other'
     await assert.rejects(call(['suggest', '--kind', 'env']), /no longer belongs/)
@@ -289,6 +292,7 @@ test('Harnesses with native shell proof can suggest, sign in and continue throug
       const handle = 'thread:' + driver
       for (const args of [
         ['suggest', '--kind', 'contact', '--label', 'Studio'],
+        ['need', '--kind', 'env', '--label', 'QA_KEY'],
         ['fill', '--id', 'login', '--origin', 'https://example.test'],
         ['passkey', '--id', 'work'],
         ['browser', '--id', 'work', '--operation', 'snapshot'],
@@ -307,7 +311,9 @@ test('Harnesses with native shell proof can suggest, sign in and continue throug
           env.NOOP_ORCH_CALL = grant.command.split('\n')[0].split('=')[1]
         }
         const { stdout } = await h.cli(handle, env, 'vault', ...args, '--json')
-        assert.equal(JSON.parse(stdout).result.agent.id, 'chat:' + driver)
+        const { result } = JSON.parse(stdout)
+        assert.equal(result.agent.id, 'chat:' + driver)
+        assert.equal(result.waiting, args[0] === 'need')
       }
     }
   } finally {

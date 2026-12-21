@@ -38,7 +38,7 @@ const instructions = {
 function VaultSaveCard({ card }: { card: VaultCard }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const { kind, label, name, email } = card
+  const { kind, label, name, email, waitForSave } = card
   const { icon: Icon, title, item } = categories[kind]
   if (card.status === 'saved') {
     return (
@@ -66,7 +66,8 @@ function VaultSaveCard({ card }: { card: VaultCard }) {
   return (
     <Card as="section" aria-label="Save to Vault" className="-mt-4 max-w-[480px] gap-3 rounded-xl">
       <header className="flex items-center gap-2 text-[13px] font-semibold">
-        <Vault size={17} className="text-primary" aria-hidden="true" /> Save to Vault?
+        <Vault size={17} className="text-primary" aria-hidden="true" />
+        {waitForSave ? 'Save to Vault to continue' : 'Save to Vault?'}
         <span className="ml-auto flex items-center gap-1 text-[11px] font-normal text-muted-foreground">
           <LockKeyhole size={12} aria-hidden="true" /> On this device
         </span>
@@ -82,16 +83,17 @@ function VaultSaveCard({ card }: { card: VaultCard }) {
           {email && <span>{email}</span>}
         </div>
       </div>
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        {direct ? 'Agents can search the item name. Reading contact details requires your permission.' : instructions[kind]}
-      </p>
+      <div className="space-y-1 text-xs leading-relaxed text-muted-foreground">
+        {waitForSave && <p role="status" className="font-medium text-foreground">Your agent is waiting. Saving resumes this task automatically.</p>}
+        <p>{direct ? 'Agents can search the item name. Reading contact details requires your permission.' : instructions[kind]}</p>
+      </div>
       {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="ghost" className="mr-auto" disabled={busy} onClick={() => void respond('dismiss')}>Dismiss</Button>
         <VaultDialog card={card}>
           <Button variant={direct ? 'outline' : 'default'} disabled={busy}>{direct ? 'Edit' : 'Enter details'}</Button>
         </VaultDialog>
-        {direct && <Button disabled={busy} onClick={() => void respond('save')}>Save to Vault</Button>}
+        {direct && <Button disabled={busy} onClick={() => void respond('save')}>{waitForSave ? 'Save and continue' : 'Save to Vault'}</Button>}
       </div>
     </Card>
   )

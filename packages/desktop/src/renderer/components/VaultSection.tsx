@@ -237,8 +237,8 @@ function VaultPanel({ busy, setBusy, card, close }: {
             {kind === 'env' && (
               <div className="grid gap-1.5">
                 <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-                  <label className="grid gap-1.5">Allowed API origin (optional)
-                    <Input name="origin" placeholder="https://api.example.com" spellCheck={false}
+                  <label className="grid gap-1.5">Allowed API origin{!card?.waitForSave && ' (optional)'}
+                    <Input name="origin" required={card?.waitForSave} placeholder="https://api.example.com" spellCheck={false}
                       defaultValue={item?.kind === 'env' ? item.origin : ''} />
                   </label>
                   <div className="grid gap-1.5">
@@ -252,7 +252,9 @@ function VaultPanel({ busy, setBusy, card, close }: {
                     </Select>
                   </div>
                 </div>
-                <p className="text-[11px] font-normal text-muted-foreground">Leave the origin blank to disable API calls. Use an HTTPS domain without a path.</p>
+                <p className="text-[11px] font-normal text-muted-foreground">
+                  {!card?.waitForSave && 'Leave the origin blank to disable API calls. '}Use an HTTPS domain without a path.
+                </p>
               </div>
             )}
             {item && item.kind !== 'payment' && item.kind !== 'passkey' && !!item.allowedAgents?.length && (
@@ -309,7 +311,7 @@ function VaultPanel({ busy, setBusy, card, close }: {
               <>
                 {item && <Button type="button" variant="ghost" className="text-destructive" disabled={busy} onClick={() => setRemoving(true)}><Trash2 />Remove</Button>}
                 <Button type="button" variant="outline" className="ml-auto" disabled={busy} onClick={back}>Cancel</Button>
-                <Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</Button>
+                <Button type="submit" disabled={busy}>{busy ? 'Saving…' : card?.waitForSave ? 'Save and continue' : 'Save'}</Button>
               </>
             )}
           </div>

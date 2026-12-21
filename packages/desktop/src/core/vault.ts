@@ -154,6 +154,7 @@ export class VaultStore {
   readonly #serial = createSerialQueue()
   // Card state belongs to this Desktop session. A proposal is not a saved item or a grant.
   readonly #cards = new Map<string, VaultCard>()
+  readonly #waiting = new Map<string, (item?: VaultItem) => void>()
   onCardsChanged?: (cards: VaultCard[]) => void
 
   constructor(
@@ -214,20 +215,33 @@ export class VaultStore {
   }
 
   clearCards() {
+    for (const finish of this.#waiting.values()) finish()
+    this.#waiting.clear()
     this.#cards.clear()
     this.onCardsChanged?.([])
   }
 
-  #settleCard(id: string, status: 'saved' | 'dismissed') {
+  cancelWaits(threadId?: string, turnId?: string) {
+    for (const id of this.#waiting.keys()) {
+      const card = this.#cards.get(id)
+      if (threadId && card?.threadId !== threadId) continue
+      if (turnId && card?.turnId !== turnId) continue
+      this.#settleCard(id)
+    }
+  }
+
+  #settleCard(id: string, item?: VaultItem) {
     const card = this.#cards.get(id)
     if (card?.status !== 'pending') return
-    if (status === 'dismissed') this.#cards.delete(id)
-    else this.#cards.set(id, { ...card, status, name: undefined, email: undefined, label: '' })
+    if (!item) this.#cards.delete(id)
+    else this.#cards.set(id, { ...card, status: 'saved', name: undefined, email: undefined, label: '' })
+    this.#waiting.get(id)?.(item)
+    this.#waiting.delete(id)
     this.onCardsChanged?.(this.cards())
   }
 
   dismissCard(id: string) {
-    return this.#serial(async () => this.#settleCard(id, 'dismissed'))
+    return this.#serial(async () => this.#settleCard(id))
   }
 
   async save(draft: VaultDraft, cardId?: string) {
@@ -237,10 +251,14 @@ export class VaultStore {
         if (card?.status !== 'pending' || card.kind !== draft.kind || draft.id !== undefined) {
           throw new Error('This Save to Vault card is no longer available.')
         }
+        if (card.waitForSave && draft.kind === 'env' && !draft.origin?.trim()) {
+          throw new Error('Enter the trusted API origin so the agent can request access.')
+        }
       }
       return entryFor(draft, previous)
     })
-    if (cardId !== undefined) this.#settleCard(cardId, 'saved')
+    // A card can only append a new entry. Resume after the encrypted write succeeds.
+    if (cardId !== undefined) this.#settleCard(cardId, items.at(-1))
     return items
   }
 
@@ -285,15 +303,26 @@ export class VaultStore {
 
   async request(request: VaultRequest, access: VaultAccess): Promise<Record<string, unknown>> {
     if (request.action === 'suggest') {
-      const { threadId, turnId, kind } = request.suggestion
+      const { threadId, turnId, kind, waitForSave } = request.suggestion
       const label = text(request.suggestion.label)
       const id = randomUUID()
       this.#cards.set(id, {
-        id, status: 'pending', threadId, turnId, kind, label,
+        id, status: 'pending', threadId, turnId, kind, label, waitForSave,
         name: kind === 'contact' ? text(request.suggestion.name) : undefined,
         email: kind === 'contact' ? text(request.suggestion.email, 320) : undefined,
       })
+      // Hold only this tool call, never the Vault write queue. Register before notifying the UI.
+      const pending = waitForSave ? new Promise<VaultItem | undefined>(resolve => this.#waiting.set(id, resolve)) : undefined
       this.onCardsChanged?.(this.cards())
+      if (pending) {
+        const item = await pending
+        if (!item) return { cancelled: true, next: 'Vault request cancelled. Stop this operation and do not ask again.' }
+        return {
+          saved: true, id: item.id, kind: item.kind,
+          ...('origin' in item && { origin: item.origin }),
+          next: 'Continue the original task now using this id with the appropriate Vault action. No access has been granted yet.',
+        }
+      }
       return { shown: true, next: 'The Save to Vault card is ready. Only the user can save it. Continue the task without asking for private values.' }
     }
     const file = this.#file()

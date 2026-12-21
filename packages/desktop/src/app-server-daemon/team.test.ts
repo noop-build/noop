@@ -181,6 +181,7 @@ test('a new Desktop chat gets Vault instructions and can look up a saved login w
       assert.match(result.prompt, /Keep existing instructions\./)
       assert.match(result.prompt, /noop-orch vault search/)
       assert.match(result.prompt, /noop-orch vault suggest/)
+      assert.match(result.prompt, /noop-orch vault need/)
       assert.match(result.prompt, /noop-orch vault request/)
       assert.match(result.prompt, /TOTP/)
       assert.match(result.prompt, /noop-orch vault passkey/)
@@ -213,11 +214,15 @@ test('CLI and ACP chats can suggest Vault cards and share sign-in grants only wi
     const binary = path.join(home.root, 'fake-vault-driver')
     await writeFile(binary, `#!/usr/bin/env node
 const reply = prompt => {
-  if (/private-user|private-password|GEZDGNBV/.test(prompt)) return 'Exposed login credentials'
+  if (/private-user|private-password|GEZDGNBV|private-api-key/.test(prompt)) return 'Exposed credentials'
   if (prompt.includes('Noop Vault error')) return prompt.includes('noop_vault_') ? 'Unexpected retry' : 'Denied'
   if (prompt.includes('"submitted":true')) return 'Signed in'
   if (prompt.includes('"shown":true')) return 'Card ready'
+  if (prompt.includes('"saved":true')) return 'Resumed with ' + prompt.match(/"saved":true,"id":"([^"]+)"/)?.[1]
   const name = prompt.match(/noop_vault_[a-f0-9]+/)?.[0]
+  if (name && prompt.includes('NEED-KEY') && prompt.includes('noop-orch vault need')) return JSON.stringify({
+    [name]: ['need', '--kind', 'env', '--label', 'REPORTS_KEY']
+  })
   if (name && prompt.includes('SAVE-CONTACT') && prompt.includes('noop-orch vault suggest')) return JSON.stringify({
     [name]: ['suggest', '--kind', 'contact', '--label', 'Editor', '--email', 'editor@example.test', '--name', 'Not supplied']
   })
@@ -287,12 +292,20 @@ else if (process.argv.includes('--acp') || ['stdio', 'acp'].includes(process.arg
           threadId, idempotencyKey: key + '-turn',
           input: { schemaVersion: '1', parts: [{ type: 'text', text }] },
         })
+        if (text === 'NEED-KEY') {
+          const card = await waitFor('the required key card', async () => vault.cards().find(c => c.threadId === threadId))
+          assert.equal(card.waitForSave, true)
+          const { thread } = await cli.agentRequest<{ thread: AgentThread }>('thread/read', { threadId })
+          assert.equal(thread.turns?.data[0]?.status, 'inProgress')
+          await vault.save({ kind: 'env', label: card.label, hint: '', origin, secret: 'private-api-key' }, card.id)
+        }
         const turn = await waitFor('the Vault result', async () => {
           const read = await cli.agentRequest<{ thread: AgentThread }>('thread/read', { threadId })
           const last = read.thread.turns?.data.at(-1)
           return last && ['completed', 'failed'].includes(last.status) && last
         })
         assert.equal(turn.status, 'completed', JSON.stringify(turn))
+        if (text === 'NEED-KEY') assert.equal(turn.turnId, vault.cards().find(c => c.threadId === threadId)?.turnId)
         if (text.includes('SAVE-CONTACT')) {
           const card = vault.cards().find(c => c.threadId === threadId && c.turnId === turn.turnId)
           assert.equal(card?.status, 'pending')
@@ -305,6 +318,10 @@ else if (process.argv.includes('--acp') || ['stdio', 'acp'].includes(process.arg
       for (const harness of ['gemini' as const, ...drivers.filter(id => id !== 'gemini')]) {
         if (harness !== 'gemini') await cli.request('bot/update', { botId: reports.botId, patch: { harness } })
         assert.deepEqual(await run(reports.botId, 'suggest-' + harness, 'SAVE-CONTACT editor@example.test'), ['Card ready'], harness)
+        const resumed = await run(reports.botId, 'need-' + harness, 'NEED-KEY')
+        const saved = (await vault.list()).find(item => item.kind === 'env')!
+        assert.deepEqual(resumed, ['Resumed with ' + saved.id], harness)
+        await vault.remove(saved.id)
         assert.deepEqual(await run(reports.botId, 'switch-' + harness), ['Signed in'], harness)
         assert.ok(callers.at(-1)!.caller.includes(desktopLocalAgentCatalogEntry(harness).name), harness)
         assert.equal(callers[0].id, callers.at(-1)!.id, harness)

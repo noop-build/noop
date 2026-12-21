@@ -217,6 +217,7 @@ export type AppServerDaemonNotifications = {
   'ai-memory/changed': { warning: string | null }
   /** A thread was started or forked, by any client or by a team (botId: the bot it runs as, if any). */
   'thread/started': { threadId: string; botId: string | null }
+  'vault/cancel-wait': { threadId: string; turnId?: string }
   /** The relay refreshed a server's OAuth tokens; the daemon keeps them in memory, Desktop persists them. */
   'mcp-servers/oauth-refreshed': { serverId: string; oauth: HostMcpOAuthState }
   /** The server refused Noop's OAuth token even after a refresh: it needs a new sign-in. */

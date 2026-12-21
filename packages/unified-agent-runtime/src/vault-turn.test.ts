@@ -2,6 +2,14 @@ import assert from 'node:assert/strict'
 import { it } from 'node:test'
 import { vaultReply } from './vault-turn.js'
 
+it('ends the Vault tool loop when the user dismisses a required card', async () => {
+  const reply = vaultReply(async () => ({ cancelled: true }))!
+  reply.write(reply.prefix + '["need","--kind","env","--label","REPORTS_KEY"]}')
+  const result = await reply.finish()
+  assert.equal(result?.stop, true)
+  assert.match(result!.text, /cancelled/)
+})
+
 it('only consumes a standalone Vault request from the current reply, once', async () => {
   const calls: string[][] = []
   const start = () => vaultReply(async args => {

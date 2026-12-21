@@ -5,6 +5,8 @@
 //! incomplete. Without the bridge, `render_onboarding_handoff` (settings_view.rs) still hands
 //! over to the classic UI.
 
+use crate::theme::zpx;
+use crate::controls::Switch;
 use std::time::Duration;
 
 use gpui::{
@@ -14,7 +16,6 @@ use gpui::{
 use gpui_component::{
     Disableable as _, Sizable as _,
     button::{Button, ButtonVariants as _},
-    switch::Switch,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -35,6 +36,8 @@ pub struct AppearanceStatus {
     pub tour_completed: bool,
     pub managed_agent_ids: Vec<String>,
     pub memory_enabled: bool,
+    pub memory_warning: Option<String>,
+    pub worker_worktrees: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -253,23 +256,23 @@ impl NoopApp {
         let t = theme::active(cx);
         let Some(ui) = self.onboarding.as_ref() else { return div().into_any_element() };
         let step = ui.step;
-        let bar = |on: bool| div().h(px(4.)).w(px(28.)).rounded_full().bg(hex(if on { t.coral } else { t.line }));
+        let bar = |on: bool| div().h(zpx(4.)).w(zpx(28.)).rounded_full().bg(hex(if on { t.coral } else { t.line }));
         let heading = |title: &'static str, body: &'static str| {
             div()
-                .child(div().mt_2().text_size(px(28.)).line_height(relative(1.25)).font_weight(gpui::FontWeight::SEMIBOLD).child(title))
-                .child(div().mt_2().max_w(px(400.)).text_size(px(14.)).line_height(relative(1.625)).text_color(hex(t.text_secondary)).child(body))
+                .child(div().mt_2().text_size(zpx(28.)).line_height(relative(1.25)).font_weight(gpui::FontWeight::SEMIBOLD).child(title))
+                .child(div().mt_2().max_w(zpx(400.)).text_size(zpx(14.)).line_height(relative(1.625)).text_color(hex(t.text_secondary)).child(body))
         };
         let mut column = div()
             .w_full()
-            .max_w(px(720.))
+            .max_w(zpx(720.))
             .flex()
             .flex_col()
-            .gap(px(28.))
+            .gap(zpx(28.))
             .child(noop_mark(&t))
             .child(div().flex().flex_row().gap_2().child(bar(step == Step::Appearance)).child(bar(step == Step::Agents)));
         match step {
             Step::Appearance => {
-                let two = window.viewport_size().width > px(720.);
+                let two = window.viewport_size().width > zpx(720.);
                 let mut grid = div().grid().grid_cols(if two { 2 } else { 1 }).gap_3();
                 for (id, title, description) in THEME_CARDS {
                     grid = grid.child(theme_card(&t, id, ui.theme == id, title, description).on_click(cx.listener(move |this, _, _, cx| this.onboarding_choose_theme(id, cx))));
@@ -284,7 +287,7 @@ impl NoopApp {
                     );
             }
             Step::Agents => {
-                let card = || div().rounded(px(theme::RADIUS_LG)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised));
+                let card = || div().rounded(zpx(theme::RADIUS_LG)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised));
                 let detected: Vec<_> = ui.snapshot.as_ref().map(|s| s.agents.iter().filter(|a| a.detected).cloned().collect()).unwrap_or_default();
                 let agents = match &ui.snapshot {
                     Some(_) if detected.is_empty() => card()
@@ -295,7 +298,7 @@ impl NoopApp {
                         .child("No local agent CLIs found. You can add them later in Settings.")
                         .into_any_element(),
                     Some(_) => {
-                        let mut list = card().id("desktop-onboarding-agents").max_h(px(360.)).overflow_y_scroll();
+                        let mut list = card().id("desktop-onboarding-agents").max_h(zpx(360.)).overflow_y_scroll();
                         for (ix, agent) in detected.iter().enumerate() {
                             let selected = ui.managed_agent_ids.contains(&agent.id);
                             list = list.child(self.render_local_agent_row(&t, agent, ix > 0, Some(selected), cx));
@@ -339,7 +342,7 @@ impl NoopApp {
                             .on_click(cx.listener(|this, _: &bool, _, cx| this.onboarding_toggle_memory(cx))),
                     );
                 let error = ui.error.clone().map(|error| {
-                    div().px_4().py_3().rounded(px(8.)).border_1().border_color(hex(t.danger).opacity(0.5)).bg(hexa(t.danger_soft)).text_size(px(13.)).text_color(hex(t.danger)).child(error)
+                    div().px_4().py_3().rounded(zpx(8.)).border_1().border_color(hex(t.danger).opacity(0.5)).bg(hexa(t.danger_soft)).text_size(zpx(13.)).text_color(hex(t.danger)).child(error)
                 });
                 let (busy, ready) = (ui.busy, ui.snapshot.is_some());
                 column = column
@@ -380,7 +383,7 @@ impl NoopApp {
 
 /// `NoopMark size={28} label`: the app mark and "Noop".
 fn noop_mark(t: &Tokens) -> AnyElement {
-    let mark = div().size(px(28.)).flex_none().rounded(px(7.)).overflow_hidden();
+    let mark = div().size(zpx(28.)).flex_none().rounded(zpx(7.)).overflow_hidden();
     #[cfg(not(target_family = "wasm"))]
     let mark = mark.child(gpui::img(noop_mark_image()).size_full());
     #[cfg(target_family = "wasm")]
@@ -391,7 +394,7 @@ fn noop_mark(t: &Tokens) -> AnyElement {
         .items_center()
         .gap_2p5()
         .child(mark)
-        .child(div().text_size(px(14.)).font_weight(gpui::FontWeight::SEMIBOLD).text_color(hex(t.text)).child("Noop"))
+        .child(div().text_size(zpx(14.)).font_weight(gpui::FontWeight::SEMIBOLD).text_color(hex(t.text)).child("Noop"))
         .into_any_element()
 }
 
@@ -405,25 +408,25 @@ fn noop_mark_image() -> std::sync::Arc<gpui::Image> {
 /// `ThemeCard`: the preview (chrome bar with two pills, a 20px rail) and its title and description.
 fn theme_card(t: &Tokens, id: ThemeId, selected: bool, title: &'static str, description: &'static str) -> gpui::Stateful<gpui::Div> {
     let (canvas, chrome, body, line, ink) = preview_colors(id);
-    let pill = || div().h(px(4.)).w(px(28.)).rounded_full().bg(hex(ink).opacity(0.3));
+    let pill = || div().h(zpx(4.)).w(zpx(28.)).rounded_full().bg(hex(ink).opacity(0.3));
     let preview = div()
-        .h(px(92.))
+        .h(zpx(92.))
         .overflow_hidden()
-        .rounded(px(8.))
+        .rounded(zpx(8.))
         .border_1()
         .border_color(hex(t.line_soft))
         .bg(hex(canvas))
-        .child(div().h(px(20.)).flex().flex_row().items_center().gap_1().px_2().border_b_1().border_color(hex(line)).bg(hex(chrome)).child(pill()).child(pill()))
-        .child(div().h(px(70.)).flex().flex_row().bg(hex(body)).child(div().w(px(20.)).h_full().border_r_1().border_color(hex(line)).bg(hex(chrome))));
+        .child(div().h(zpx(20.)).flex().flex_row().items_center().gap_1().px_2().border_b_1().border_color(hex(line)).bg(hex(chrome)).child(pill()).child(pill()))
+        .child(div().h(zpx(70.)).flex().flex_row().bg(hex(body)).child(div().w(zpx(20.)).h_full().border_r_1().border_color(hex(line)).bg(hex(chrome))));
     div()
         .id(SharedString::from(format!("desktop-onboarding-theme-{}", id.as_str())))
-        .min_h(px(44.))
+        .min_h(zpx(44.))
         .p_3()
         .flex()
         .flex_col()
         .gap_3()
         .cursor_pointer()
-        .rounded(px(theme::RADIUS_LG))
+        .rounded(zpx(theme::RADIUS_LG))
         .border_1()
         .border_color(hex(if selected { t.coral } else { t.line }))
         .when(selected, |d| d.shadow(vec![gpui::BoxShadow { color: hex(t.coral), offset: gpui::point(px(0.), px(0.)), blur_radius: px(0.), spread_radius: px(1.), inset: false }]))
@@ -435,8 +438,8 @@ fn theme_card(t: &Tokens, id: ThemeId, selected: bool, title: &'static str, desc
                 .flex()
                 .flex_col()
                 .gap_0p5()
-                .child(div().text_size(px(13.)).font_weight(gpui::FontWeight::SEMIBOLD).child(title))
-                .child(div().text_size(px(11.)).text_color(hex(t.muted)).child(description)),
+                .child(div().text_size(zpx(13.)).font_weight(gpui::FontWeight::SEMIBOLD).child(title))
+                .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(description)),
         )
 }
 
@@ -444,7 +447,7 @@ fn theme_card(t: &Tokens, id: ThemeId, selected: bool, title: &'static str, desc
 fn indeterminate_bar(t: &Tokens) -> AnyElement {
     let coral = hex(t.coral);
     div()
-        .h(px(4.))
+        .h(zpx(4.))
         .w_full()
         .relative()
         .overflow_hidden()

@@ -3,11 +3,12 @@
 //! `memory_model.rs`. Every write is `memory/edit` or `memory/undo`, then a fresh
 //! `memory/read`; nothing is updated optimistically.
 
+use crate::theme::zpx;
 use std::collections::HashMap;
 
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    Styled as _, Window, div, prelude::FluentBuilder as _, px, relative,
+    Styled as _, Window, div, prelude::FluentBuilder as _, relative,
 };
 use gpui_component::{
     Disableable as _, Sizable as _,
@@ -383,13 +384,13 @@ impl NoopApp {
                         .flex()
                         .flex_row()
                         .justify_between()
-                        .text_size(px(11.))
+                        .text_size(zpx(11.))
                         .child(div().text_color(hex(t.muted)).child(format!("{n} {}", if n == 1 { "entry" } else { "entries" })))
                         .child(div().text_color(tone_color(budget.tone)).child(format!("{}% · {}", budget.percent, budget.label))),
                 )
                 .child(
                     div()
-                        .h(px(6.))
+                        .h(zpx(6.))
                         .w_full()
                         .rounded_full()
                         .overflow_hidden()
@@ -405,7 +406,7 @@ impl NoopApp {
                 div()
                     .px_4()
                     .py_5()
-                    .rounded(px(theme::RADIUS_LG))
+                    .rounded(zpx(theme::RADIUS_LG))
                     .border_1()
                     .border_dashed()
                     .border_color(hex(t.line))
@@ -429,7 +430,7 @@ impl NoopApp {
                             .flex_col()
                             .gap_2()
                             .p_2p5()
-                            .rounded(px(theme::RADIUS_LG))
+                            .rounded(zpx(theme::RADIUS_LG))
                             .border_1()
                             .border_color(hex(t.coral).opacity(0.5))
                             .bg(hex(t.bg_raised))
@@ -440,7 +441,7 @@ impl NoopApp {
                                 }
                                 cx.notify();
                             }))
-                            .child(Textarea::new(&field).h(px(72.)))
+                            .child(Textarea::new(&field).h(zpx(72.)))
                             .child(
                                 div()
                                     .flex()
@@ -448,7 +449,7 @@ impl NoopApp {
                                     .items_center()
                                     .justify_between()
                                     .gap_2()
-                                    .child(div().text_size(px(10.5)).text_color(if over { hex(t.danger) } else { hex(t.muted) }).child(if over {
+                                    .child(div().text_size(zpx(10.5)).text_color(if over { hex(t.danger) } else { hex(t.muted) }).child(if over {
                                         "Over the memory limit — shorten it or remove another entry.".to_string()
                                     } else {
                                         format!("{} / {} chars after saving", model::group_thousands(projected), model::group_thousands(limit))
@@ -486,11 +487,11 @@ impl NoopApp {
                             .gap_2()
                             .px_3()
                             .py_2p5()
-                            .rounded(px(theme::RADIUS_LG))
+                            .rounded(zpx(theme::RADIUS_LG))
                             .border_1()
                             .border_color(hex(t.line_soft))
                             .bg(hex(t.bg_raised))
-                            .child(div().flex_1().min_w_0().text_size(px(13.)).child(entry.text.clone()))
+                            .child(div().flex_1().min_w_0().text_size(zpx(13.)).child(entry.text.clone()))
                             .child(
                                 div()
                                     .flex()
@@ -536,7 +537,7 @@ impl NoopApp {
                 .flex()
                 .flex_col()
                 .gap_2()
-                .child(Textarea::new(&panel.draft).h(px(56.)))
+                .child(Textarea::new(&panel.draft).h(zpx(56.)))
                 .child(
                     div()
                         .flex()
@@ -544,7 +545,7 @@ impl NoopApp {
                         .items_center()
                         .justify_between()
                         .gap_2()
-                        .child(div().text_size(px(10.5)).text_color(if add_over { hex(t.danger) } else { hex(t.muted) }).child(if add_over {
+                        .child(div().text_size(zpx(10.5)).text_color(if add_over { hex(t.danger) } else { hex(t.muted) }).child(if add_over {
                             "Over the memory limit — shorten it or remove another entry.".to_string()
                         } else if let Some(projected) = projected_add {
                             format!("{} / {} chars after adding", model::group_thousands(projected), model::group_thousands(limit))
@@ -580,7 +581,7 @@ impl NoopApp {
                 if !view.text.is_empty() {
                     line = line.child(div().flex().flex_row().child(" · ").child(div().text_color(hex(t.text_secondary)).child(view.text.replace('\n', " "))));
                 }
-                line = line.child(div().ml_1p5().text_size(px(10.5)).child(format_when(&event.ts)));
+                line = line.child(div().ml_1p5().text_size(zpx(10.5)).child(format_when(&event.ts)));
                 let id = event.id.clone();
                 list = list.child(
                     div()
@@ -590,7 +591,7 @@ impl NoopApp {
                         .gap_2()
                         .px_2()
                         .py_1p5()
-                        .rounded(px(theme::RADIUS))
+                        .rounded(zpx(theme::RADIUS))
                         .text_xs()
                         .child(line.flex().flex_row().items_center())
                         .when(undoable.contains(&event.id), |d| {
@@ -611,13 +612,13 @@ impl NoopApp {
                     .flex()
                     .flex_col()
                     .gap_1p5()
-                    .child(div().text_size(px(11.)).font_weight(gpui::FontWeight::SEMIBOLD).text_color(hex(t.muted)).child("RECENT CHANGES"))
+                    .child(div().text_size(zpx(11.)).font_weight(gpui::FontWeight::SEMIBOLD).text_color(hex(t.muted)).child("RECENT CHANGES"))
                     .child(list),
             );
         }
         div()
             .p_5()
-            .rounded(px(theme::RADIUS_LG))
+            .rounded(zpx(theme::RADIUS_LG))
             .border_1()
             .border_color(hex(t.line))
             .bg(hex(t.bg_panel))
@@ -650,12 +651,12 @@ impl NoopApp {
                     .gap_2p5()
                     .px_3()
                     .py_2()
-                    .rounded(px(theme::RADIUS_LG))
+                    .rounded(zpx(theme::RADIUS_LG))
                     .border_1()
                     .border_color(hex(t.line_soft))
                     .bg(hex(t.bg_panel))
                     .text_xs()
-                    .child(div().flex_none().text_color(hex(t.coral)).child(icon("brain").size(px(14.))))
+                    .child(div().flex_none().text_color(hex(t.coral)).child(icon("brain").size(zpx(14.))))
                     .child(
                         div()
                             .flex_1()
@@ -693,7 +694,7 @@ impl NoopApp {
             );
         }
         if let Some(error) = &self.memory.notes_error {
-            column = column.child(div().px_1().text_size(px(11.)).text_color(hex(t.danger)).child(error.clone()));
+            column = column.child(div().px_1().text_size(zpx(11.)).text_color(hex(t.danger)).child(error.clone()));
         }
         Some(column.into_any_element())
     }
@@ -712,7 +713,7 @@ pub(crate) fn party_memory(entries: &[MemoryEntry], t: &Tokens) -> Option<AnyEle
     Some(
         div()
             .mt_1()
-            .text_size(px(11.))
+            .text_size(zpx(11.))
             .text_color(hex(t.muted))
             .child(div().font_weight(gpui::FontWeight::MEDIUM).child(format!("Remembers {n} {}", if n == 1 { "thing" } else { "things" })))
             .child(list)
@@ -724,7 +725,7 @@ fn error_line(message: &str, t: &Tokens) -> AnyElement {
     div()
         .px_3()
         .py_2()
-        .rounded(px(theme::RADIUS))
+        .rounded(zpx(theme::RADIUS))
         .border_1()
         .border_color(hex(t.danger).opacity(0.4))
         .bg(hexa(t.danger_soft))

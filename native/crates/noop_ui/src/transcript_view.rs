@@ -3,11 +3,11 @@
 //! `ActivityGroup`, `ActivityTool`, `ActivityDetails`, `InlineDiffFileCard`) do: the same
 //! content and disclosure defaults, plain GPUI styling.
 
+use crate::theme::zpx;
 use gpui::{
     Animation, AnimationExt as _, AnyElement, Context, HighlightStyle, Hsla, InteractiveElement as _, IntoElement,
     ParentElement as _, SharedString, SharedUri, StatefulInteractiveElement as _, Styled as _, StyledImage as _,
-    StyledText, div, img, prelude::FluentBuilder as _, px,
-};
+    StyledText, div, img, prelude::FluentBuilder as _, };
 use gpui_component::{
     ActiveTheme as _, Disableable as _, Sizable as _,
     button::{Button, ButtonVariants as _},
@@ -350,7 +350,7 @@ impl NoopApp {
                     .text_xs()
                     .text_color(p.muted)
                     .items_center()
-                    .child(crate::assets::icon("check").size(px(12.)))
+                    .child(crate::assets::icon("check").size(zpx(12.)))
                     .child("Auto-approved by rule")
                     .child(div().font_family(crate::MONO_FONT).text_color(p.fg).child(rule)),
             );
@@ -385,7 +385,7 @@ impl NoopApp {
                 format!("{count} changed files")
             }))
             .child(diff_counts(summary.total_added, summary.total_removed, p))
-            .when(summary.truncated, |d| d.child(div().text_size(px(11.)).text_color(p.muted).child("Partial diff")));
+            .when(summary.truncated, |d| d.child(div().text_size(zpx(11.)).text_color(p.muted).child("Partial diff")));
         let key = format!("rollup-{turn_id}");
         let mut list = div().flex().flex_col().gap_1();
         for (index, file) in summary.files.iter().take(visible).enumerate() {
@@ -586,18 +586,19 @@ impl NoopApp {
             .items_end()
             .gap_1()
             .child(
+                // `max-w-[95%] px-4 py-3 rounded-[10px]`; `pre-wrap` drops one trailing newline.
                 div()
-                    .max_w(px(560.))
-                    .px_3()
-                    .py_2()
-                    .rounded_lg()
+                    .max_w(gpui::relative(0.95))
+                    .px_4()
+                    .py_3()
+                    .rounded(zpx(10.))
                     .bg(crate::theme::hex(bubble))
                     .text_color(gpui::white())
                     .flex()
                     .flex_col()
                     .gap_2()
                     .when(!images.is_empty(), |d| d.child(self.render_images(&images, 144., p)))
-                    .child(text.clone())
+                    .child(text.strip_suffix('\n').unwrap_or(&text).to_string())
                     .id(id("user", &item.item_id)),
             )
             .child(
@@ -628,8 +629,8 @@ impl NoopApp {
             };
             strip = strip.child(match source {
                 Some(source) => img(source)
-                    .max_h(px(max_height))
-                    .max_w(px(256.))
+                    .max_h(zpx(max_height))
+                    .max_w(zpx(256.))
                     .rounded_md()
                     .with_loading(alt_text.clone())
                     .with_fallback(alt_text)
@@ -699,7 +700,7 @@ impl NoopApp {
                 d.child(
                     div()
                         .min_w_0()
-                        .max_w(px(208.))
+                        .max_w(zpx(208.))
                         .overflow_hidden()
                         .whitespace_nowrap()
                         .text_ellipsis()
@@ -1040,7 +1041,7 @@ impl NoopApp {
             let old_base = old.split(['/', '\\']).last().unwrap_or(old).to_string();
             header = header
                 .child(div().text_color(p.muted).line_through().child(old_base))
-                .child(div().text_color(p.muted).child(crate::assets::icon("arrow-right").size(px(12.))));
+                .child(div().text_color(p.muted).child(crate::assets::icon("arrow-right").size(zpx(12.))));
         }
         header = header
             .child(div().flex_none().font_family(MONO_FONT).font_weight(gpui::FontWeight::MEDIUM).text_color(p.fg).child(base))
@@ -1075,7 +1076,7 @@ impl NoopApp {
         if has_lines && open {
             let mut body = div()
                 .id(id("diff", &key))
-                .max_h(px(DIFF_MAX_HEIGHT))
+                .max_h(zpx(DIFF_MAX_HEIGHT))
                 .overflow_y_scroll()
                 .border_t_1()
                 .border_color(p.border)
@@ -1145,14 +1146,14 @@ fn diff_row(line: &model::DiffLine, gutter_width: usize, p: Palette) -> gpui::Di
             let text = number.map(|n| n.to_string()).unwrap_or_default();
             d.child(div().flex_none().text_color(p.muted).child(format!("{text:>gutter_width$} ")))
         })
-        .child(div().flex_none().w(px(14.)).when_some(tint, |d, color| d.text_color(color)).child(sign))
+        .child(div().flex_none().w(zpx(14.)).when_some(tint, |d, color| d.text_color(color)).child(sign))
         .child(div().min_w_0().text_color(p.fg).child(line.text.clone()))
 }
 
 fn code_block(element_id: &SharedString, text: &str, p: Palette) -> AnyElement {
     div()
         .id(element_id.clone())
-        .max_h(px(CODE_MAX_HEIGHT))
+        .max_h(zpx(CODE_MAX_HEIGHT))
         .overflow_y_scroll()
         .p_2()
         .rounded_md()

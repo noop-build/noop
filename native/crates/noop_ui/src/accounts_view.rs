@@ -5,6 +5,7 @@
 //! same main → renderer events. Shown when `Capabilities::desktop_accounts` is on.
 //! Keys, tokens and codes typed here go only into the call's arguments: never logged.
 
+use crate::theme::zpx;
 use std::collections::{HashMap, HashSet};
 
 use gpui::{
@@ -263,7 +264,7 @@ impl NoopApp {
         let mut group = group_frame(t, "accounts-codex", "bot", "Codex", Some("Each profile keeps its own login."), Some(("codex", add_open, "Add account")), cx);
         if status.requires_credential {
             group = group.child(
-                div().py_2().text_size(px(11.)).text_color(hex(t.amber)).child("Add a ChatGPT account or an OpenAI API key before starting a Codex turn."),
+                div().py_2().text_size(zpx(11.)).text_color(hex(t.amber)).child("Add a ChatGPT account or an OpenAI API key before starting a Codex turn."),
             );
         }
         let mut rows = rows_frame(t);
@@ -290,7 +291,7 @@ impl NoopApp {
             });
             let note = (account.is_local && account.status == "reauth_required").then(|| {
                 div()
-                    .text_size(px(11.))
+                    .text_size(zpx(11.))
                     .text_color(hex(t.amber))
                     .child("Not signed in. Run `codex login` in a terminal, then choose Check again.")
                     .into_any_element()
@@ -352,7 +353,7 @@ impl NoopApp {
                                 .flex_row()
                                 .items_center()
                                 .gap_2()
-                                .child(div().w(px(224.)).child(Input::new(&inputs.codex_key).small().disabled(busy)))
+                                .child(div().w(zpx(224.)).child(Input::new(&inputs.codex_key).small().disabled(busy)))
                                 .child(
                                     Button::new("codex-save-key")
                                         .primary()
@@ -398,8 +399,8 @@ impl NoopApp {
             .flex()
             .flex_col()
             .gap_3()
-            .p(px(14.))
-            .rounded(px(8.))
+            .p(zpx(14.))
+            .rounded(zpx(8.))
             .border_1()
             .border_color(hex(t.line))
             .bg(hex(t.bg_hover))
@@ -419,7 +420,7 @@ impl NoopApp {
                                 div()
                                     .px_2p5()
                                     .py_1()
-                                    .rounded(px(4.))
+                                    .rounded(zpx(4.))
                                     .border_1()
                                     .border_color(hex(t.line))
                                     .bg(hex(t.bg_raised))
@@ -461,9 +462,9 @@ impl NoopApp {
                             .flex_row()
                             .items_start()
                             .gap_1p5()
-                            .text_size(px(11.))
+                            .text_size(zpx(11.))
                             .text_color(hex(t.muted))
-                            .child(div().mt(px(1.)).flex_none().child(icon("info").size(px(12.))))
+                            .child(div().mt(px(1.)).flex_none().child(icon("info").size(zpx(12.))))
                             .child(
                                 div()
                                     .child("Turn on")
@@ -516,7 +517,7 @@ impl NoopApp {
         let usage = ui.claude_usage.clone();
         let mut group = group_frame(t, "accounts-claude", "sparkles", "Claude Code", hint, Some(("claude", add_open, "Add account")), cx);
         if status.accounts.is_empty() && login.state == "idle" {
-            group = group.child(div().py_2().text_size(px(11.)).text_color(hex(t.muted)).child("Install the Claude Code CLI and run `claude auth login`."));
+            group = group.child(div().py_2().text_size(zpx(11.)).text_color(hex(t.muted)).child("Install the Claude Code CLI and run `claude auth login`."));
         }
         let mut rows = rows_frame(t);
         for account in &status.accounts {
@@ -539,7 +540,7 @@ impl NoopApp {
             });
             let note = account.models_error.as_ref().map(|_| {
                 div()
-                    .text_size(px(11.))
+                    .text_size(zpx(11.))
                     .text_color(hex(t.muted))
                     .overflow_hidden()
                     .whitespace_nowrap()
@@ -604,7 +605,7 @@ impl NoopApp {
                             .pt_3()
                             .border_t_1()
                             .border_color(hex(t.line_soft))
-                            .child(labeled(t, "Label (optional)", Input::new(&inputs.claude_label).small().disabled(operation)).w(px(140.)))
+                            .child(labeled(t, "Label (optional)", Input::new(&inputs.claude_label).small().disabled(operation)).w(zpx(140.)))
                             .child(labeled(t, "Anthropic API key", Input::new(&inputs.claude_key).small().disabled(operation)).flex_1())
                             .child(
                                 Button::new("claude-add-key").primary().small().label("Add key").disabled(operation || key_empty).on_click(cx.listener(move |this, _, _, cx| {
@@ -630,11 +631,11 @@ impl NoopApp {
                     .flex_col()
                     .gap_3()
                     .p_3()
-                    .rounded(px(8.))
+                    .rounded(zpx(8.))
                     .border_1()
                     .border_color(hex(t.line))
                     .bg(hex(t.bg_hover))
-                    .child(div().text_size(px(11.)).text_color(hex(t.text_secondary)).child("Finish signing in in your browser, then paste the code it shows."))
+                    .child(div().text_size(zpx(11.)).text_color(hex(t.text_secondary)).child("Finish signing in in your browser, then paste the code it shows."))
                     .child(labeled(t, "Authorization code", Input::new(&inputs.claude_code).small().disabled(busy)))
                     .child(
                         div()
@@ -726,7 +727,7 @@ impl NoopApp {
                         .flex_row()
                         .items_end()
                         .gap_3()
-                        .child(labeled(t, "Label (optional)", Input::new(&inputs.copilot_label).small().disabled(busy)).w(px(140.)))
+                        .child(labeled(t, "Label (optional)", Input::new(&inputs.copilot_label).small().disabled(busy)).w(zpx(140.)))
                         .child(labeled(t, "GitHub token", Input::new(&inputs.copilot_token).small().disabled(busy)).flex_1())
                         .child(
                             Button::new("copilot-add-token").primary().small().label("Add token").disabled(busy || token_empty).on_click(cx.listener(move |this, _, _, cx| {
@@ -754,7 +755,7 @@ impl NoopApp {
                             .text_color(hex(t.muted))
                             .cursor_pointer()
                             .hover(|s| s.text_color(hex(t.text)))
-                            .child(icon(if byok_open { "chevron-up" } else { "chevron-down" }).size(px(14.)))
+                            .child(icon(if byok_open { "chevron-up" } else { "chevron-down" }).size(zpx(14.)))
                             .child("Custom provider instead")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.settings.accounts.byok_open = !this.settings.accounts.byok_open;
@@ -875,7 +876,7 @@ impl NoopApp {
                     .justify_between()
                     .gap_3()
                     .p_3()
-                    .rounded(px(8.))
+                    .rounded(zpx(8.))
                     .border_1()
                     .border_color(hex(t.line))
                     .bg(hex(t.bg_hover))
@@ -968,7 +969,7 @@ struct Row {
 /// `AccountRow`: icon · name · usage ring · plan badge · status · menu, on the fixed columns
 /// (`grid-cols-[28px_minmax(0,1fr)_28px_80px_128px_28px]`, gap 12px) so groups line up.
 fn account_row(t: &Tokens, row: Row, cx: &mut Context<NoopApp>) -> AnyElement {
-    let cell = |w: f32| div().w(px(w)).flex_none().flex().items_center();
+    let cell = |w: f32| div().w(zpx(w)).flex_none().flex().items_center();
     let mut name = div().flex().flex_row().items_center().gap_2().min_w_0().child(
         div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().text_xs().font_weight(gpui::FontWeight::MEDIUM).child(row.label.clone()),
     );
@@ -977,7 +978,7 @@ fn account_row(t: &Tokens, row: Row, cx: &mut Context<NoopApp>) -> AnyElement {
     }
     let mut text = div().flex_1().min_w_0().flex().flex_col().gap_0p5().child(name);
     if let Some(secondary) = row.secondary.filter(|s| !s.is_empty()) {
-        text = text.child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().text_size(px(11.)).text_color(hex(t.muted)).child(secondary));
+        text = text.child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().text_size(zpx(11.)).text_color(hex(t.muted)).child(secondary));
     }
     let mut line = div()
         .flex()
@@ -986,17 +987,17 @@ fn account_row(t: &Tokens, row: Row, cx: &mut Context<NoopApp>) -> AnyElement {
         .gap_3()
         .child(
             div()
-                .size(px(28.))
+                .size(zpx(28.))
                 .flex_none()
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(px(6.))
+                .rounded(zpx(6.))
                 .border_1()
                 .border_color(hex(t.line))
                 .bg(hex(t.bg_raised))
                 .text_color(hex(t.muted))
-                .child(icon(row.icon).size(px(14.))),
+                .child(icon(row.icon).size(zpx(14.))),
         )
         .child(text);
     line = match row.trailing {
@@ -1042,7 +1043,7 @@ fn account_row(t: &Tokens, row: Row, cx: &mut Context<NoopApp>) -> AnyElement {
     }
     let mut out = div().id(SharedString::from(format!("account-row-{}", row.id))).py_2().child(line);
     if let Some(note) = row.note {
-        out = out.child(div().mt_1().pl(px(40.)).child(note));
+        out = out.child(div().mt_1().pl(zpx(40.)).child(note));
     }
     out.into_any_element()
 }
@@ -1064,9 +1065,9 @@ fn status_cell(t: &Tokens, id: SharedString, view: &StatusView) -> AnyElement {
         .items_center()
         .gap_1p5()
         .min_w_0()
-        .text_size(px(11.))
+        .text_size(zpx(11.))
         .text_color(hex(t.muted))
-        .child(div().size(px(6.)).flex_none().rounded_full().bg(dot))
+        .child(div().size(zpx(6.)).flex_none().rounded_full().bg(dot))
         .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(view.text.clone()))
         .into_any_element()
 }
@@ -1082,13 +1083,13 @@ fn badge(t: &Tokens, label: impl Into<SharedString>, variant: BadgeVariant, dash
     div()
         .max_w_full()
         .px_1p5()
-        .rounded(px(4.))
+        .rounded(zpx(4.))
         .border_1()
         .when(dashed, |d| d.border_dashed().opacity(0.8))
         .border_color(border)
         .bg(bg)
         .text_color(fg)
-        .text_size(px(10.))
+        .text_size(zpx(10.))
         .font_weight(gpui::FontWeight::SEMIBOLD)
         .overflow_hidden()
         .whitespace_nowrap()
@@ -1112,10 +1113,10 @@ fn group_frame(
         .flex_row()
         .items_center()
         .gap_2()
-        .child(div().text_color(hex(t.coral)).child(icon(icon_name).size(px(14.))))
+        .child(div().text_color(hex(t.coral)).child(icon(icon_name).size(zpx(14.))))
         .child(div().text_xs().font_weight(gpui::FontWeight::SEMIBOLD).child(name));
     if let Some(hint) = hint {
-        header = header.child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().text_size(px(11.)).text_color(hex(t.muted)).child(hint));
+        header = header.child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().text_size(zpx(11.)).text_color(hex(t.muted)).child(hint));
     }
     if let Some((agent, open, label)) = add {
         header = header.child(div().ml_auto().child(
@@ -1138,11 +1139,11 @@ fn rows_frame(_t: &Tokens) -> gpui::Div {
 }
 
 fn form_frame(t: &Tokens) -> gpui::Div {
-    div().mt_2().flex().flex_col().gap_3().p_3().rounded(px(8.)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised))
+    div().mt_2().flex().flex_col().gap_3().p_3().rounded(zpx(8.)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised))
 }
 
 fn muted_line(t: &Tokens, text: &'static str) -> gpui::Div {
-    div().text_size(px(11.)).text_color(hex(t.muted)).child(text)
+    div().text_size(zpx(11.)).text_color(hex(t.muted)).child(text)
 }
 
 /// `Label` over its field.
@@ -1156,7 +1157,7 @@ fn alert(t: &Tokens, text: String) -> AnyElement {
         .mt_2()
         .px_3()
         .py_2()
-        .rounded(px(8.))
+        .rounded(zpx(8.))
         .border_1()
         .border_color(hex(t.danger).opacity(0.4))
         .bg(theme::hexa(t.danger_soft))
@@ -1181,11 +1182,11 @@ fn usage_ring(t: &Tokens, id: SharedString, used: f64, reached: bool, card: Card
     let track = hex(t.muted).opacity(0.3);
     div()
         .id(id)
-        .size(px(28.))
+        .size(zpx(28.))
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(6.))
+        .rounded(zpx(6.))
         .hover(|s| s.bg(hex(t.bg_hover)))
         .child(
             canvas(
@@ -1193,11 +1194,11 @@ fn usage_ring(t: &Tokens, id: SharedString, used: f64, reached: bool, card: Card
                 move |bounds: Bounds<gpui::Pixels>, _, window, _| {
                     let r = 7.0f32;
                     let c = bounds.center();
-                    let at = |deg: f32| point(c.x + px(r * deg.to_radians().sin()), c.y - px(r * deg.to_radians().cos()));
+                    let at = |deg: f32| point(c.x + zpx(r * deg.to_radians().sin()), c.y - zpx(r * deg.to_radians().cos()));
                     let ring = |from: f32, to: f32| {
-                        let mut path = PathBuilder::stroke(px(2.));
+                        let mut path = PathBuilder::stroke(zpx(2.));
                         path.move_to(at(from));
-                        path.arc_to(point(px(r), px(r)), px(0.), to - from > 180., true, at(to));
+                        path.arc_to(point(zpx(r), zpx(r)), px(0.), to - from > 180., true, at(to));
                         path.build().ok()
                     };
                     for half in [ring(0., 180.), ring(180., 359.99)].into_iter().flatten() {
@@ -1212,7 +1213,7 @@ fn usage_ring(t: &Tokens, id: SharedString, used: f64, reached: bool, card: Card
                     }
                 },
             )
-            .size(px(16.)),
+            .size(zpx(16.)),
         )
         .hoverable_tooltip(move |_, cx| {
             let card = card.clone();
@@ -1232,20 +1233,20 @@ struct QuotaCard(Card);
 impl Render for QuotaCard {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = theme::active(cx);
-        let muted = |s: String| div().text_size(px(11.)).text_color(hex(t.muted)).child(s);
+        let muted = |s: String| div().text_size(zpx(11.)).text_color(hex(t.muted)).child(s);
         let bar = |value: f64| {
             div()
-                .h(px(4.))
+                .h(zpx(4.))
                 .w_full()
                 .rounded_full()
                 .bg(hex(t.line))
                 .child(div().h_full().rounded_full().w(gpui::relative((value.clamp(0., 100.) / 100.) as f32)).bg(hex(model::usage_color(value, false))))
         };
-        let boxed = || div().flex().flex_col().gap_2().p_3().rounded(px(8.)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised));
+        let boxed = || div().flex().flex_col().gap_2().p_3().rounded(zpx(8.)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised));
         let split = |left: gpui::Div, right: String| {
             div().flex().flex_row().justify_between().gap_4().child(left).child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(right))
         };
-        let mut body = div().w(px(320.)).flex().flex_col().gap_3().p(px(14.)).rounded(px(8.)).border_1().border_color(hex(t.line)).bg(hex(t.bg_hover)).text_xs().text_color(hex(t.text));
+        let mut body = div().w(zpx(320.)).flex().flex_col().gap_3().p(zpx(14.)).rounded(zpx(8.)).border_1().border_color(hex(t.line)).bg(hex(t.bg_hover)).text_xs().text_color(hex(t.text));
         match &self.0 {
             Card::Claude(usage) => {
                 let mut b = boxed().gap_3().child(div().font_weight(gpui::FontWeight::SEMIBOLD).child("Claude subscription · all sessions"));
@@ -1320,7 +1321,7 @@ impl Render for QuotaCard {
                         .gap_2()
                         .child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(bucket.limit_name.clone().unwrap_or_else(|| bucket.limit_id.clone())));
                     if bucket.reached.is_some() {
-                        title = title.child(div().px_1p5().rounded(px(4.)).bg(hex(t.danger)).text_color(hex(t.danger_foreground)).text_size(px(10.)).child("Limit reached"));
+                        title = title.child(div().px_1p5().rounded(zpx(4.)).bg(hex(t.danger)).text_color(hex(t.danger_foreground)).text_size(zpx(10.)).child("Limit reached"));
                     }
                     let mut b = boxed().child(title);
                     for (primary, window) in [(true, &bucket.primary), (false, &bucket.secondary)] {

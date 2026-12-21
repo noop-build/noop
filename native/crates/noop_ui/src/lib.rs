@@ -15,6 +15,7 @@ pub mod bots_view;
 pub mod canvas_model;
 pub mod composer_model;
 pub mod connectors_model;
+pub mod controls;
 pub mod connectors_view;
 #[cfg(feature = "snapshot")]
 pub mod bridge_script;
@@ -171,6 +172,8 @@ pub struct NoopApp {
     pub(crate) sidebar_edits: u64,
     pub selected_bot: Option<String>,
     pub selected: Option<String>,
+    /// The chat the classic UI had selected (`--thread`), opened first at start while it exists.
+    pub launch_thread: Option<String>,
     selected_title: String,
     /// The selected thread's event stream; dropping it stops the watch.
     watch: Option<ThreadWatch>,
@@ -248,7 +251,7 @@ impl NoopApp {
     pub fn new(host: Rc<dyn Host>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let composer = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .rows(3)
+                .auto_grow(2, 10)
                 .submit_on_enter(true)
                 .placeholder("Message the selected chat (Enter sends, Shift+Enter new line)")
         });
@@ -277,6 +280,7 @@ impl NoopApp {
             sidebar_edits: 0,
             selected_bot: None,
             selected: None,
+            launch_thread: None,
             selected_title: String::new(),
             watch: None,
             _watch_task: None,
@@ -756,7 +760,13 @@ impl NoopApp {
                 if let Some(started) = started {
                     let ms = started.elapsed().as_secs_f64() * 1000.0;
                     self.sidebar_load_ms = Some(ms);
-                    self.status = format!("{chats} chats in {ms:.0} ms").into();
+                    log::info!("noop_native: {chats} chats in {ms:.0} ms");
+                    // The first load opens a chat as `useUnifiedAgentChat` does at start.
+                    if self.selected.is_none() {
+                        if let Some(thread_id) = self.initial_thread() {
+                            self.select_thread(thread_id, cx);
+                        }
+                    }
                 }
                 cx.notify();
             }
@@ -810,6 +820,23 @@ impl NoopApp {
     }
 
 
+    /// The chat opened at start (`useUnifiedAgentChat`): the classic UI's selection
+    /// (`launch_thread`), else the one stored under `noop.desktop.selected-thread.v1`, while it
+    /// still exists; else the most recent one.
+    fn initial_thread(&self) -> Option<String> {
+        use notice_model::KeyValueStorage as _;
+        let open = |id: &str| !self.sidebar.state.archived_thread_ids.contains_key(id);
+        let exists = |id: &String| self.sidebar.chats.iter().any(|c| &c.thread_id == id);
+        let stored = self.chat.prefs.get_item(chat::SELECTED_THREAD_KEY);
+        self.launch_thread
+            .clone()
+            .filter(exists)
+            .or_else(|| stored.filter(exists))
+            .or_else(|| {
+                self.sidebar.chats.iter().filter(|c| open(&c.thread_id)).max_by(|a, b| a.activity_at.cmp(&b.activity_at)).map(|c| c.thread_id.clone())
+            })
+    }
+
     /// Opens a thread: side events and cursor (`events/read` metadataOnly), `thread/read`,
     /// then a watch from that cursor. Events between the cursor and the read are
     /// replayed; item and turn upserts make that harmless.
@@ -825,8 +852,12 @@ impl NoopApp {
             self.selected_bot = Some(bot.to_string());
         }
         self.selected = Some(thread_id.clone());
+        {
+            use notice_model::KeyValueStorage as _;
+            self.chat.prefs.set_item(chat::SELECTED_THREAD_KEY, &thread_id);
+        }
         self.sync_member_requests(cx);
-        self.status = "Loading...".into();
+        self.status = "".into();
         cx.notify();
         let host = self.host.clone();
         let started = Instant::now();
@@ -871,7 +902,7 @@ impl NoopApp {
         let Some(bot_id) = self.selected_bot.clone() else { return };
         let host = self.host.clone();
         let model_ref = self.sidebar.bot(&bot_id).and_then(|b| b.model_ref.clone());
-        self.status = "Starting a chat...".into();
+        self.status = "".into();
         cx.notify();
         let task = cx.spawn(async move |this, cx| {
             match host.start_bot_thread(&bot_id, model_ref.as_deref()).await {
@@ -912,6 +943,8 @@ impl NoopApp {
 
     // ---- rendering ----
 
+    /// The web stats' `statusLine` (`js_host.rs`).
+    #[cfg_attr(not(target_family = "wasm"), allow(dead_code))]
     pub(crate) fn status_line(&self) -> String {
         let mut parts = Vec::new();
         if let Some((status, usage)) = self.turn_status() {
@@ -984,7 +1017,7 @@ impl Render for NoopApp {
                 .children(continue_on_account)
                 .child(requests)
                 .children(error)
-                .child(div().px_4().py_1().text_xs().text_color(muted).child(self.status_line()))
+                .children((!self.status.is_empty()).then(|| div().px_4().py_1().text_xs().text_color(muted).child(self.status.clone())))
                 .children(member_requests)
                 .children(notices)
                 .child(composer)

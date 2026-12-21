@@ -4,7 +4,7 @@
 //! `html[data-theme="dim"|"warm"]` overrides); `warm` keeps the light values of the tokens it
 //! does not override, `dim` the dark ones.
 
-use gpui::{App, Hsla, px, rgb, rgba};
+use gpui::{App, Hsla, Pixels, px, rgb, rgba};
 use gpui_component::{Theme, ThemeMode};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -63,6 +63,8 @@ pub struct Tokens {
     pub line: u32,
     pub line_soft: u32,
     pub line_strong: u32,
+    /// `--line-composer`: the composer card's border.
+    pub line_composer: u32,
     pub text: u32,
     pub text_secondary: u32,
     pub muted: u32,
@@ -94,6 +96,7 @@ const LIGHT: Tokens = Tokens {
     line: 0xe9e9e9,
     line_soft: 0xf0f0f0,
     line_strong: 0xd4d4d5,
+    line_composer: 0xe6e6e6,
     text: 0x212327,
     text_secondary: 0x404145,
     muted: 0x5f6064,
@@ -123,6 +126,7 @@ const DARK: Tokens = Tokens {
     line: 0x3f3f3f,
     line_soft: 0x333333,
     line_strong: 0x5a5a5a,
+    line_composer: 0x4c4c4c,
     text: 0xf2f2f2,
     text_secondary: 0xd0d0d0,
     muted: 0xababab,
@@ -152,6 +156,7 @@ const DIM: Tokens = Tokens {
     line: 0x47484d,
     line_soft: 0x3c3d42,
     line_strong: 0x5d5e64,
+    line_composer: 0x505157,
     text: 0xe4e4e7,
     text_secondary: 0xc3c4c8,
     muted: 0x9d9ea3,
@@ -174,6 +179,7 @@ const WARM: Tokens = Tokens {
     line: 0xddd8ce,
     line_soft: 0xe7e2d8,
     line_strong: 0xc4beb3,
+    line_composer: 0xd4cfc4,
     text: 0x1c1e1d,
     text_secondary: 0x3f4342,
     muted: 0x555a58,
@@ -214,10 +220,20 @@ pub fn active(cx: &App) -> Tokens {
     tokens(cx.try_global::<ActiveTheme>().map(|t| t.0).unwrap_or_default())
 }
 
+/// Desktop's window zoom (`DEFAULT_WINDOW_ZOOM_FACTOR = 1.2 ** 0.5` in `main.ts`: one Cmd+Plus
+/// step). TS lengths are CSS px at this zoom; the native UI draws them through `zpx` and the rem.
+pub const ZOOM: f32 = 1.095_445_1;
+
+/// A TS CSS length, in window points at Desktop's zoom. Hairlines (`px(1.)`) stay 1pt, as
+/// Chromium draws them; window-level numbers (window size, traffic lights) are not zoomed.
+pub fn zpx(css: f32) -> Pixels {
+    px(css * ZOOM)
+}
+
 /// TS `--radius-sm` (6px) for controls, `--radius-xl` (12px) for dialogs and cards.
 pub const RADIUS: f32 = 6.;
 pub const RADIUS_LG: f32 = 12.;
-/// TS `body { font-size: 13px }`; the rem stays 16px as in Tailwind.
+/// TS `body { font-size: 13px }`; the rem is Tailwind's 16px (both zoomed, `ZOOM`).
 pub const BASE_TEXT: f32 = 13.;
 
 /// Switches the gpui-component theme to `id`, with the TS palette and radii.
@@ -229,8 +245,10 @@ pub fn apply(id: ThemeId, cx: &mut App) {
     Theme::update(cx, |theme| {
         theme.font_family = crate::UI_FONT.into();
         theme.mono_font_family = crate::MONO_FONT.into();
-        theme.radius = px(RADIUS);
-        theme.radius_lg = px(RADIUS_LG);
+        theme.radius = zpx(RADIUS);
+        theme.radius_lg = zpx(RADIUS_LG);
+        // Root sets the rem from this each frame: Tailwind's 16px rem at Desktop's zoom.
+        theme.font_size = zpx(16.);
         let c = &mut theme.colors;
         c.background = hex(t.bg_canvas);
         c.foreground = hex(t.text);

@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g fill="#fff" style="color:#fff"><mask id="m0" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="#fff"/>
+    <rect class="oc-well" x="39.643" y="34.464" width="20.714" height="31.071" fill="#000" style="transform-origin:50px 50px"/></mask>
+    <g class="oc-squash" style="transform-origin:50px 75.893px"><path d="M70.714 75.893L70.714 24.135 70.696 24.107 29.315 24.107 29.286 24.122 29.287 75.893Z" mask="url(#m0)"/>
+    <g class="oc-wellg" style="transform-origin:50px 50px"><rect class="oc-block" x="39.643" y="44.821" width="20.714" height="20.714" fill="currentColor" opacity=".36" style="transform-origin:50px 65.536px"/></g></g></g></svg>

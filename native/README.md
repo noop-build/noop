@@ -95,8 +95,10 @@ event batches, the sidebar in one normalized shape (`SidebarData`), and "switch 
     needs `capabilities.botEdit` (desktop only: the agents offered are `managedAgentIds`);
   - Settings (`DesktopSettings`, `src/settings_view.rs`; the sidebar's Settings row or
     Cmd/Ctrl+,): theme (`appearanceWrite`: edits only `theme` in `desktop-appearance.json`),
-    "Native UI (experimental)" with "Switch to classic UI", "Messages while an agent works"
-    (desktop), approval rules (`approvalRules`: `approval-rules/list` / `remove`), Bots & memory,
+    "Native UI (experimental)" as a switch that is on (turning it off is "Switch to classic UI"),
+    "Messages while an agent works" (desktop), approval rules (`approvalRules`:
+    `approval-rules/list` / `remove`), Bots & memory (its Memory and worktree switches go to
+    main through the desktop bridge: `desktop:set-memory-enabled`, `desktop:set-worker-worktrees`),
     "Agent accounts" through the desktop bridge (below; `desktopAccounts`, `src/accounts_view.rs`,
     model in `src/accounts_model.rs`), and, with `classicSettings`, the other sections that need
     the Electron main process as rows with "Open in classic UI". Without the desktop bridge, a profile whose onboarding is
@@ -115,7 +117,7 @@ event batches, the sidebar in one normalized shape (`SidebarData`), and "switch 
     fork, hand off, close, new chat and reveal folder (`bot/folder`, `capabilities.revealPath`,
     desktop only). It needs `capabilities.canvas`. The Browser tab needs Electron and shows only
     "Open in classic UI" (`classicSettings`);
-  - the sidebar's Agent Chat / Canvas / Schedules rows and its bottom toolbar: Settings, a Help
+  - the sidebar's Canvas / Schedules rows (the chat view has no entry) and its bottom toolbar: Settings, a Help
     menu (Keyboard Shortcuts, Agent Setup & Appearance, Product Tour with the bridge or else Open in
     classic UI, Docs, GitHub; links open with the platform opener, `window.open` on the web),
     the account button (with the bridge), Reveal active chat, Assign to agent and the Canvas toggle.

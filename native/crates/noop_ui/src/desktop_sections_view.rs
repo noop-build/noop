@@ -4,12 +4,12 @@
 //! Vault values typed here go only into `desktop:vault-save`'s argument and are never logged; main
 //! lists items without passwords, TOTP keys, card numbers or env values, as it does for the renderer.
 
+use crate::theme::zpx;
 use std::sync::Arc;
 
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Subscription, Task, Window, div, img, prelude::FluentBuilder as _, px,
-};
+    StatefulInteractiveElement as _, Styled as _, Subscription, Task, Window, div, img, prelude::FluentBuilder as _, };
 use gpui_component::{
     Disableable as _, Sizable as _,
     button::{Button, ButtonVariants as _},
@@ -267,18 +267,18 @@ impl NoopApp {
             .disabled(syncing)
             .on_click(cx.listener(|this, _, _, cx| this.sync_skills(cx)));
         let visible = model::filter_skills(snapshot, &query);
-        let mut list = div().id("skills-list").mt_3().max_h(px(320.)).overflow_y_scroll().rounded(px(theme::RADIUS_LG)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised));
+        let mut list = div().id("skills-list").mt_3().max_h(zpx(320.)).overflow_y_scroll().rounded(zpx(theme::RADIUS_LG)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised));
         if visible.is_empty() {
             list = list.child(div().px_4().py_6().text_center().text_xs().text_color(hex(t.muted)).child(model::skills_empty_text(snapshot)));
         }
         for (ix, skill) in visible.iter().enumerate() {
-            let mut name = div().flex().flex_row().flex_wrap().items_center().gap_1p5().child(div().text_color(hex(t.coral)).child(icon("sparkles").size(px(12.)))).child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(skill.name.clone()));
+            let mut name = div().flex().flex_row().flex_wrap().items_center().gap_1p5().child(div().text_color(hex(t.coral)).child(icon("sparkles").size(zpx(12.)))).child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(skill.name.clone()));
             if skill.is_symlink {
-                name = name.child(badge(t, true).flex().flex_row().items_center().gap_1().child(icon("link-2").size(px(10.))).child("Symlink"));
+                name = name.child(badge(t, true).flex().flex_row().items_center().gap_1().child(icon("link-2").size(zpx(10.))).child("Symlink"));
             }
             let mut text = div().flex_1().min_w_0().flex().flex_col().gap_1().child(name);
             if !skill.description.is_empty() {
-                text = text.child(div().text_size(px(11.)).text_color(hex(t.muted)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(skill.description.clone()));
+                text = text.child(div().text_size(zpx(11.)).text_color(hex(t.muted)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(skill.description.clone()));
             }
             let owners = div().flex().flex_row().flex_wrap().items_center().gap_1().children(skill.owners.iter().map(|o| badge(t, false).child(o.clone())));
             list = list.child(
@@ -298,7 +298,7 @@ impl NoopApp {
                     .child(owners),
             );
         }
-        let mut footer = div().mt_2p5().flex().flex_row().flex_wrap().items_center().justify_between().gap_2().text_size(px(11.)).text_color(hex(t.muted)).child(div().font_family(crate::MONO_FONT).overflow_hidden().text_ellipsis().child(snapshot.skills.skills_dir.clone()));
+        let mut footer = div().mt_2p5().flex().flex_row().flex_wrap().items_center().justify_between().gap_2().text_size(zpx(11.)).text_color(hex(t.muted)).child(div().font_family(crate::MONO_FONT).overflow_hidden().text_ellipsis().child(snapshot.skills.skills_dir.clone()));
         if snapshot.skills.cleaned_stale_links > 0 {
             footer = footer.child(format!("Cleaned {} stale symlinks", snapshot.skills.cleaned_stale_links));
         }
@@ -310,7 +310,7 @@ impl NoopApp {
             "Symlinks all global Agent Skills from your connected agent harnesses into ~/.noop/skills.",
             Some(sync.into_any_element()),
         )
-        .child(div().mt_3p5().flex().flex_row().items_center().child(div().flex_1().min_w(px(192.)).max_w(px(320.)).child(Input::new(&query_input).small())))
+        .child(div().mt_3p5().flex().flex_row().items_center().child(div().flex_1().min_w(zpx(192.)).max_w(zpx(320.)).child(Input::new(&query_input).small())))
         .children(snapshot.error.clone().map(|e| alert(t, true, e).mt_3()))
         .child(list)
         .child(footer)
@@ -334,7 +334,7 @@ impl NoopApp {
                         .flex_col()
                         .gap_1()
                         .child(div().text_xs().font_weight(gpui::FontWeight::MEDIUM).child(model::update_title(&ui.status)))
-                        .child(div().text_size(px(11.)).text_color(hex(t.muted)).child(format!("Current version {}", ui.app_version.as_deref().unwrap_or("0.0.0")))),
+                        .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(format!("Current version {}", ui.app_version.as_deref().unwrap_or("0.0.0")))),
                 )
                 .child(Button::new("updates-check").outline().label("Check for updates").on_click(cx.listener(|this, _, _, cx| this.check_for_updates(cx))))
                 .into_any_element(),
@@ -357,7 +357,7 @@ impl NoopApp {
                     .flex_col()
                     .gap_1()
                     .child(div().text_xs().font_weight(gpui::FontWeight::MEDIUM).child("Listener"))
-                    .child(div().text_size(px(11.)).text_color(hex(t.muted)).child(model::listener_text(ui.status.as_ref()))),
+                    .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(model::listener_text(ui.status.as_ref()))),
             ),
         );
         if let Some(error) = &ui.error {
@@ -383,11 +383,11 @@ impl NoopApp {
                     .items_start()
                     .gap_4()
                     .p_3p5()
-                    .rounded(px(theme::RADIUS_LG))
+                    .rounded(zpx(theme::RADIUS_LG))
                     .border_1()
                     .border_color(hex(t.line))
                     .bg(hex(t.bg_hover))
-                    .child(div().size(px(160.)).flex_none().p_1().rounded(px(4.)).bg(gpui::white()).children(qr.map(|image| img(image).size_full())))
+                    .child(div().size(zpx(160.)).flex_none().p_1().rounded(zpx(4.)).bg(gpui::white()).children(qr.map(|image| img(image).size_full())))
                     .child(
                         div()
                             .flex_1()
@@ -395,9 +395,9 @@ impl NoopApp {
                             .flex()
                             .flex_col()
                             .gap_2()
-                            .child(div().text_size(px(11.)).text_color(hex(t.muted)).child("Scan this code with the Noop mobile app."))
+                            .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child("Scan this code with the Noop mobile app."))
                             .child(div().font_family(crate::MONO_FONT).text_xs().overflow_hidden().whitespace_nowrap().text_ellipsis().child(offer.endpoint.clone()))
-                            .child(div().text_size(px(11.)).text_color(hex(t.muted)).child(model::expires_text(offer.expires_at - now)))
+                            .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(model::expires_text(offer.expires_at - now)))
                             .child(div().flex().child(Button::new("mobile-copy").outline().small().label(if copied { "Copied" } else { "Copy pairing code" }).icon(icon("copy")).on_click(cx.listener(|this, _, _, cx| this.copy_pairing_code(cx))))),
                     ),
             );
@@ -408,7 +408,7 @@ impl NoopApp {
             section = section.child(div().pt_3p5().text_xs().text_color(hex(t.muted)).child("No paired devices."));
         } else {
             let busy = ui.operation.is_some();
-            let mut rows = div().mt_3().flex().flex_col().rounded(px(theme::RADIUS_LG)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised));
+            let mut rows = div().mt_3().flex().flex_col().rounded(zpx(theme::RADIUS_LG)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised));
             for (ix, device) in devices.iter().enumerate() {
                 let id = device.device_id.clone();
                 rows = rows.child(
@@ -429,7 +429,7 @@ impl NoopApp {
                                 .gap_0p5()
                                 .min_w_0()
                                 .child(div().font_weight(gpui::FontWeight::MEDIUM).overflow_hidden().whitespace_nowrap().text_ellipsis().child(device.name.clone()))
-                                .child(div().text_size(px(11.)).text_color(hex(t.muted)).child(model::last_seen_text(device))),
+                                .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(model::last_seen_text(device))),
                         )
                         .child(Button::new(SharedString::from(format!("mobile-remove-{id}"))).ghost().small().icon(icon("trash")).label("Remove").disabled(busy).on_click(cx.listener(move |this, _, _, cx| {
                             this.mobile_call("removing", "desktop:mobile-companion-remove-device", vec![json!(id)], cx)
@@ -655,17 +655,30 @@ impl NoopApp {
         });
     }
 
-    /// The "Vault" section: its header row with "Open Vault".
+    /// The "Vault" section (`VaultSection`): one header row with "Open Vault", without the
+    /// sections' divider (it is its own card in TS, not a `SettingsSection`).
     pub(crate) fn render_vault_section(&mut self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
-        settings_section(
-            t,
-            "settings-vault".into(),
-            "vault",
-            "Vault".into(),
-            "Manage logins, passkeys, cards, contact info and env secrets for your local agents.",
-            Some(Button::new("vault-open").outline().small().label("Open Vault").on_click(cx.listener(|this, _, _, cx| this.open_vault(cx))).into_any_element()),
-        )
-        .into_any_element()
+        div()
+            .id("settings-vault")
+            .flex()
+            .flex_row()
+            .items_start()
+            .gap_2p5()
+            .p_5()
+            .rounded(zpx(crate::theme::RADIUS_LG))
+            .border_1()
+            .border_color(hex(t.line))
+            .bg(hex(t.bg_inset))
+            .child(div().mt_0p5().text_color(hex(t.coral)).child(crate::assets::icon("vault").size(zpx(17.))))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(div().text_size(zpx(13.)).font_weight(gpui::FontWeight::SEMIBOLD).child("Vault"))
+                    .child(div().mt_1().text_size(zpx(11.)).text_color(hex(t.muted)).child("Manage logins, passkeys, cards, contact info and env secrets for your local agents.")),
+            )
+            .child(Button::new("vault-open").outline().small().label("Open Vault").on_click(cx.listener(|this, _, _, cx| this.open_vault(cx))))
+            .into_any_element()
     }
 
     /// The Vault dialog, over everything.
@@ -687,7 +700,7 @@ impl NoopApp {
         let lead: AnyElement = if kind.is_some() {
             Button::new("vault-back").ghost().small().icon(icon("chevron-left")).tooltip("Back to Vault").disabled(busy).on_click(cx.listener(|this, _, _, cx| this.vault_back(cx))).into_any_element()
         } else {
-            icon("vault").size(px(19.)).into_any_element()
+            icon("vault").size(zpx(19.)).into_any_element()
         };
         let header = div()
             .flex()
@@ -702,7 +715,7 @@ impl NoopApp {
             body = body.child(div().mb_3().text_xs().text_color(hex(t.danger)).child(ui.error.clone()));
         }
         body = if kind.is_some() { body.child(self.render_vault_form(&t, cx)) } else { body.child(self.render_vault_list(&t, cx)) };
-        Some(crate::sidebar_view::modal(&t, px(720.), body))
+        Some(crate::sidebar_view::modal(&t, zpx(720.), body))
     }
 
     fn render_vault_list(&mut self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
@@ -734,7 +747,7 @@ impl NoopApp {
             })));
         }
         let visible: Vec<&vault::Item> = matches.iter().copied().filter(|i| filter.is_none_or(|k| i.kind == k)).collect();
-        let mut list = div().id("vault-list").max_h(px(360.)).overflow_y_scroll().rounded(px(theme::RADIUS_LG)).border_1().border_color(hex(t.line_soft));
+        let mut list = div().id("vault-list").max_h(zpx(360.)).overflow_y_scroll().rounded(zpx(theme::RADIUS_LG)).border_1().border_color(hex(t.line_soft));
         for (ix, row) in visible.iter().enumerate() {
             let item = (*row).clone();
             let kind = vault::KINDS.iter().copied().find(|k| *k == row.kind).unwrap_or("env");
@@ -751,7 +764,7 @@ impl NoopApp {
                     .hover(|s| s.bg(hex(t.bg_hover)))
                     .when(ix > 0, |d| d.border_t_1().border_color(hex(t.line_soft)))
                     .on_click(cx.listener(move |this, _, window, cx| this.open_vault_editor(kind, Some(item.clone()), window, cx)))
-                    .child(div().size(px(32.)).flex_none().flex().items_center().justify_center().rounded(px(8.)).border_1().border_color(hex(t.line)).bg(hex(t.bg_panel)).text_color(hex(t.muted)).child(icon(vault::category(kind).2).size(px(16.))))
+                    .child(div().size(zpx(32.)).flex_none().flex().items_center().justify_center().rounded(zpx(8.)).border_1().border_color(hex(t.line)).bg(hex(t.bg_panel)).text_color(hex(t.muted)).child(icon(vault::category(kind).2).size(zpx(16.))))
                     .child(
                         div()
                             .flex_1()
@@ -759,10 +772,10 @@ impl NoopApp {
                             .flex()
                             .flex_col()
                             .gap_1()
-                            .child(div().text_size(px(13.)).font_weight(gpui::FontWeight::MEDIUM).overflow_hidden().whitespace_nowrap().text_ellipsis().child(row.label.clone()))
+                            .child(div().text_size(zpx(13.)).font_weight(gpui::FontWeight::MEDIUM).overflow_hidden().whitespace_nowrap().text_ellipsis().child(row.label.clone()))
                             .child(div().text_xs().text_color(hex(t.muted)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(vault::subtitle(row))),
                     )
-                    .child(div().text_color(hex(t.muted)).child(icon("chevron-right").size(px(15.)))),
+                    .child(div().text_color(hex(t.muted)).child(icon("chevron-right").size(zpx(15.)))),
             );
         }
         if visible.is_empty() {
@@ -771,10 +784,10 @@ impl NoopApp {
         div()
             .flex()
             .flex_col()
-            .child(div().flex().flex_row().items_center().gap_2().child(div().flex_1().min_w_0().child(Input::new(&query_input).prefix(icon("search").size(px(14.))))).child(add))
+            .child(div().flex().flex_row().items_center().gap_2().child(div().flex_1().min_w_0().child(Input::new(&query_input).prefix(icon("search").size(zpx(14.))))).child(add))
             .child(categories)
             .child(list)
-            .child(div().pt_4().flex().flex_row().items_center().gap_1p5().text_size(px(11.)).text_color(hex(t.muted)).child(icon("lock-keyhole").size(px(12.))).child("Encrypted on this device"))
+            .child(div().pt_4().flex().flex_row().items_center().gap_1p5().text_size(zpx(11.)).text_color(hex(t.muted)).child(icon("lock-keyhole").size(zpx(12.))).child("Encrypted on this device"))
             .into_any_element()
     }
 
@@ -783,7 +796,7 @@ impl NoopApp {
         let editor = ui.editor.as_ref().unwrap();
         let (kind, item) = (editor.kind, editor.item.clone());
         let disabled = ui.busy || ui.removing;
-        let hint_text = |s: &str| div().text_size(px(11.)).font_weight(gpui::FontWeight::NORMAL).text_color(hex(t.muted)).child(s.to_string());
+        let hint_text = |s: &str| div().text_size(zpx(11.)).font_weight(gpui::FontWeight::NORMAL).text_color(hex(t.muted)).child(s.to_string());
         let field = |name: &str| editor.inputs.iter().find(|(n, _)| *n == name).map(|(_, i)| i.clone());
         let labeled = |label: String, el: AnyElement| div().flex().flex_col().gap_1p5().child(label).child(el);
         let mut form = div().flex().flex_col().gap_3().text_xs().font_weight(gpui::FontWeight::MEDIUM);
@@ -801,7 +814,7 @@ impl NoopApp {
                             .child(div().flex_1().child(labeled("Phone".into(), Input::new(&field("phone").unwrap()).disabled(disabled).into_any_element()))),
                     );
                 }
-                "address" => form = form.child(labeled(label, Textarea::new(editor.address.as_ref().unwrap()).h(px(56.)).into_any_element())),
+                "address" => form = form.child(labeled(label, Textarea::new(editor.address.as_ref().unwrap()).h(zpx(56.)).into_any_element())),
                 "signInUrl" => {
                     form = form.child(labeled(label, Input::new(&field(name).unwrap()).disabled(disabled).into_any_element()).child(hint_text(
                         "Use a direct link without a query or fragment. Requires Google Chrome and a compatible passkey provider. Your private key stays with the provider.",
@@ -827,7 +840,7 @@ impl NoopApp {
                     let auth_label = vault::AUTH_OPTIONS.iter().find(|(v, _)| *v == editor.auth).map_or("", |(_, l)| *l);
                     let app = cx.entity().downgrade();
                     let current = editor.auth.clone();
-                    let select = Button::new("vault-auth").outline().small().w(px(192.)).label(auth_label).dropdown_caret(true).disabled(disabled).dropdown_menu(move |mut menu, _, _| {
+                    let select = Button::new("vault-auth").outline().small().w(zpx(192.)).label(auth_label).dropdown_caret(true).disabled(disabled).dropdown_menu(move |mut menu, _, _| {
                         for (value, label) in vault::AUTH_OPTIONS {
                             let app = app.clone();
                             menu = menu.item(PopupMenuItem::new(label).checked(value == current).on_click(move |_, _, cx| {
@@ -877,7 +890,7 @@ impl NoopApp {
                 form = form.child(
                     div()
                         .id("vault-required-hint")
-                        .mt(px(-6.))
+                        .mt(zpx(-6.))
                         .flex()
                         .flex_row()
                         .items_center()
@@ -885,13 +898,13 @@ impl NoopApp {
                         .self_start()
                         .px_2p5()
                         .py_1p5()
-                        .rounded(px(theme::RADIUS))
+                        .rounded(zpx(theme::RADIUS))
                         .border_1()
                         .border_color(hex(t.line))
                         .bg(hex(t.bg_raised))
                         .shadow_md()
                         .font_weight(gpui::FontWeight::NORMAL)
-                        .child(div().size(px(16.)).flex_none().rounded(px(3.)).bg(hex(t.amber)).flex().items_center().justify_center().text_color(gpui::white()).font_weight(gpui::FontWeight::BOLD).child("!"))
+                        .child(div().size(zpx(16.)).flex_none().rounded(zpx(3.)).bg(hex(t.amber)).flex().items_center().justify_center().text_color(gpui::white()).font_weight(gpui::FontWeight::BOLD).child("!"))
                         .child(vault::REQUIRED_MESSAGE),
                 );
             }
@@ -927,7 +940,7 @@ impl NoopApp {
         };
         div()
             .id("vault-form")
-            .max_h(px(520.))
+            .max_h(zpx(520.))
             .overflow_y_scroll()
             .child(form)
             .child(div().mt_5().pt_4().border_t_1().border_color(hex(t.line_soft)).child(footer))
@@ -936,8 +949,8 @@ impl NoopApp {
 
     /// The "Always allowed" boxes with Revoke.
     fn vault_grants(&self, t: &Tokens, mut form: gpui::Div, item: &vault::Item, _disabled: bool, cx: &mut Context<Self>) -> gpui::Div {
-        let boxed = || div().flex().flex_col().gap_1p5().px_3().py_2p5().rounded(px(theme::RADIUS_LG)).border_1().border_color(hex(t.line_soft)).bg(hex(t.bg_panel));
-        let note = |s: String| div().text_size(px(11.)).font_weight(gpui::FontWeight::NORMAL).text_color(hex(t.muted)).child(s);
+        let boxed = || div().flex().flex_col().gap_1p5().px_3().py_2p5().rounded(zpx(theme::RADIUS_LG)).border_1().border_color(hex(t.line_soft)).bg(hex(t.bg_panel));
+        let note = |s: String| div().text_size(zpx(11.)).font_weight(gpui::FontWeight::NORMAL).text_color(hex(t.muted)).child(s);
         if vault::shows_grants(item) {
             let mut b = boxed().child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(vault::grants_heading(item)));
             for agent in &item.allowed_agents {
@@ -989,8 +1002,8 @@ fn badge(t: &Tokens, outline: bool) -> gpui::Div {
     div()
         .px_1p5()
         .py_0p5()
-        .rounded(px(4.))
-        .text_size(px(10.))
+        .rounded(zpx(4.))
+        .text_size(zpx(10.))
         .when(outline, |d| d.border_1().border_color(hex(t.line)))
         .when(!outline, |d| d.bg(hex(t.bg_hover)))
 }

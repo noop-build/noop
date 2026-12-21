@@ -3,12 +3,13 @@
 //! (`AssistantHoverActionBar`), the token usage dialog (`TurnUsageAction.tsx`), the
 //! handoff dialog (`HandoffDialog.tsx`), and fork / close / handoff (`DesktopApp.tsx`).
 
+use crate::theme::zpx;
+use crate::controls::TsButton as _;
 use std::collections::{HashMap, HashSet};
 
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
-};
+    StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, };
 use gpui_component::{
     Selectable as _,
     Disableable as _, Sizable as _,
@@ -247,31 +248,6 @@ impl NoopApp {
 
     // ---- derived state ----
 
-    /// `threadStatus` (ConversationWorkspace), for the local host.
-    fn thread_status(&self) -> &'static str {
-        let chat = self.selected.as_deref().and_then(|id| self.sidebar.chat(id));
-        let blockers = &self.chat.meta.blockers;
-        if blockers.iter().any(|b| b == "approval") {
-            return "Approval required";
-        }
-        if blockers.iter().any(|b| b == "userInput") {
-            return "Input required";
-        }
-        if self.is_active() || chat.is_some_and(|c| c.state == "active") {
-            return "Running locally";
-        }
-        if chat.is_some_and(|c| c.state == "systemError") {
-            return "Needs attention";
-        }
-        match self.turns.iter().filter(|t| !crate::transcript::is_empty_stopped_turn(t)).last().map(|t| t.status.as_str()) {
-            Some("failed") => "Failed",
-            Some("interrupted") => "Interrupted",
-            Some("cancelled") => "Cancelled",
-            Some("completed") => "Completed",
-            _ => "Ready",
-        }
-    }
-
     pub fn attention_summary(&self) -> AttentionSummary {
         let approvals: HashSet<String> =
             self.approvals.iter().filter(|a| a.status == "pending").map(|a| a.thread_id.clone()).collect();
@@ -310,55 +286,56 @@ impl NoopApp {
                 .child(harness_mark(self.harness().as_deref().unwrap_or(""), 18., hex(t.text), hex(t.bg_panel)))
                 .child(
                     div()
-                        .min_w(px(64.))
+                        .min_w(zpx(64.))
                         .overflow_hidden()
                         .whitespace_nowrap()
                         .text_ellipsis()
-                        .text_size(px(13.5))
+                        .text_size(zpx(13.5))
                         .font_weight(gpui::FontWeight::SEMIBOLD)
                         .child(if title.trim().is_empty() { "New thread".to_string() } else { title }),
                 );
         }
+        // `BotChatChip`: opens the bot's profile on the Bots page.
         if let Some(bot) = &bot {
+            let bot_id = bot.bot_id.clone();
             left = left.child(
                 div()
-                    .flex_none()
+                    .id("conversation-bot-chip")
+                    .on_mouse_down(gpui::MouseButton::Left, crate::sidebar_view::take_press)
+                    .flex_shrink(1.)
+                    .min_w_0()
                     .flex()
                     .flex_row()
                     .gap_1p5()
                     .items_center()
-                    .px_1p5()
                     .py_0p5()
-                    .rounded(px(theme::RADIUS))
+                    .pl_0p5()
+                    .pr_2()
+                    .rounded_full()
                     .border_1()
-                    .border_color(hex(t.line))
-                    .text_xs()
-                    .child(harness_mark(bot.harness.as_deref().unwrap_or(""), 14., hex(t.text), hex(t.bg_panel)))
-                    .child(bot.name.clone()),
+                    .border_color(hex(t.line_soft))
+                    .bg(hex(t.bg_inset))
+                    .text_size(zpx(11.5))
+                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .cursor_pointer()
+                    .hover(|s| s.border_color(hex(t.line)).bg(hex(t.bg_hover)))
+                    .child(crate::assets::bot_record_avatar(bot, 18., hex(t.text), hex(t.bg_panel)))
+                    .child(div().max_w(zpx(12. * 7.)).min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(bot.name.clone()))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.sidebar_ui.page = crate::sidebar_view::Page::Bots;
+                        this.bots_ui.detail = Some(bot_id.clone());
+                        this.bots_ui.memory_tab = false;
+                        cx.notify();
+                    })),
             );
-        }
-        if has_thread {
-            left = left
-                .child(div().text_size(px(11.)).text_color(hex(t.muted)).child("·"))
-                .child(div().text_size(px(11.)).text_color(hex(t.muted)).whitespace_nowrap().child(self.thread_status()));
         }
         let mut right = div().flex_none().flex().flex_row().gap_1().items_center();
         right = right.children(self.crew_pill(cx));
-        if let Some(bot) = &bot {
-            right = right.child(
-                Button::new("new-chat")
-                    .outline()
-                    .small()
-                    .icon(icon("plus"))
-                    .label(format!("New chat with {}", bot.name))
-                    .on_click(cx.listener(|this, _, _, cx| this.new_chat(cx))),
-            );
-        }
         if caps.handoff {
             right = right.child(
                 Button::new("header-handoff")
                     .ghost()
-                    .small()
+                    .ts_icon_sm()
                     .icon(icon("arrow-right-left"))
                     .tooltip("Hand off to child agent")
                     .disabled(!has_thread || busy)
@@ -369,7 +346,7 @@ impl NoopApp {
             right = right.child(
                 Button::new("header-fork")
                     .ghost()
-                    .small()
+                    .ts_icon_sm()
                     .icon(icon("git-fork"))
                     .tooltip("Fork thread (new sibling)")
                     .disabled(!has_thread || busy)
@@ -387,7 +364,7 @@ impl NoopApp {
             right = right.child(
                 Button::new("header-review")
                     .ghost()
-                    .small()
+                    .ts_icon_sm()
                     .icon(icon("sliders-horizontal"))
                     .tooltip("Review changes")
                     .disabled(!has_thread || busy)
@@ -398,7 +375,7 @@ impl NoopApp {
             right = right.child(
                 Button::new("header-close")
                     .ghost()
-                    .small()
+                    .ts_icon_sm()
                     .icon(icon("close"))
                     .tooltip("Close thread")
                     .disabled(!has_thread || active || busy)
@@ -408,18 +385,22 @@ impl NoopApp {
         right = right.child({
             let bounds = self.classic_bounds.clone();
             div().on_children_prepainted(move |b, _, _| bounds.set(b.first().copied())).child(
+                // Icon only, so the TS header keeps its room (title and bot chip).
                 Button::new("switch-to-classic")
                     .ghost()
-                    .small()
-                    .label("Switch to classic UI")
+                    .ts_icon_sm()
+                    .icon(icon("external-link"))
+                    .tooltip("Switch to classic UI")
                     .on_click(cx.listener(|this, _, _, cx| this.switch_to_classic(cx))),
             )
         });
         // `headerActions`: "Open right sidebar" while it is closed, last in the row.
         right = right.children(self.open_right_sidebar_button(cx));
         div()
-            .h(px(44.))
+            .id("conversation-header")
+            .h(zpx(44.))
             .flex_none()
+            .on_mouse_down(gpui::MouseButton::Left, crate::sidebar_view::titlebar_mouse_down)
             .px_5()
             .flex()
             .flex_row()
@@ -449,14 +430,14 @@ impl NoopApp {
         let more_label = if waiting { &summary.more_waiting_label } else { &summary.more_working_label };
         let mut card = div()
             .w_full()
-            .max_w(px(400.))
+            .max_w(zpx(400.))
             .mt_6()
             .px_4()
             .py_3()
             .flex()
             .flex_col()
             .gap_1p5()
-            .rounded(px(theme::RADIUS_LG))
+            .rounded(zpx(theme::RADIUS_LG))
             .border_1()
             .border_color(hex(t.line))
             .bg(hex(t.bg_raised));
@@ -470,10 +451,10 @@ impl NoopApp {
                     .items_center()
                     .px_2()
                     .py_1()
-                    .rounded(px(8.))
+                    .rounded(zpx(8.))
                     .cursor_pointer()
                     .hover(|s| s.bg(hex(t.bg_hover)))
-                    .text_size(px(13.5))
+                    .text_size(zpx(13.5))
                     .child(
                         div()
                             .flex_none()
@@ -506,10 +487,10 @@ impl NoopApp {
                     .items_center()
                     .px_2()
                     .py_1()
-                    .rounded(px(8.))
+                    .rounded(zpx(8.))
                     .cursor_pointer()
                     .hover(|s| s.bg(hex(t.bg_hover)))
-                    .text_size(px(13.5))
+                    .text_size(zpx(13.5))
                     .child(label.clone())
                     .child(div().text_color(hex(t.muted)).child(icon(if expanded { "chevron-up" } else { "chevron-down" })))
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -529,10 +510,10 @@ impl NoopApp {
                             .items_center()
                             .px_1p5()
                             .py_1()
-                            .rounded(px(theme::RADIUS))
+                            .rounded(zpx(theme::RADIUS))
                             .cursor_pointer()
                             .hover(|s| s.bg(hex(t.bg_hover)))
-                            .text_size(px(12.5))
+                            .text_size(zpx(12.5))
                             .child(harness_mark(&session.agent_id, 14., hex(t.text), hex(t.bg_panel)))
                             .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(gpui::FontWeight::MEDIUM).child(session.title.clone()))
                             .child(div().flex_none().text_xs().text_color(hex(t.muted)).child(session.reason))
@@ -557,10 +538,10 @@ impl NoopApp {
                     .gap_2()
                     .px_2()
                     .py_1()
-                    .rounded(px(8.))
+                    .rounded(zpx(8.))
                     .cursor_pointer()
                     .hover(|s| s.bg(hex(t.bg_hover)))
-                    .text_size(px(13.5))
+                    .text_size(zpx(13.5))
                     .child("Continue uncommitted work")
                     .child(div().flex_none().text_color(hex(t.muted)).child(format!("{n} {}", if n == 1 { "file" } else { "files" })))
                     .on_click(cx.listener(|this, _, window, cx| this.focus_composer(window, cx))),
@@ -746,7 +727,7 @@ impl NoopApp {
                         .flex_row()
                         .gap_1p5()
                         .items_end()
-                        .child(div().text_size(px(24.)).font_weight(gpui::FontWeight::SEMIBOLD).child(format_model_token_count(sum(|u| u.total_tokens))))
+                        .child(div().text_size(zpx(24.)).font_weight(gpui::FontWeight::SEMIBOLD).child(format_model_token_count(sum(|u| u.total_tokens))))
                         .child(div().text_color(hex(t.muted)).child("tokens")),
                 )
                 .child(grid);
@@ -755,7 +736,7 @@ impl NoopApp {
             let row = |cells: Vec<String>, header: bool| {
                 let mut r = div().flex().flex_row().gap_2().when(header, |d| d.text_color(hex(t.muted)));
                 for (ix, cell) in cells.into_iter().enumerate() {
-                    r = r.child(div().when(ix == 0, |d| d.flex_1()).when(ix > 0, |d| d.w(px(64.)).text_right()).child(cell));
+                    r = r.child(div().when(ix == 0, |d| d.flex_1()).when(ix > 0, |d| d.w(zpx(64.)).text_right()).child(cell));
                 }
                 r
             };
@@ -808,7 +789,7 @@ impl NoopApp {
                 let row = |cells: Vec<String>, muted: bool| {
                     let mut r = div().flex().flex_row().gap_2().when(muted, |d| d.text_color(hex(t.muted)));
                     for (ix, cell) in cells.into_iter().enumerate() {
-                        r = r.child(div().when(ix == 0, |d| d.flex_1().min_w_0()).when(ix > 0, |d| d.w(px(56.)).text_right()).child(cell));
+                        r = r.child(div().when(ix == 0, |d| d.flex_1().min_w_0()).when(ix > 0, |d| d.w(zpx(56.)).text_right()).child(cell));
                     }
                     r
                 };
@@ -850,7 +831,7 @@ impl NoopApp {
         }
         Some(modal(
             &t,
-            px(560.),
+            zpx(560.),
             div()
                 .flex()
                 .flex_col()
@@ -860,7 +841,7 @@ impl NoopApp {
                         .flex()
                         .flex_row()
                         .items_center()
-                        .child(div().flex_1().text_size(px(14.)).font_weight(gpui::FontWeight::SEMIBOLD).child("Token usage for this turn"))
+                        .child(div().flex_1().text_size(zpx(14.)).font_weight(gpui::FontWeight::SEMIBOLD).child("Token usage for this turn"))
                         .child(Button::new("usage-close").ghost().xsmall().icon(icon("close")).on_click(cx.listener(|this, _, _, cx| {
                             this.usage_turn = None;
                             cx.notify();
@@ -877,7 +858,7 @@ impl NoopApp {
         let empty = dialog.prompt.read(cx).value().trim().is_empty();
         // The TS chips wrap with no height limit; here they scroll once the dialog would
         // outgrow the window (16px margins, ~330px for the rest of the dialog).
-        let chips_max = (window.viewport_size().height - px(32. + 330.)).max(px(64.));
+        let chips_max = (window.viewport_size().height - zpx(32. + 330.)).max(zpx(64.));
         let mut chips = div().id("handoff-bots").max_h(chips_max).overflow_y_scroll().flex().flex_row().flex_wrap().gap_1p5();
         for bot in &self.sidebar.bots {
             let chosen = dialog.to_bot.as_deref() == Some(bot.bot_id.as_str());
@@ -891,14 +872,14 @@ impl NoopApp {
                     .items_center()
                     .px_2p5()
                     .py_1p5()
-                    .rounded(px(theme::RADIUS))
+                    .rounded(zpx(theme::RADIUS))
                     .border_1()
                     .text_xs()
                     .font_weight(gpui::FontWeight::MEDIUM)
                     .cursor_pointer()
                     .when(chosen, |d| d.border_color(hex(t.coral)).bg(hexa(t.coral_soft)).text_color(hex(t.text)))
                     .when(!chosen, |d| d.border_color(hex(t.line_soft)).bg(hex(t.bg_panel)).text_color(hex(t.muted)))
-                    .child(harness_mark(bot.harness.as_deref().unwrap_or(""), 14., hex(t.text), hex(t.bg_panel)))
+                    .child(crate::assets::bot_record_avatar(bot, 14., hex(t.text), hex(t.bg_panel)))
                     .child(bot.name.clone())
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(d) = this.handoff.as_mut() {
@@ -923,7 +904,7 @@ impl NoopApp {
             .on_click(cx.listener(|this, _, _, cx| this.submit_handoff(cx)));
         Some(modal(
             &t,
-            px(480.),
+            zpx(480.),
             div()
                 .flex()
                 .flex_col()
@@ -943,7 +924,7 @@ impl NoopApp {
                                         .flex_row()
                                         .gap_2()
                                         .items_center()
-                                        .text_size(px(14.))
+                                        .text_size(zpx(14.))
                                         .font_weight(gpui::FontWeight::SEMIBOLD)
                                         .child(div().text_color(hex(t.coral)).child(icon("arrow-right-left")))
                                         .child("Hand off to child conversation"),
@@ -960,7 +941,7 @@ impl NoopApp {
                         .flex()
                         .flex_col()
                         .gap_1p5()
-                        .child(div().text_size(px(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child("Target bot"))
+                        .child(div().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child("Target bot"))
                         .child(chips),
                 )
                 .child(
@@ -968,7 +949,7 @@ impl NoopApp {
                         .flex()
                         .flex_col()
                         .gap_1p5()
-                        .child(div().text_size(px(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child("Instructions for child agent (optional)"))
+                        .child(div().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child("Instructions for child agent (optional)"))
                         .child(
                             div()
                                 // Cmd/Ctrl+Enter submits; Enter is a new line.
@@ -978,7 +959,7 @@ impl NoopApp {
                                         this.submit_handoff(cx);
                                     }
                                 }))
-                                .child(Textarea::new(&dialog.prompt).h(px(96.)).disabled(dialog.submitting)),
+                                .child(Textarea::new(&dialog.prompt).h(zpx(96.)).disabled(dialog.submitting)),
                         ),
                 )
                 .child(

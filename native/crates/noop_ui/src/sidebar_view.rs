@@ -3,13 +3,13 @@
 //! through [`NoopApp::update_sidebar`]: applied locally first, then sent as
 //! `sidebar/update {patch}` when the host has `sidebar_update`.
 
+use crate::theme::zpx;
 use std::rc::Rc;
 
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
     SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, WeakEntity, Window, div,
-    prelude::FluentBuilder as _, px,
-};
+    prelude::FluentBuilder as _, };
 use gpui_component::{
     Disableable as _, Sizable as _,
     button::{Button, ButtonVariants as _},
@@ -154,7 +154,7 @@ impl SidebarUi {
             confirm: None,
             error: None,
             page: Page::Chat,
-            list_state: gpui::ListState::new(0, gpui::ListAlignment::Top, px(200.)),
+            list_state: gpui::ListState::new(0, gpui::ListAlignment::Top, zpx(200.)),
             rows: Rc::default(),
             rows_query: String::new(),
             reveal_pending: false,
@@ -202,7 +202,7 @@ impl gpui::Render for Dragged {
         div()
             .px_2()
             .py_1()
-            .rounded(px(theme::RADIUS))
+            .rounded(zpx(theme::RADIUS))
             .border_1()
             .border_color(hex(t.line))
             .bg(hex(t.bg_raised))
@@ -215,8 +215,8 @@ impl gpui::Render for Dragged {
 
 /// `DropLine`.
 fn drop_line(after: bool, t: &Tokens) -> gpui::Div {
-    let line = div().absolute().left_1().right_1().h(px(2.)).rounded_full().bg(hex(t.coral));
-    if after { line.bottom(px(-1.)) } else { line.top(px(-1.)) }
+    let line = div().absolute().left_1().right_1().h(zpx(2.)).rounded_full().bg(hex(t.coral));
+    if after { line.bottom(zpx(-1.)) } else { line.top(zpx(-1.)) }
 }
 
 /// One sidebar command, from a row click, a hover button or a menu item.
@@ -899,7 +899,7 @@ impl NoopApp {
         let caps = self.caps();
         let bot_id = entry.bot.bot_id.clone();
         let live: Vec<String> = entry.chats.iter().filter(|c| !c.archived).map(|c| c.thread.thread_id.clone()).collect();
-        let mut entries = vec![item("New chat", "plus", Action::NewChat(bot_id.clone()))];
+        let mut entries = vec![item("New chat", "message-square", Action::NewChat(bot_id.clone()))];
         if caps.sidebar_update {
             entries.push(Entry::Separator);
             let pinned = matches!(target, BotTarget::Pinned(_));
@@ -1075,7 +1075,7 @@ impl NoopApp {
     }
 
     fn group_header(&self, label: &str, t: &Tokens) -> gpui::Div {
-        div().px_2().pt_3().pb_1().text_xs().font_weight(gpui::FontWeight::SEMIBOLD).text_color(hex(t.muted)).child(label.to_string())
+        div().h_6().mt_1().flex().items_center().px_1p5().text_size(zpx(11.5)).font_weight(gpui::FontWeight::SEMIBOLD).text_color(hex(t.muted)).child(label.to_string())
     }
 
     fn render_bot(&self, entry: &BotEntry, target: &BotTarget, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
@@ -1091,17 +1091,16 @@ impl NoopApp {
             .unwrap_or_else(|| "No chats yet".into());
         let time = self.sidebar.relative_time(&entry.latest_at);
         let busy = sidebar::bot_busy_state(entry, &self.sidebar.worker_by_thread);
-        let harness = entry.bot.harness.clone().unwrap_or_default();
         let group = SharedString::from(format!("bot-{bot_id}"));
         let menu = Rc::new(self.bot_menu(entry, target));
         let app = cx.entity().downgrade();
-        let chevron = div().w(px(14.)).flex_none().when(expandable, |d| {
+        let chevron = div().w(zpx(14.)).flex_none().when(expandable, |d| {
             let id = bot_id.clone();
             d.child(
                 div()
                     .id(SharedString::from(format!("bot-chevron-{bot_id}")))
                     .text_color(hex(t.muted))
-                    .child(icon(if open { "chevron-down" } else { "chevron-right" }).size(px(12.)))
+                    .child(icon(if open { "chevron-down" } else { "chevron-right" }).size(zpx(12.)))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
                         this.run_action(Action::ToggleBotExpanded(id.clone()), window, cx);
@@ -1111,13 +1110,13 @@ impl NoopApp {
         let avatar = div()
             .relative()
             .flex_none()
-            .child(harness_mark(&harness, 34., hex(t.text), hex(t.bg_panel)))
+            .child(crate::assets::bot_record_avatar(&entry.bot, 34., hex(t.text), hex(t.bg_panel)))
             .when_some(busy, |d, busy| {
                 let dot = div()
                     .absolute()
-                    .right(px(-2.))
-                    .bottom(px(-2.))
-                    .size(px(10.))
+                    .right(zpx(-2.))
+                    .bottom(zpx(-2.))
+                    .size(zpx(10.))
                     .rounded_full()
                     .border_2()
                     .border_color(hex(t.bg_sidebar))
@@ -1133,8 +1132,8 @@ impl NoopApp {
         let actions = div()
             .absolute()
             .right_1()
-            .top(px(6.))
-            .rounded(px(theme::RADIUS))
+            .top(zpx(6.))
+            .rounded(zpx(theme::RADIUS))
             .bg(hex(t.bg_hover))
             .flex()
             .flex_row()
@@ -1154,8 +1153,9 @@ impl NoopApp {
                     }))
             })
             .child(self.menu_button(format!("bot-menu-{bot_id}"), menu.to_vec(), cx));
-        let unread_dot = div().size(px(7.)).flex_none().rounded_full().when(entry.unread, |d| d.bg(hex(theme::UNREAD_BLUE)));
-        let mut name = trunc(div().text_size(px(13.))).child(entry.bot.name.clone());
+        let unread_dot = div().size(zpx(7.)).flex_none().rounded_full().when(entry.unread, |d| d.bg(hex(theme::UNREAD_BLUE)));
+        // `text-[12.5px] leading-5`, medium (semibold while unread).
+        let mut name = trunc(div().text_size(zpx(12.5)).line_height(zpx(20.)).font_weight(gpui::FontWeight::MEDIUM)).child(entry.bot.name.clone());
         if entry.unread {
             name = name.font_weight(gpui::FontWeight::SEMIBOLD);
         }
@@ -1168,11 +1168,12 @@ impl NoopApp {
             .gap_2()
             .items_center()
             .px_1()
-            .py_1p5()
-            .rounded(px(theme::RADIUS))
+            .py_1()
+            .min_h(zpx(48.))
+            .rounded(zpx(theme::RADIUS))
             .cursor_pointer()
             .hover(|s| s.bg(hex(t.bg_hover)))
-            .when(selected, |d| d.bg(hexa(t.coral_soft)))
+            .when(selected && !open, |d| d.bg(hex(t.text).opacity(0.08)))
             .child(chevron)
             .child(avatar)
             .child(
@@ -1188,9 +1189,9 @@ impl NoopApp {
                             .gap_1()
                             .items_center()
                             .child(name)
-                            .when(entry.hidden, |d| d.child(div().text_color(hex(t.muted)).child(icon("eye-off").size(px(12.)))))
+                            .when(entry.hidden, |d| d.child(div().text_color(hex(t.muted)).child(icon("eye-off").size(zpx(12.)))))
                             .child(div().flex_1())
-                            .child(div().text_xs().text_color(hex(t.muted)).child(time)),
+                            .child(div().text_size(zpx(10.)).text_color(hex(t.muted).opacity(0.75)).child(time)),
                     )
                     .child(
                         div()
@@ -1198,7 +1199,7 @@ impl NoopApp {
                             .flex_row()
                             .gap_1()
                             .items_center()
-                            .child(trunc(div().flex_1().text_xs().text_color(hex(t.muted))).child(preview))
+                            .child(trunc(div().flex_1().text_size(zpx(11.5)).line_height(zpx(16.)).text_color(if entry.unread { hex(t.text).opacity(0.8) } else { hex(t.muted) })).child(preview))
                             .child(unread_dot),
                     ),
             )
@@ -1247,12 +1248,12 @@ impl NoopApp {
                     .items_center()
                     .px_2()
                     .py_1()
-                    .rounded(px(theme::RADIUS))
+                    .rounded(zpx(theme::RADIUS))
                     .text_xs()
                     .text_color(hex(t.muted))
                     .cursor_pointer()
                     .hover(|s| s.bg(hex(t.bg_hover)))
-                    .child(icon("plus").size(px(12.)))
+                    .child(icon("plus").size(zpx(12.)))
                     .child("New chat")
                     .on_click(cx.listener(move |this, _, window, cx| this.run_action(Action::NewChat(id.clone()), window, cx))),
             );
@@ -1277,9 +1278,9 @@ impl NoopApp {
             .child(
                 div()
                     .absolute()
-                    .right(px(-2.))
-                    .bottom(px(-2.))
-                    .size(px(7.))
+                    .right(zpx(-2.))
+                    .bottom(zpx(-2.))
+                    .size(zpx(7.))
                     .rounded_full()
                     .border_1()
                     .border_color(hex(t.bg_sidebar))
@@ -1308,9 +1309,9 @@ impl NoopApp {
                 .flex_row()
                 .gap_1()
                 .items_center()
-                .text_size(px(11.))
+                .text_size(zpx(11.))
                 .text_color(hex(color))
-                .when(label == "Running", |d| d.child(div().size(px(6.)).rounded_full().bg(hex(t.mint))))
+                .when(label == "Running", |d| d.child(div().size(zpx(6.)).rounded_full().bg(hex(t.mint))))
                 .child(label)
         });
         div()
@@ -1323,7 +1324,7 @@ impl NoopApp {
             .items_center()
             .px_2()
             .py_1()
-            .rounded(px(theme::RADIUS))
+            .rounded(zpx(theme::RADIUS))
             .cursor_pointer()
             .hover(|s| s.bg(hex(t.bg_hover)))
             .when(active, |d| d.bg(hexa(t.coral_soft)))
@@ -1343,11 +1344,11 @@ impl NoopApp {
                             .child(title)
                             .when(chat.archived, |d| {
                                 d.child(
-                                    div().px_1().rounded_sm().bg(hex(t.bg_panel)).text_size(px(10.)).text_color(hex(t.muted)).child("Archived"),
+                                    div().px_1().rounded_sm().bg(hex(t.bg_panel)).text_size(zpx(10.)).text_color(hex(t.muted)).child("Archived"),
                                 )
                             })
-                            .when(chat.unread, |d| d.child(div().size(px(7.)).rounded_full().bg(hex(theme::UNREAD_BLUE))))
-                            .child(div().text_size(px(11.)).text_color(hex(t.muted)).child(self.sidebar.relative_time(sidebar::thread_activity_at(&chat.thread)))),
+                            .when(chat.unread, |d| d.child(div().size(zpx(7.)).rounded_full().bg(hex(theme::UNREAD_BLUE))))
+                            .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(self.sidebar.relative_time(sidebar::thread_activity_at(&chat.thread)))),
                     )
                     .children(state_line),
             )
@@ -1355,8 +1356,8 @@ impl NoopApp {
                 div()
                     .absolute()
                     .right_1()
-                    .top(px(3.))
-                    .rounded(px(theme::RADIUS))
+                    .top(zpx(3.))
+                    .rounded(zpx(theme::RADIUS))
                     .bg(hex(t.bg_hover))
                     .invisible()
                     .group_hover(group, |s| s.visible())
@@ -1385,18 +1386,18 @@ impl NoopApp {
             let harness = party.agent_id.clone();
             cluster = cluster.child(
                 div()
-                    .when(ix > 0, |d| d.ml(px(-8.)))
-                    .rounded(px(5.))
-                    .border_1()
+                    .when(ix > 0, |d| d.ml(zpx(-8.)))
+                    .rounded(zpx(22. * 0.3 + 2.))
+                    .border_2()
                     .border_color(hex(t.bg_sidebar))
-                    .child(harness_mark(&harness, 20., hex(t.text), hex(t.bg_panel))),
+                    .child(crate::assets::party_avatar(self.sidebar.bot(&party.bot_id), &party.bot_id, &harness, 22., hex(t.text), hex(t.bg_panel))),
             );
         }
         let names: Vec<String> = group.parties.iter().map(|p| p.name.clone()).filter(|n| !n.is_empty()).collect();
         let preview = if group.preview.is_empty() { names.join(", ") } else { group.preview.clone() };
         let title = match self.rename_field(&RenameTarget::Group(team_id.clone()), cx) {
             Some(field) => field,
-            None => trunc(div().flex_1().text_size(px(13.))).child(group.title.clone()).into_any_element(),
+            None => trunc(div().flex_1().text_size(zpx(12.5)).line_height(zpx(20.)).font_weight(gpui::FontWeight::MEDIUM)).child(group.title.clone()).into_any_element(),
         };
         div()
             .id(SharedString::from(format!("team-{team_id}")))
@@ -1405,11 +1406,12 @@ impl NoopApp {
             .gap_2()
             .items_center()
             .px_2()
-            .py_1p5()
-            .rounded(px(theme::RADIUS))
+            .py_1()
+            .min_h(zpx(48.))
+            .rounded(zpx(theme::RADIUS))
             .cursor_pointer()
             .hover(|s| s.bg(hex(t.bg_hover)))
-            .when(active, |d| d.bg(hexa(t.coral_soft)))
+            .when(active, |d| d.bg(hex(t.text).opacity(0.08)))
             .child(cluster)
             .child(
                 div()
@@ -1424,9 +1426,9 @@ impl NoopApp {
                             .gap_1()
                             .items_center()
                             .child(title)
-                            .child(div().text_xs().text_color(hex(t.muted)).child(self.sidebar.relative_time(&group.latest_at))),
+                            .child(div().text_size(zpx(10.)).text_color(hex(t.muted).opacity(0.75)).child(self.sidebar.relative_time(&group.latest_at))),
                     )
-                    .child(trunc(div().text_xs().text_color(hex(t.muted))).child(preview)),
+                    .child(trunc(div().text_size(zpx(11.5)).line_height(zpx(16.)).text_color(hex(t.muted))).child(preview)),
             )
             .on_click({
                 let team_id = team_id.clone();
@@ -1462,7 +1464,7 @@ impl NoopApp {
             .font_weight(gpui::FontWeight::SEMIBOLD)
             .text_color(hex(t.muted))
             .cursor_pointer()
-            .child(icon(if collapsed { "chevron-right" } else { "chevron-down" }).size(px(12.)))
+            .child(icon(if collapsed { "chevron-right" } else { "chevron-down" }).size(zpx(12.)))
             .child(name)
             .when(collapsed, |d| {
                 d.child(if unread > 0 {
@@ -1491,7 +1493,7 @@ impl NoopApp {
         };
         let mut column = div().id(SharedString::from(format!("section-box-{id}"))).relative().flex().flex_col().gap_0p5().child(header);
         if caps.sidebar_update {
-            let header_h = px(32.);
+            let header_h = zpx(32.);
             let section_id = id.clone();
             let hint = self.sidebar_ui.drop_hint.clone().filter(|h| {
                 h.0 == format!("section:{id}") && self.sidebar_ui.dragging == Some(DragKind::Section) && cx.has_active_drag()
@@ -1524,7 +1526,7 @@ impl NoopApp {
                     .filter(|b| self.sidebar.bot(b).is_some() && self.sidebar.state.hidden_bot_ids.contains(b))
                     .count();
                 let text = if hidden > 0 { format!("{} hidden bot{}", hidden, if hidden == 1 { "" } else { "s" }) } else { "Drag bots here".into() };
-                column = column.child(div().px_2().py_1().text_size(px(11.)).text_color(hex(t.faint)).child(text));
+                column = column.child(div().px_2().py_1().text_size(zpx(11.)).text_color(hex(t.faint)).child(text));
             }
             for entry in bots {
                 column = column.child(self.render_bot(entry, &BotTarget::Section(id.clone(), None), t, cx));
@@ -1625,8 +1627,8 @@ impl NoopApp {
                 move |_, _, cx| {
                     let (view, top) = (state.viewport_bounds(), state.logical_scroll_top().item_ix);
                     let out = |i: usize, below: bool| match state.bounds_for_item(i) {
-                        Some(b) if below => b.top() > view.bottom() - px(4.),
-                        Some(b) => b.bottom() < view.top() + px(4.),
+                        Some(b) if below => b.top() > view.bottom() - zpx(4.),
+                        Some(b) => b.bottom() < view.top() + zpx(4.),
                         None => if below { i > top } else { i < top },
                     };
                     let next = unread_ixs.iter().copied().find(|&i| out(i, true)).map(|i| (i, true))
@@ -1654,7 +1656,7 @@ impl NoopApp {
                     .border_color(hex(t.line))
                     .bg(hex(t.bg_raised))
                     .shadow_md()
-                    .text_size(px(11.))
+                    .text_size(zpx(11.))
                     .font_weight(gpui::FontWeight::MEDIUM)
                     .cursor_pointer()
                     .hover(|s| s.bg(hex(t.bg_hover)))
@@ -1666,34 +1668,39 @@ impl NoopApp {
             )
         });
         let list = div().id("sidebar-list").flex_1().min_h_0().relative().child(list).child(measure).children(more_unreads);
-        let shortcut = if cfg!(target_os = "macos") { "⌘K" } else { "Ctrl+K" };
-        let search_suffix = if query.is_empty() {
-            div().text_size(px(11.)).text_color(hex(t.faint)).child(shortcut).into_any_element()
-        } else {
+        // TS shows `⌘K` only on hover or focus; the clear button while there is a query.
+        let search_suffix = (!query.is_empty()).then(|| {
             Button::new("sidebar-search-clear")
                 .ghost()
                 .xsmall()
-                .icon(icon("close"))
+                .icon(icon("close").size(zpx(12.)))
                 .on_click(cx.listener(|this, _, window, cx| this.clear_search(window, cx)))
-                .into_any_element()
-        };
+        });
         let new_bot_probe = self.tour_probe("new-bot");
+        // The "Bots" header row (`mt-1.5 h-7 px-2`), under the search and the navigation rows.
+        let on_bots = self.sidebar_ui.page == Page::Bots;
         let top = div()
+            .mt_1p5()
+            .h_7()
+            .flex_none()
             .flex()
             .flex_row()
             .items_center()
-            .px_3()
-            .pt_3()
-            .pb_1()
+            .gap_1()
+            .px_2()
             .child(
-                div().flex_1().child(
+                div().flex_1().min_w_0().child(
                     div()
                         .id("sidebar-bots-page")
                         .relative()
                         .children(self.tour_probe("nav-bots"))
                         .cursor_pointer()
-                        .text_size(px(13.))
+                        .px_2()
+                        .py_0p5()
+                        .text_xs()
                         .font_weight(gpui::FontWeight::SEMIBOLD)
+                        .text_color(if on_bots { hex(t.text) } else { hex(t.muted).opacity(0.8) })
+                        .hover(|s| s.text_color(hex(t.text)))
                         .child("Bots")
                         .on_click(cx.listener(|this, _, window, cx| this.run_action(Action::ShowPage(Page::Bots), window, cx))),
                 ),
@@ -1703,6 +1710,7 @@ impl NoopApp {
                     Button::new("sidebar-new-section")
                         .ghost()
                         .xsmall()
+                        .text_color(hex(t.muted))
                         .icon(icon("folder-plus"))
                         .tooltip("New section")
                         .on_click(cx.listener(|this, _, window, cx| this.run_action(Action::NewSection, window, cx))),
@@ -1736,14 +1744,14 @@ impl NoopApp {
                 .items_center()
                 .justify_center()
                 .gap_1p5()
-                .rounded(px(theme::RADIUS))
+                .rounded(zpx(theme::RADIUS))
                 .border_1()
                 .border_dashed()
                 .border_color(hex(if over { t.coral } else { t.line }))
                 .bg(hex(t.bg_sidebar))
-                .text_size(px(11.))
+                .text_size(zpx(11.))
                 .text_color(hex(if over { t.text } else { t.muted }))
-                .child(icon("pin").size(px(12.)))
+                .child(icon("pin").size(zpx(12.)))
                 .child("Pin here")
                 .on_drag_move::<Dragged>(cx.listener(|this, e: &gpui::DragMoveEvent<Dragged>, _, cx| {
                     let inside = e.bounds.contains(&e.event.position);
@@ -1761,16 +1769,38 @@ impl NoopApp {
                 }))
         });
         let top = top.relative().children(pin_here);
+        // `sidebar-upper-nav`: the search field (`h-8`, a 5% foreground fill, no border) and the
+        // navigation rows.
         let search = div()
-            .px_2()
-            .pb_1()
+            .h_8()
+            .w_full()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap_2()
+            .px_2p5()
+            .rounded(zpx(theme::RADIUS))
+            .bg(hex(t.text).opacity(0.05))
+            .hover(|s| s.bg(hex(t.text).opacity(0.07)))
             .capture_action(cx.listener(|this, _: &Escape, window, cx| {
                 if !this.sidebar.query.is_empty() {
                     cx.stop_propagation();
                     this.clear_search(window, cx);
                 }
             }))
-            .child(Input::new(&self.sidebar_ui.search).small().prefix(div().text_color(hex(t.muted)).child(icon("search"))).suffix(search_suffix));
+            .child(icon("search").size(zpx(14.)).text_color(hex(t.muted).opacity(0.7)))
+            .child(div().flex_1().min_w_0().child(Input::new(&self.sidebar_ui.search).appearance(false).text_size(zpx(13.)).font_weight(gpui::FontWeight::MEDIUM).p_0()))
+            .children(search_suffix);
+        let upper_nav = div().flex_none().flex().flex_col().gap_0p5().px_2().pt_2p5().pb_1().child(search).child(self.render_navigation(&t, cx));
+        // `sidebar-titlebar-drag` (macOS): clears the traffic lights over the transparent title bar
+        // and drags the window.
+        let titlebar = cfg!(target_os = "macos").then(|| {
+            div()
+                .id("sidebar-titlebar-drag")
+                .h_6()
+                .flex_none()
+                .on_mouse_down(gpui::MouseButton::Left, titlebar_mouse_down)
+        });
         let archived_count = groups.archived.len();
         let on_archived = self.sidebar_ui.page == Page::Archived;
         let footer = div()
@@ -1783,7 +1813,7 @@ impl NoopApp {
             .flex_row()
             .gap_2()
             .items_center()
-            .rounded(px(theme::RADIUS))
+            .rounded(zpx(theme::RADIUS))
             .text_xs()
             .font_weight(gpui::FontWeight::MEDIUM)
             .cursor_pointer()
@@ -1798,11 +1828,11 @@ impl NoopApp {
             }));
         let shortcuts = self.sidebar_ui.shortcuts_open.then(|| self.render_shortcuts(&t, cx));
         let toolbar = self.render_toolbar(&t, cx);
-        let width = self.sidebar_layout(window).left_width as f32;
+        let width = self.sidebar_layout_css(window).left_width as f32;
         div()
             .id("sidebar")
             .relative()
-            .w(px(width))
+            .w(zpx(width))
             .h_full()
             .flex_none()
             .flex()
@@ -1810,11 +1840,11 @@ impl NoopApp {
             .bg(hex(t.bg_sidebar))
             .border_r_1()
             .border_color(hex(t.line))
+            .children(titlebar)
+            .child(upper_nav)
             .child(top)
-            .child(search)
-            .child(self.render_navigation(&t, cx))
             .children(self.sidebar_ui.error.clone().map(|e| {
-                div().mx_2().mb_1().px_2().py_1().rounded(px(theme::RADIUS)).bg(hexa(t.danger_soft)).text_xs().text_color(hex(t.danger)).child(e)
+                div().mx_2().mb_1().px_2().py_1().rounded(zpx(theme::RADIUS)).bg(hexa(t.danger_soft)).text_xs().text_color(hex(t.danger)).child(e)
             }))
             .child(list)
             .child(footer)
@@ -1827,23 +1857,23 @@ impl NoopApp {
     /// drag to resize, double-click for the default width.
     pub(crate) fn render_left_resize_handle(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let t = theme::active(cx);
-        let width = self.sidebar_layout(window).left_width as f32;
+        let width = self.sidebar_layout_css(window).left_width as f32;
         let resizing = self.left_resizing();
         div()
             .id("left-sidebar-resize-handle")
             .group("left-resize")
             .absolute()
             .top_0()
-            .left(px(width - 3.5))
-            .w(px(7.))
+            .left(zpx(width - 3.5))
+            .w(zpx(7.))
             .h_full()
             .cursor_col_resize()
             .child(
                 div()
                     .absolute()
                     .top_0()
-                    .left(px(2.5))
-                    .w(px(2.))
+                    .left(zpx(2.5))
+                    .w(zpx(2.))
                     .h_full()
                     .when(resizing, |d| d.bg(hex(t.coral)))
                     .when(!resizing, |d| d.group_hover("left-resize", |s| s.bg(hex(t.coral).opacity(0.6)))),
@@ -1912,32 +1942,32 @@ impl NoopApp {
         div().px_2().pb_0p5().when(ix + 1 == rows.len(), |d| d.pb_2()).child(el).into_any_element()
     }
 
-    /// `navigation`: "Agent Chat", "Canvas" and "Schedules" (`SidebarNavRow`).
+    /// `navigation`: "Canvas" and "Schedules" (`SidebarNavRow`); the chat view has no entry.
     fn render_navigation(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let caps = self.caps();
         let canvas_active = self.canvas_active();
         let page = self.sidebar_ui.page;
-        let (probe_agent, probe_canvas) = (self.tour_probe("nav-agent"), self.tour_probe("nav-canvas"));
+        let probe_canvas = self.tour_probe("nav-canvas");
         let row = |id: &'static str, icon_name: &'static str, label: &'static str, active: bool, badge: Option<String>, action: Action, cx: &mut Context<Self>| {
             div()
                 .id(id)
                 .w_full()
                 .px_2()
                 .py_1p5()
-                .rounded(px(theme::RADIUS))
+                .rounded(zpx(theme::RADIUS))
                 .flex()
                 .flex_row()
                 .gap_2p5()
                 .items_center()
-                .text_size(px(13.))
+                .text_size(zpx(13.))
                 .font_weight(gpui::FontWeight::MEDIUM)
                 .cursor_pointer()
                 .when(active, |d| d.bg(hex(t.bg_hover)).text_color(hex(t.text)))
                 .when(!active, |d| d.text_color(hex(t.text).opacity(0.75)).hover(|s| s.bg(hex(t.text).opacity(0.06)).text_color(hex(t.text))))
-                .child(icon(icon_name).size(px(16.)).text_color(if active { hex(t.text) } else { hex(t.muted).opacity(0.7) }))
+                .child(icon(icon_name).size(zpx(16.)).text_color(if active { hex(t.text) } else { hex(t.muted).opacity(0.7) }))
                 .child(div().flex_1().min_w_0().child(label))
                 .children(badge.map(|b| {
-                    div().rounded_full().px_1p5().font_family(crate::MONO_FONT).text_size(px(10.)).bg(hexa(t.coral_soft)).text_color(hex(t.coral_strong)).child(b)
+                    div().rounded_full().px_1p5().font_family(crate::MONO_FONT).text_size(zpx(10.)).bg(hexa(t.coral_soft)).text_color(hex(t.coral_strong)).child(b)
                 }))
                 .on_click(cx.listener(move |this, _, window, cx| this.run_action(action.clone(), window, cx)))
         };
@@ -1950,12 +1980,9 @@ impl NoopApp {
             .filter(|c| sidebar::is_thread_active_or_blocked(c, self.sidebar.worker_by_thread.get(&c.thread_id)))
             .count();
         div()
-            .mx_2()
-            .mb_1()
             .flex()
             .flex_col()
             .gap_0p5()
-            .child(row("sidebar-nav-agent", "bot", "Agent Chat", page == Page::Chat && !canvas_active, None, Action::ShowPage(Page::Chat), cx).relative().children(probe_agent))
             .when(caps.canvas, |d| {
                 d.child(row("sidebar-nav-canvas", "workflow", "Canvas", canvas_active, (busy > 0).then(|| busy.to_string()), Action::ToggleCanvas, cx).relative().children(probe_canvas))
             })
@@ -1975,19 +2002,19 @@ impl NoopApp {
                 .items_center()
                 .justify_between()
                 .child(label)
-                .child(div().rounded(px(4.)).border_1().border_color(hex(t.line)).bg(hex(t.bg_field)).px_1().text_size(px(10.)).child(keys))
+                .child(div().rounded(zpx(4.)).border_1().border_color(hex(t.line)).bg(hex(t.bg_field)).px_1().text_size(zpx(10.)).child(keys))
         };
         div()
             .id("sidebar-shortcuts")
             .mx_2()
             .mb_1p5()
             .p_2p5()
-            .rounded(px(8.))
+            .rounded(zpx(8.))
             .border_1()
             .border_color(hex(t.line))
             .bg(hex(t.bg_raised))
             .shadow_sm()
-            .text_size(px(11.))
+            .text_size(zpx(11.))
             .text_color(hex(t.muted))
             .child(
                 div()
@@ -2002,7 +2029,7 @@ impl NoopApp {
                         Button::new("sidebar-shortcuts-close")
                             .ghost()
                             .xsmall()
-                            .icon(icon("close").size(px(12.)))
+                            .icon(icon("close").size(zpx(12.)))
                             .tooltip("Close shortcuts")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.sidebar_ui.shortcuts_open = false;
@@ -2073,7 +2100,7 @@ impl NoopApp {
             .icon(icon("circle-help"))
             .tooltip("Help")
             .dropdown_menu_with_anchor(gpui::Anchor::BottomLeft, move |menu, window, cx| {
-                build_menu(menu.min_w(px(208.)), &help, &app, window, cx)
+                build_menu(menu.min_w(zpx(208.)), &help, &app, window, cx)
             });
         let canvas_active = self.canvas_active();
         let canvas_label = if canvas_active { "Close workspace Canvas" } else { "Workspace Canvas" };
@@ -2166,7 +2193,7 @@ impl NoopApp {
                 None => by_bot.push((item.bot_id.clone(), vec![item.clone()])),
             }
         }
-        let mut page = div().w_full().max_w(px(760.)).mx_auto().flex().flex_col().gap_5();
+        let mut page = div().w_full().max_w(zpx(760.)).mx_auto().flex().flex_col().gap_5();
         page = page
             .child(
                 div()
@@ -2176,21 +2203,21 @@ impl NoopApp {
                     .items_center()
                     .child(
                         div()
-                            .size(px(38.))
+                            .size(zpx(38.))
                             .flex()
                             .items_center()
                             .justify_center()
-                            .rounded(px(8.))
+                            .rounded(zpx(8.))
                             .border_1()
                             .border_color(hex(t.line))
                             .bg(hex(t.bg_raised))
                             .text_color(hex(t.coral))
-                            .child(icon("archive").size(px(20.))),
+                            .child(icon("archive").size(zpx(20.))),
                     )
-                    .child(div().text_size(px(21.)).font_weight(gpui::FontWeight::SEMIBOLD).child("Archived chats")),
+                    .child(div().text_size(zpx(21.)).font_weight(gpui::FontWeight::SEMIBOLD).child("Archived chats")),
             )
             .children(self.sidebar_ui.error.clone().map(|e| {
-                div().px_3().py_2().rounded(px(theme::RADIUS)).bg(hexa(t.danger_soft)).text_xs().text_color(hex(t.danger)).child(e)
+                div().px_3().py_2().rounded(zpx(theme::RADIUS)).bg(hexa(t.danger_soft)).text_xs().text_color(hex(t.danger)).child(e)
             }))
             .child(Input::new(&self.sidebar_ui.archived_search).small().prefix(div().text_color(hex(t.muted)).child(icon("search"))));
         if by_bot.is_empty() {
@@ -2199,7 +2226,7 @@ impl NoopApp {
         }
         for (bot_id, items) in by_bot {
             let bot = self.sidebar.bot(&bot_id).cloned();
-            let mut rows = div().flex().flex_col().rounded(px(8.)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised));
+            let mut rows = div().flex().flex_col().rounded(zpx(8.)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised));
             for (ix, item) in items.iter().enumerate() {
                 let id = item.thread.thread_id.clone();
                 let archived_at = parse_iso_ms(&item.archived_at).map(local_time).unwrap_or_else(|| item.archived_at.clone());
@@ -2216,8 +2243,8 @@ impl NoopApp {
                             div()
                                 .flex_1()
                                 .min_w_0()
-                                .child(trunc(div().text_size(px(13.))).child(item.title.clone()))
-                                .child(div().text_size(px(11.)).text_color(hex(t.muted)).child(format!("Archived {archived_at}"))),
+                                .child(trunc(div().text_size(zpx(13.))).child(item.title.clone()))
+                                .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(format!("Archived {archived_at}"))),
                         )
                         .when(caps.sidebar_update, |d| {
                             let id = id.clone();
@@ -2257,7 +2284,7 @@ impl NoopApp {
                             .text_xs()
                             .font_weight(gpui::FontWeight::SEMIBOLD)
                             .text_color(hex(t.muted))
-                            .child(harness_mark(bot.as_ref().and_then(|b| b.harness.as_deref()).unwrap_or(""), 18., hex(t.text), hex(t.bg_panel)))
+                            .child(match bot.as_ref() { Some(b) => crate::assets::bot_record_avatar(b, 18., hex(t.text), hex(t.bg_panel)), None => harness_mark("", 18., hex(t.text), hex(t.bg_panel)) })
                             .child(bot.map(|b| b.name).unwrap_or(bot_id)),
                     )
                     .child(rows),
@@ -2269,9 +2296,9 @@ impl NoopApp {
             .min_w_0()
             .h_full()
             .overflow_y_scroll()
-            .px(px(56.))
-            .pt(px(36.))
-            .pb(px(64.))
+            .px(zpx(56.))
+            .pt(zpx(36.))
+            .pb(zpx(64.))
             .bg(hex(t.bg_canvas))
             .child(page)
             .into_any_element()
@@ -2284,12 +2311,12 @@ impl NoopApp {
         let accept = Button::new("confirm-accept").small().label(confirm.button).on_click(cx.listener(|this, _, _, cx| this.accept_confirm(cx)));
         Some(modal(
             &t,
-            px(420.),
+            zpx(420.),
             div()
                 .flex()
                 .flex_col()
                 .gap_3()
-                .child(div().text_size(px(14.)).font_weight(gpui::FontWeight::SEMIBOLD).child(confirm.title.clone()))
+                .child(div().text_size(zpx(14.)).font_weight(gpui::FontWeight::SEMIBOLD).child(confirm.title.clone()))
                 .child(div().text_xs().text_color(hex(t.muted)).child(confirm.body.clone()))
                 .child(
                     div()
@@ -2320,7 +2347,7 @@ pub(crate) fn modal(t: &Tokens, width: gpui::Pixels, body: impl IntoElement) -> 
             div()
                 .w(width)
                 .p_5()
-                .rounded(px(theme::RADIUS_LG))
+                .rounded(zpx(theme::RADIUS_LG))
                 .border_1()
                 .border_color(hex(t.line))
                 .bg(hex(t.bg_raised))
@@ -2335,4 +2362,19 @@ pub(crate) fn modal(t: &Tokens, width: gpui::Pixels, body: impl IntoElement) -> 
 fn local_time(ms: i64) -> String {
     let iso = iso_from_ms(ms);
     format!("{} {} UTC", &iso[..10], &iso[11..16])
+}
+
+/// `app-drag` (macOS hidden title bar): a press on a drag bar that no control took moves the
+/// window, a double-click zooms it, and neither starts a text selection.
+pub(crate) fn titlebar_mouse_down(e: &gpui::MouseDownEvent, window: &mut gpui::Window, cx: &mut gpui::App) {
+    if !cfg!(target_os = "macos") || window.default_prevented() {
+        return;
+    }
+    gpui_component::GlobalState::suppress_text_selection(cx);
+    if e.click_count >= 2 { window.titlebar_double_click() } else { window.start_window_move() }
+}
+
+/// A clickable div inside a drag bar takes its press, as a `Button` does (`app-no-drag`).
+pub(crate) fn take_press(_: &gpui::MouseDownEvent, window: &mut gpui::Window, _: &mut gpui::App) {
+    window.prevent_default();
 }

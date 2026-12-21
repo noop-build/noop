@@ -47,6 +47,12 @@ test('exit 75 asks for the classic UI', () => {
   assert.equal(launcher.running(), false)
 })
 
+test('a thread is passed as --thread', () => {
+  const { launcher, spawned } = setup()
+  launcher.start('/run/app-server.sock', 'thread_1')
+  assert.deepEqual(spawned[0]!.args, ['--socket', '/run/app-server.sock', '--thread', 'thread_1'])
+})
+
 test('exit 0 is a normal close', () => {
   const { launcher, exits, spawned } = setup()
   launcher.start('/run/app-server.sock')

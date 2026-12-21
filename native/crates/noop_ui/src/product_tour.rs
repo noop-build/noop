@@ -8,6 +8,7 @@
 //! is laid out from the bounds of the frame before, and the overlay asks for one more frame
 //! whenever they moved.
 
+use crate::theme::zpx;
 use std::{cell::RefCell, collections::HashMap, rc::Rc, time::Duration};
 
 use gpui::{
@@ -75,13 +76,14 @@ pub const STEPS: [Step; 5] = [
     },
 ];
 
-/// `PLACE_ENTRIES`: (anchor, label, hint).
-pub fn place_entry(place: Place) -> (&'static str, &'static str, &'static str) {
+/// `PLACE_ENTRIES`: (anchor, label, hint). The chat view has no entry: the tour opens it when it
+/// starts, and Canvas steps keep it open.
+pub fn place_entry(place: Place) -> Option<(&'static str, &'static str, &'static str)> {
     match place {
-        Place::Agent => ("nav-agent", "Agent Chat", "Click Agent Chat in the sidebar to continue."),
-        Place::Canvas => ("nav-canvas", "Canvas", "Click Canvas in the sidebar to continue."),
-        Place::Bots => ("nav-bots", "Bots", "Click Bots in the sidebar to continue."),
-        Place::Settings => ("nav-settings", "Settings", "Click the gear button at the bottom of the sidebar to continue."),
+        Place::Agent => None,
+        Place::Canvas => Some(("nav-canvas", "Canvas", "Click Canvas in the sidebar to continue.")),
+        Place::Bots => Some(("nav-bots", "Bots", "Click Bots in the sidebar to continue.")),
+        Place::Settings => Some(("nav-settings", "Settings", "Click the gear button at the bottom of the sidebar to continue.")),
     }
 }
 
@@ -108,8 +110,10 @@ pub struct Rect {
 }
 
 impl Rect {
+    /// In CSS px (the tour's geometry is TS's; it draws back through `zpx`).
     fn of(b: Bounds<Pixels>) -> Self {
-        Rect { top: f32::from(b.origin.y), left: f32::from(b.origin.x), width: f32::from(b.size.width), height: f32::from(b.size.height) }
+        let z = crate::theme::ZOOM;
+        Rect { top: f32::from(b.origin.y) / z, left: f32::from(b.origin.x) / z, width: f32::from(b.size.width) / z, height: f32::from(b.size.height) / z }
     }
 }
 
@@ -148,7 +152,7 @@ pub fn scroll_direction(anchor: Rect, frame: Rect) -> Option<Direction> {
 /// The step's view from the anchors painted last frame (the layout effect's `find`).
 pub fn compute_view(step: &Step, at_place: bool, anchors: &HashMap<&'static str, Bounds<Pixels>>) -> View {
     if !at_place {
-        return View::Navigate(anchors.get(place_entry(step.place).0).copied().map(Rect::of));
+        return View::Navigate(place_entry(step.place).and_then(|(target, _, _)| anchors.get(target)).copied().map(Rect::of));
     }
     let Some(anchor) = anchors.get(step.target).copied().map(Rect::of) else { return View::Show(None) };
     let Some(frame) = scroller_of(step.target).and_then(|k| anchors.get(k)).copied().map(Rect::of) else { return View::Show(Some(anchor)) };
@@ -221,6 +225,8 @@ pub struct TourUi {
     pub anchors: TourAnchors,
     /// Counts blocked clicks; each one restarts the nudge animation.
     pub nudges: usize,
+    /// The card's height (CSS px) as last laid out; 0 before the first layout.
+    pub card_height: Rc<std::cell::Cell<f32>>,
 }
 
 impl NoopApp {
@@ -236,6 +242,8 @@ impl NoopApp {
 
     /// Help → "Product Tour": always from the first step.
     pub fn open_tour(&mut self, cx: &mut Context<Self>) {
+        // The first step lives in the chat view, which has no sidebar entry.
+        self.sidebar_ui.page = Page::Chat;
         self.tour.mode = TourMode::Open;
         self.tour.index = 0;
         cx.notify();
@@ -281,7 +289,7 @@ impl NoopApp {
         )
     }
 
-    /// `atPlace`: Canvas steps need the Canvas pane beside Agent Chat; the rest their page.
+    /// `atPlace`: Canvas steps need the Canvas pane beside the chat view; the rest their page.
     fn tour_at_place(&self, place: Place) -> bool {
         let page = self.sidebar_ui.page;
         match place {
@@ -320,20 +328,22 @@ impl NoopApp {
         let last = index == STEPS.len() - 1;
         let view = compute_view(step, self.tour_at_place(step.place), &painted);
         let viewport = window.viewport_size();
-        let (vw, vh) = (f32::from(viewport.width), f32::from(viewport.height));
+        let (vw, vh) = (f32::from(viewport.width) / crate::theme::ZOOM, f32::from(viewport.height) / crate::theme::ZOOM);
         let spot = view.rect().map(|r| clamp_to_viewport(r, vw, vh));
         let (card_top, card_left) = match (view, spot) {
             (View::Scroll(_, direction), Some(spot)) => scroll_card_position(spot, direction, vw),
             _ => card_position(spot, vw, vh),
         };
-        let (entry_target, entry_label, entry_hint) = place_entry(step.place);
-        let _ = entry_target;
+        // The card is placed from an estimated height; a taller card moves up to stay inside
+        // the window.
+        let card_top = card_top.min(vh - self.tour.card_height.get() - EDGE).max(EDGE);
+        let entry = place_entry(step.place);
         let title = match view {
-            View::Navigate(_) => format!("Open {entry_label}"),
+            View::Navigate(_) => format!("Open {}", entry.map_or("agent", |e| e.1)),
             _ => step.title.to_string(),
         };
         let body = match view {
-            View::Navigate(_) => entry_hint.to_string(),
+            View::Navigate(_) => entry.map_or("Open this section to continue.", |e| e.2).to_string(),
             View::Scroll(_, Direction::Up) => "Scroll up to continue.".into(),
             View::Scroll(_, Direction::Down) => "Scroll down to continue.".into(),
             View::Show(_) => step.body.to_string(),
@@ -348,20 +358,20 @@ impl NoopApp {
             Some(s) => {
                 let (top, left, width, height) = (s.top, s.left, s.width, s.height);
                 overlay = overlay
-                    .child(blocker("product-tour-block-top").top_0().left_0().right_0().h(px(top)))
-                    .child(blocker("product-tour-block-bottom").top(px(top + height)).left_0().right_0().bottom_0())
-                    .child(blocker("product-tour-block-left").top(px(top)).left_0().w(px(left)).h(px(height)))
-                    .child(blocker("product-tour-block-right").top(px(top)).left(px(left + width)).right_0().h(px(height)));
+                    .child(blocker("product-tour-block-top").top_0().left_0().right_0().h(zpx(top)))
+                    .child(blocker("product-tour-block-bottom").top(zpx(top + height)).left_0().right_0().bottom_0())
+                    .child(blocker("product-tour-block-left").top(zpx(top)).left_0().w(zpx(left)).h(zpx(height)))
+                    .child(blocker("product-tour-block-right").top(zpx(top)).left(zpx(left + width)).right_0().h(zpx(height)));
                 // The ring sits outside the hole (`0 0 0 2px var(--color-primary)`); a blocked
                 // click pulses it outward (the TS spotlight scales to 1.06 twice).
-                let ring = div().absolute().top(px(top - 2.)).left(px(left - 2.)).w(px(width + 4.)).h(px(height + 4.)).rounded(px(10.)).border_2().border_color(hex(t.coral));
+                let ring = div().absolute().top(zpx(top - 2.)).left(zpx(left - 2.)).w(zpx(width + 4.)).h(zpx(height + 4.)).rounded(zpx(10.)).border_2().border_color(hex(t.coral));
                 let ring = if matches!(view, View::Show(_)) {
                     // `show` explains the anchor; clicks on it would leave the tour behind.
                     ring.id("product-tour-spot").occlude().on_click(cx.listener(|this, _, _, cx| this.tour_nudge(cx))).into_any_element()
                 } else if nudges > 0 {
                     ring.with_animation(("product-tour-pulse", nudges), Animation::new(Duration::from_millis(720)), move |el, delta| {
                         let grow = 3. * (delta * 2. * std::f32::consts::PI * 2.).sin().abs();
-                        el.top(px(top - 2. - grow)).left(px(left - 2. - grow)).w(px(width + 4. + 2. * grow)).h(px(height + 4. + 2. * grow))
+                        el.top(zpx(top - 2. - grow)).left(zpx(left - 2. - grow)).w(zpx(width + 4. + 2. * grow)).h(zpx(height + 4. + 2. * grow))
                     })
                     .into_any_element()
                 } else {
@@ -376,10 +386,10 @@ impl NoopApp {
                 div()
                     .flex_none()
                     .text_color(hex(t.coral))
-                    .child(icon(if direction == Direction::Up { "chevrons-up" } else { "chevrons-down" }).size(px(14.)))
+                    .child(icon(if direction == Direction::Up { "chevrons-up" } else { "chevrons-down" }).size(zpx(14.)))
                     .with_animation("product-tour-bounce", Animation::new(Duration::from_secs(1)).repeat(), |el, delta| {
                         // `animate-bounce`: up 25% of the icon and back each second.
-                        el.mt(px(-3.5 * (delta * std::f32::consts::PI).sin()))
+                        el.mt(zpx(-3.5 * (delta * std::f32::consts::PI).sin()))
                     }),
             ),
             _ => None,
@@ -389,43 +399,60 @@ impl NoopApp {
         // A blocked click while explaining points at Next.
         let next = if show && nudges > 0 {
             div()
-                .rounded(px(theme::RADIUS))
+                .rounded(zpx(theme::RADIUS))
                 .child(next)
                 .with_animation(("product-tour-next-pulse", nudges), Animation::new(Duration::from_millis(720)), {
                     let coral = hex(t.coral);
                     move |el, delta| {
                         let grow = 3. * (delta * 2. * std::f32::consts::PI * 2.).sin().abs();
-                        el.shadow(vec![gpui::BoxShadow { color: coral.opacity(0.6), offset: gpui::point(px(0.), px(0.)), blur_radius: px(0.), spread_radius: px(grow), inset: false }])
+                        el.shadow(vec![gpui::BoxShadow { color: coral.opacity(0.6), offset: gpui::point(px(0.), px(0.)), blur_radius: px(0.), spread_radius: zpx(grow), inset: false }])
                     }
                 })
                 .into_any_element()
         } else {
             next.into_any_element()
         };
+        let measure = {
+            let (height, entity) = (self.tour.card_height.clone(), cx.entity_id());
+            canvas(
+                move |bounds, _, cx| {
+                    let h = f32::from(bounds.size.height) / theme::ZOOM;
+                    if height.replace(h) != h {
+                        cx.notify(entity);
+                    }
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+        };
         let card = div()
             .id("product-tour-card")
             .absolute()
-            .top(px(card_top))
-            .left(px(card_left))
-            .w(px(CARD_WIDTH))
+            .top(zpx(card_top))
+            .left(zpx(card_left))
+            .w(zpx(CARD_WIDTH))
             .p_4()
             .flex()
             .flex_col()
             .gap_3()
-            .rounded(px(theme::RADIUS_LG))
+            .rounded(zpx(theme::RADIUS_LG))
             .border_1()
             .border_color(hex(t.line))
             .bg(hex(t.bg_raised))
             .text_color(hex(t.text))
             .shadow_lg()
             .occlude()
+            .child(measure)
             .child(
                 div()
                     .flex()
                     .flex_col()
                     .gap_1p5()
-                    .child(div().text_size(px(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child(format!("{} of {}", index + 1, STEPS.len())))
-                    .child(div().text_size(px(14.)).font_weight(gpui::FontWeight::SEMIBOLD).child(title))
+                    .child(div().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child(format!("{} of {}", index + 1, STEPS.len())))
+                    .child(div().text_size(zpx(14.)).font_weight(gpui::FontWeight::SEMIBOLD).child(title))
                     .child(
                         div()
                             .flex()
@@ -524,7 +551,7 @@ mod tests {
     // `atPlace` false → navigate to the place's sidebar entry; anchors in a scroller → scroll.
     #[test]
     fn views_follow_the_layout_effect() {
-        let b = |top: f32, height: f32| Bounds::new(gpui::point(px(10.), px(top)), gpui::size(px(100.), px(height)));
+        let b = |top: f32, height: f32| Bounds::new(gpui::point(zpx(10.), zpx(top)), gpui::size(zpx(100.), zpx(height)));
         let mut anchors = HashMap::new();
         anchors.insert("nav-settings", b(870., 20.));
         assert_eq!(compute_view(&STEPS[4], false, &anchors), View::Navigate(Some(Rect::of(b(870., 20.)))));
@@ -534,6 +561,6 @@ mod tests {
         assert_eq!(compute_view(&STEPS[4], true, &anchors), View::Scroll(Rect::of(b(0., 800.)), Direction::Down));
         anchors.insert("harnesses", b(200., 400.));
         assert_eq!(compute_view(&STEPS[4], true, &anchors), View::Show(Some(Rect::of(b(200., 400.)))));
-        assert_eq!(place_entry(Place::Settings).2, "Click the gear button at the bottom of the sidebar to continue.");
+        assert_eq!(place_entry(Place::Settings).unwrap().2, "Click the gear button at the bottom of the sidebar to continue.");
     }
 }

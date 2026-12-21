@@ -3,17 +3,18 @@
 //! "New bot in section" and "Edit bot". The model is `bots_model.rs`. Everything that writes
 //! is gated by the `bot_edit` capability.
 
+use crate::theme::zpx;
+use crate::controls::{TsButton as _, TsInput as _};
+use crate::controls::Switch;
 use gpui::{
     Focusable as _,
     AnyElement, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, prelude::FluentBuilder as _, px,
-};
+    StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, prelude::FluentBuilder as _, };
 use gpui_component::{
     Disableable as _, Sizable as _,
     button::{Button, ButtonVariants as _},
     input::{Enter, Input, InputEvent, InputState, Textarea, TextareaState},
     menu::{DropdownMenu as _, PopupMenuItem},
-    switch::Switch,
 };
 use std::rc::Rc;
 
@@ -118,7 +119,8 @@ impl NoopApp {
             s
         });
         let charter = cx.new(|cx| {
-            let mut s = TextareaState::new(window, cx).rows(5).placeholder(model::CHARTER_PLACEHOLDER);
+            // The placeholder is drawn by the editor (wrapped); the textarea's own does not wrap.
+            let mut s = TextareaState::new(window, cx).rows(5);
             s.set_value(form.charter.clone(), window, cx);
             s
         });
@@ -456,15 +458,17 @@ impl NoopApp {
                 }
             }
             None if memory && self.bots_ui.about_you => self.render_about_you(&t, window, cx),
-            None => self.render_bot_grid(&t, cx),
+            None => self.render_bot_grid(&t, window, cx),
         };
         div().id("bots-page").flex_1().min_w_0().h_full().overflow_y_scroll().bg(hex(t.bg_canvas)).child(body).into_any_element()
     }
 
-    fn render_bot_grid(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+    fn render_bot_grid(&self, t: &Tokens, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let caps = self.caps();
         let bots = self.page_bots();
-        let mut page = div().w_full().max_w(px(960.)).mx_auto().px_6().py_6().flex().flex_col().gap_4();
+        // `px-[clamp(28px,5vw,72px)] pt-9 pb-16`, `max-w-[960px] gap-5`.
+        let pad = (0.05 * crate::right_sidebar_view::css_width(window) as f32).clamp(28., 72.);
+        let mut page = div().w_full().max_w(zpx(960.)).mx_auto().px(zpx(pad)).pt_9().pb_16().flex().flex_col().gap_5();
         page = page.child(
             div()
                 .relative()
@@ -472,24 +476,37 @@ impl NoopApp {
                 .flex()
                 .flex_row()
                 .items_start()
-                .gap_4()
+                .gap_3p5()
+                .child(
+                    div()
+                        .size(zpx(38.))
+                        .flex_shrink_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(zpx(theme::RADIUS_LG))
+                        .border_1()
+                        .border_color(hex(t.line))
+                        .bg(hex(t.bg_raised))
+                        .child(icon("users").size(zpx(20.)).text_color(hex(t.coral))),
+                )
                 .child(
                     div()
                         .flex_1()
                         .min_w_0()
-                        .child(div().text_size(px(18.)).font_weight(gpui::FontWeight::SEMIBOLD).child("Bots"))
-                        .child(div().mt_1().text_xs().text_color(hex(t.muted)).child(
+                        .child(div().text_size(zpx(21.)).font_weight(gpui::FontWeight::SEMIBOLD).child("Bots"))
+                        .child(div().mt_1p5().text_xs().line_height(gpui::relative(1.625)).text_color(hex(t.muted)).child(
                             "Named teammates with their own charter, memory, and default agent. A bot can recruit others, delegate work, and bring the results back.",
                         )),
                 )
                 .when(caps.memory, |d| {
-                    d.child(Button::new("bots-about-you").outline().small().icon(icon("user-round")).label("About you").on_click(cx.listener(|this, _, _, cx| {
+                    d.child(Button::new("bots-about-you").outline().ts_sm().icon(icon("user-round")).label("About you").on_click(cx.listener(|this, _, _, cx| {
                         this.open_memory(crate::memory_model::MemoryTarget::User, cx)
                     })))
                 })
                 .when(caps.bot_edit, |d| {
                     d.child(
-                        Button::new("bots-new").primary().small().icon(icon("plus")).label("New bot").on_click(cx.listener(|this, _, window, cx| {
+                        Button::new("bots-new").primary().ts_sm().icon(icon("plus")).label("New bot").on_click(cx.listener(|this, _, window, cx| {
                             this.open_bot_editor(None, CreatedFrom::Page, window, cx)
                         })),
                     )
@@ -499,7 +516,7 @@ impl NoopApp {
         if !problems.is_empty() {
             let n = problems.len();
             page = page.child(
-                div().px_3().py_2().rounded(px(theme::RADIUS)).border_1().border_color(hex(t.amber)).text_xs().child(format!(
+                div().px_3().py_2().rounded(zpx(theme::RADIUS)).border_1().border_color(hex(t.amber)).text_xs().child(format!(
                     "{n} bot folder{} could not be read and {} hidden: {}",
                     if n == 1 { "" } else { "s" },
                     if n == 1 { "is" } else { "are" },
@@ -508,7 +525,7 @@ impl NoopApp {
             );
         }
         if let Some(error) = &self.bots_ui.error {
-            page = page.child(div().px_3().py_2().rounded(px(theme::RADIUS)).bg(hex(t.danger_soft)).text_xs().text_color(hex(t.danger)).child(error.clone()));
+            page = page.child(div().px_3().py_2().rounded(zpx(theme::RADIUS)).bg(hex(t.danger_soft)).text_xs().text_color(hex(t.danger)).child(error.clone()));
         }
         if self.sidebar_load_ms.is_none() {
             return page.child(div().text_xs().text_color(hex(t.muted)).child("Loading bots…")).into_any_element();
@@ -587,27 +604,27 @@ impl NoopApp {
         let rec_id = id.clone();
         div()
             .id(SharedString::from(format!("bot-card-{id}")))
-            .w(px(290.))
+            .w(zpx(290.))
             .flex_grow(1.)
             .flex()
             .flex_col()
             .gap_2()
             .p_3()
-            .rounded(px(theme::RADIUS_LG))
+            .rounded(zpx(theme::RADIUS_LG))
             .border_1()
             .border_color(hex(t.line))
             .relative()
             .overflow_hidden()
-            .pl(px(16.))
+            .pl(zpx(16.))
             .bg(hex(t.bg_raised))
-            .child(div().absolute().left_0().top_0().bottom_0().w(px(4.)).bg(theme::hex(u32::from_str_radix(&accent[1..], 16).unwrap_or(0))))
+            .child(div().absolute().left_0().top_0().bottom_0().w(zpx(4.)).bg(theme::hex(u32::from_str_radix(&accent[1..], 16).unwrap_or(0))))
             .child(
                 div()
                     .flex()
                     .flex_row()
                     .gap_2p5()
                     .items_center()
-                    .child(harness_mark(&harness, 40., hex(t.text), hex(t.bg_panel)))
+                    .child(crate::assets::bot_record_avatar(bot, 40., hex(t.text), hex(t.bg_panel)))
                     .child(
                         div()
                             .flex_1()
@@ -628,11 +645,11 @@ impl NoopApp {
                                         cx.notify();
                                     })),
                             )
-                            .child(div().text_size(px(11.)).text_color(hex(t.muted)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(origin)),
+                            .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(origin)),
                     )
                     .child(actions),
             )
-            .child(div().text_xs().text_color(hex(if summary.is_empty() { t.muted } else { t.text_secondary })).line_clamp(2).child(if summary.is_empty() {
+            .child(div().text_xs().text_color(hex(if summary.is_empty() { t.muted } else { t.text_secondary })).when(summary.is_empty(), |d| d.italic()).line_clamp(2).child(if summary.is_empty() {
                 "No charter yet.".to_string()
             } else {
                 summary
@@ -643,19 +660,40 @@ impl NoopApp {
                     .flex_row()
                     .items_center()
                     .gap_2()
-                    .child(div().px_1p5().rounded_sm().bg(hex(t.bg_panel)).text_size(px(11.)).child(model::harness_name(&harness)))
+                    // `HarnessBadge`.
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .flex_shrink_0()
+                            .items_center()
+                            .gap_1()
+                            .px_2()
+                            .py_0p5()
+                            .rounded_full()
+                            .border_1()
+                            .border_color(hex(t.line_soft))
+                            .bg(hex(t.bg_inset))
+                            .text_size(zpx(11.))
+                            .font_weight(gpui::FontWeight::MEDIUM)
+                            .text_color(hex(t.text_secondary))
+                            .child(harness_mark(&harness, 12., hex(t.text), hex(t.bg_panel)))
+                            .child(model::harness_name(&harness)),
+                    )
                     .child(div().flex_1())
                     .when(caps.bot_edit, |d| {
                         d.child(
-                            Switch::new(SharedString::from(format!("bot-recruitable-{rec_id}")))
-                                .checked(bot.recruitable)
-                                .small()
-                                .label("Recruitable")
-                                .tooltip("Let other bots recruit this bot")
-                                .on_click(cx.listener(move |this, checked: &bool, _, cx| this.set_recruitable(rec_id.clone(), *checked, cx))),
+                            div().flex().flex_row().items_center().gap_1p5().text_size(zpx(11.)).text_color(hex(t.muted)).child(
+                                Switch::new(SharedString::from(format!("bot-recruitable-{rec_id}")))
+                                    .checked(bot.recruitable)
+                                    .scale(0.9)
+                                    .tooltip("Let other bots recruit this bot")
+                                    .on_click(cx.listener(move |this, checked: &bool, _, cx| this.set_recruitable(rec_id.clone(), *checked, cx))),
+                            )
+                            .child("Recruitable"),
                         )
                     })
-                    .child(Button::new(SharedString::from(format!("bot-chat-{id}"))).outline().xsmall().icon(icon("message-square-plus")).label("Chat").on_click(
+                    .child(Button::new(SharedString::from(format!("bot-chat-{id}"))).outline().ts_sm().icon(icon("message-square-plus")).label("Chat").on_click(
                         cx.listener(move |this, _, window, cx| this.start_chat_with(chat_id.clone(), window, cx)),
                     )),
             )
@@ -667,7 +705,6 @@ impl NoopApp {
     fn render_bot_profile(&self, bot: &Bot, t: &Tokens, cx: &mut Context<Self>) -> gpui::Div {
         let caps = self.caps();
         let bots = self.page_bots();
-        let harness = bot.harness.clone().unwrap_or_default();
         let mut origin = model::bot_origin_label(bot, &bots);
         if let Some(m) = bot.model_ref.as_deref().filter(|m| !m.is_empty()) {
             origin.push_str(&format!(" · {m}"));
@@ -682,7 +719,7 @@ impl NoopApp {
                 .gap_4()
                 .px_3p5()
                 .py_3()
-                .rounded(px(theme::RADIUS_LG))
+                .rounded(zpx(theme::RADIUS_LG))
                 .border_1()
                 .border_color(hex(t.line_soft))
                 .child(
@@ -690,18 +727,18 @@ impl NoopApp {
                         .flex_1()
                         .min_w_0()
                         .child(div().text_xs().font_weight(gpui::FontWeight::MEDIUM).child(title.to_string()))
-                        .child(div().mt_0p5().text_size(px(11.)).text_color(hex(t.muted)).child(body)),
+                        .child(div().mt_0p5().text_size(zpx(11.)).text_color(hex(t.muted)).child(body)),
                 )
                 .child(control)
         };
         let mut caps_row = div().flex().flex_row().flex_wrap().gap_1p5();
         for cap in &bot.capabilities {
-            caps_row = caps_row.child(div().px_2().py_0p5().rounded_full().bg(hex(t.bg_panel)).text_size(px(11.)).child(cap.clone()));
+            caps_row = caps_row.child(div().px_2().py_0p5().rounded_full().bg(hex(t.bg_panel)).text_size(zpx(11.)).child(cap.clone()));
         }
         let (edit_bot, rec_id, del_bot, chat_id) = (bot.clone(), id.clone(), bot.clone(), id.clone());
         let mut page = div()
             .w_full()
-            .max_w(px(760.))
+            .max_w(zpx(760.))
             .mx_auto()
             .px_6()
             .py_6()
@@ -729,12 +766,12 @@ impl NoopApp {
                     .flex_row()
                     .gap_3()
                     .items_center()
-                    .child(harness_mark(&harness, 44., hex(t.text), hex(t.bg_panel)))
+                    .child(crate::assets::bot_record_avatar(bot, 44., hex(t.text), hex(t.bg_panel)))
                     .child(
                         div()
                             .flex_1()
                             .min_w_0()
-                            .child(div().text_size(px(18.)).font_weight(gpui::FontWeight::SEMIBOLD).child(bot.name.clone()))
+                            .child(div().text_size(zpx(18.)).font_weight(gpui::FontWeight::SEMIBOLD).child(bot.name.clone()))
                             .child(div().text_xs().text_color(hex(t.muted)).child(origin)),
                     )
                     .when(caps.bot_edit, |d| {
@@ -768,10 +805,10 @@ impl NoopApp {
             return page;
         }
         if let Some(error) = &self.bots_ui.error {
-            page = page.child(div().px_3().py_2().rounded(px(theme::RADIUS)).bg(hex(t.danger_soft)).text_xs().text_color(hex(t.danger)).child(error.clone()));
+            page = page.child(div().px_3().py_2().rounded(zpx(theme::RADIUS)).bg(hex(t.danger_soft)).text_xs().text_color(hex(t.danger)).child(error.clone()));
         }
         page = page.child(if charter.is_empty() {
-            div().text_xs().text_color(hex(t.muted)).child("No charter yet. Edit the bot to give it one.")
+            div().text_xs().italic().text_color(hex(t.muted)).child("No charter yet. Edit the bot to give it one.")
         } else {
             div()
                 .flex()
@@ -830,7 +867,7 @@ impl NoopApp {
         );
         div()
             .w_full()
-            .max_w(px(760.))
+            .max_w(zpx(760.))
             .mx_auto()
             .px_6()
             .py_6()
@@ -857,12 +894,12 @@ impl NoopApp {
                     .flex_row()
                     .gap_3()
                     .items_center()
-                    .child(div().size(px(40.)).rounded_full().border_1().border_color(hex(t.line)).bg(hex(t.bg_raised)).flex().items_center().justify_center().text_color(hex(t.coral)).child(icon("user-round")))
+                    .child(div().size(zpx(40.)).rounded_full().border_1().border_color(hex(t.line)).bg(hex(t.bg_raised)).flex().items_center().justify_center().text_color(hex(t.coral)).child(icon("user-round")))
                     .child(
                         div()
                             .flex_1()
                             .min_w_0()
-                            .child(div().text_size(px(18.)).font_weight(gpui::FontWeight::SEMIBOLD).child("About you"))
+                            .child(div().text_size(zpx(18.)).font_weight(gpui::FontWeight::SEMIBOLD).child("About you"))
                             .child(div().mt_1().text_xs().text_color(hex(t.muted)).child(
                                 "What every bot knows about you (USER.md). Bots add to it as they learn; you can edit or undo anything.",
                             )),
@@ -888,10 +925,10 @@ impl NoopApp {
                         .flex_row()
                         .justify_between()
                         .child(div().text_xs().font_weight(gpui::FontWeight::MEDIUM).child(label.to_string()))
-                        .children(hint.map(|h| div().text_size(px(11.)).text_color(hex(t.muted)).child(h))),
+                        .children(hint.map(|h| div().text_size(zpx(11.)).text_color(hex(t.muted)).child(h))),
                 )
                 .child(body)
-                .children(error.map(|e| div().text_size(px(11.)).text_color(hex(t.danger)).child(e)))
+                .children(error.map(|e| div().text_size(zpx(11.)).text_color(hex(t.danger)).child(e)))
         };
         let chip = |id: String, selected: bool| {
             div()
@@ -917,8 +954,8 @@ impl NoopApp {
                 let tpl = template.clone();
                 chips = chips.child(
                     chip(format!("bot-template-{}", template.template_id), e.form.template_id.as_deref() == Some(template.template_id.as_str()))
-                        // `BotAvatar harness={suggestedHarness}`: the harness logo.
-                        .child(harness_mark(&template.suggested_harness, 16., hex(t.text), hex(t.bg_panel)))
+                        // `BotAvatar harness={suggestedHarness} palette={paletteForBotId(templateId)}`.
+                        .child(crate::assets::bot_avatar(&template.suggested_harness, model::palette_for_bot_id(&template.template_id), 16., hex(t.text), hex(t.bg_panel)))
                         .child(template.name.clone())
                         .on_click(cx.listener(move |this, _, window, cx| {
                             if let Some(e) = this.bots_ui.editor.as_mut() {
@@ -929,7 +966,7 @@ impl NoopApp {
                         })),
                 );
             }
-            chips = chips.child(chip("bot-template-blank".into(), e.form.template_id.is_none()).child(icon("sparkles").size(px(14.))).child("Blank").on_click(
+            chips = chips.child(chip("bot-template-blank".into(), e.form.template_id.is_none()).child(icon("sparkles").size(zpx(14.))).child("Blank").on_click(
                 cx.listener(|this, _, window, cx| {
                     let palette = this.shuffled_palette();
                     if let Some(e) = this.bots_ui.editor.as_mut() {
@@ -942,20 +979,20 @@ impl NoopApp {
             form = form.child(field("Start from", None, None, chips.into_any_element()));
         }
 
-        form = form.child(field("Name", None, shown(&errors.name), Input::new(&e.name).small().into_any_element()));
+        form = form.child(field("Name", None, shown(&errors.name), Input::new(&e.name).ts().into_any_element()));
 
-        let mut swatches = div().flex().flex_row().flex_wrap().gap_1p5().items_center();
+        let mut swatches = div().flex_1().min_w_0().flex().flex_row().flex_wrap().gap_2().items_center();
         for (palette, _) in BOT_AVATAR_PALETTES {
             let selected = e.form.palette == palette;
             swatches = swatches.child(
                 div()
                     .id(SharedString::from(format!("bot-avatar-{palette}")))
                     .p_0p5()
-                    .rounded(px(7.))
+                    .rounded(zpx(9.))
                     .border_2()
-                    .border_color(if selected { hex(t.text) } else { gpui::transparent_black() })
+                    .border_color(if selected { hex(t.text).opacity(0.7) } else { gpui::transparent_black() })
                     .cursor_pointer()
-                    .child(swatch(palette, 22.))
+                    .child(swatch(palette, 24.))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(e) = this.bots_ui.editor.as_mut() {
                             e.form.palette = palette.to_string();
@@ -964,21 +1001,60 @@ impl NoopApp {
                     })),
             );
         }
-        swatches = swatches.child(Button::new("bot-avatar-shuffle").ghost().xsmall().icon(icon("shuffle")).label("Shuffle").on_click(cx.listener(|this, _, _, cx| {
+        // `BotAvatarPicker`: "Avatar" with Shuffle on its right, then a box with the 64px preview and the swatches.
+        let shuffle = Button::new("bot-avatar-shuffle").ghost().ts_xs().icon(icon("shuffle")).label("Shuffle").on_click(cx.listener(|this, _, _, cx| {
             let palette = this.shuffled_palette();
             if let Some(e) = this.bots_ui.editor.as_mut() {
                 e.form.palette = palette;
             }
             cx.notify();
-        })));
-        form = form.child(field("Avatar", None, None, swatches.into_any_element()));
+        }));
+        form = form.child(
+            div()
+                .flex()
+                .flex_col()
+                .gap_1p5()
+                .child(div().flex().flex_row().items_center().justify_between().child(div().text_xs().font_weight(gpui::FontWeight::MEDIUM).child("Avatar")).child(shuffle))
+                .child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap_4()
+                        .p_3()
+                        .rounded(zpx(theme::RADIUS_LG))
+                        .border_1()
+                        .border_color(hex(t.line_soft))
+                        .bg(hex(t.bg_inset))
+                        .child(crate::assets::bot_avatar(&e.form.harness, &e.form.palette, 64., hex(t.text), hex(t.bg_panel)))
+                        .child(swatches),
+                ),
+        );
 
         let charter_len = e.form.charter.trim().encode_utf16().count();
         form = form.child(field(
             "Charter",
             Some(format!("{} / 4,000", group_thousands(charter_len))),
             shown(&errors.charter),
-            Textarea::new(&e.charter).h(px(112.)).into_any_element(),
+            div()
+                .relative()
+                .child(Textarea::new(&e.charter).h(zpx(112.)))
+                .when(e.form.charter.is_empty(), |d| {
+                    d.child(
+                        div()
+                            .absolute()
+                            .top_0()
+                            .left_0()
+                            .right_0()
+                            .px_3()
+                            .py_2()
+                            .text_sm()
+                            .line_height(gpui::relative(1.625))
+                            .text_color(hex(t.muted))
+                            .child(model::CHARTER_PLACEHOLDER),
+                    )
+                })
+                .into_any_element(),
         ));
         form = form.child(field(
             "Intro",
@@ -988,8 +1064,8 @@ impl NoopApp {
                 .flex()
                 .flex_col()
                 .gap_1()
-                .child(Input::new(&e.intro).small())
-                .child(div().text_size(px(11.)).text_color(hex(t.muted)).child(
+                .child(Input::new(&e.intro).ts())
+                .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(
                     "One sentence shown beside the bot when you choose who to talk to. The bot keeps it current from its memory.",
                 ))
                 .into_any_element(),
@@ -1000,7 +1076,7 @@ impl NoopApp {
             div()
                 .px_3()
                 .py_2()
-                .rounded(px(theme::RADIUS))
+                .rounded(zpx(theme::RADIUS))
                 .border_1()
                 .border_dashed()
                 .border_color(hex(t.line))
@@ -1015,7 +1091,7 @@ impl NoopApp {
                     chip(format!("bot-agent-{id}"), e.form.harness == *id)
                         .child(harness_mark(id, 14., hex(t.text), hex(t.bg_panel)))
                         .child(model::harness_name(id))
-                        .when(!detected, |d| d.child(div().text_size(px(10.)).text_color(hex(t.muted)).child("(not installed)")))
+                        .when(!detected, |d| d.child(div().text_size(zpx(10.)).text_color(hex(t.muted)).child("(not installed)")))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             let changed = this.bots_ui.editor.as_ref().is_some_and(|e| e.form.harness != agent);
                             if changed {
@@ -1044,13 +1120,13 @@ impl NoopApp {
                 .filter(|m| !m.id.is_empty() && m.id.to_lowercase() != typed)
                 .filter(|m| m.id.to_lowercase().contains(&typed) || m.label.to_lowercase().contains(&typed))
                 .collect();
-            let mut column = div().flex().flex_col().gap_1().child(Input::new(&e.model).small());
+            let mut column = div().flex().flex_col().gap_1().child(Input::new(&e.model).ts());
             if focused && !matches.is_empty() {
                 let mut list = div()
                     .id("bot-model-suggestions")
-                    .max_h(px(180.))
+                    .max_h(zpx(180.))
                     .overflow_y_scroll()
-                    .rounded(px(theme::RADIUS))
+                    .rounded(zpx(theme::RADIUS))
                     .border_1()
                     .border_color(hex(t.line))
                     .bg(hex(t.bg_panel))
@@ -1088,7 +1164,7 @@ impl NoopApp {
         };
         form = form.child(field("Model", Some("Optional".into()), None, model_field));
 
-        let mut caps_box = div().flex().flex_row().flex_wrap().items_center().gap_1p5().px_2().py_1().rounded(px(theme::RADIUS)).border_1().border_color(hex(t.line));
+        let mut caps_box = div().flex().flex_row().flex_wrap().items_center().gap_1p5().px_2().py_1().rounded(zpx(theme::RADIUS)).border_1().border_color(hex(t.line));
         for cap in &e.form.capabilities {
             let c = cap.clone();
             caps_box = caps_box.child(
@@ -1101,14 +1177,14 @@ impl NoopApp {
                     .py_0p5()
                     .rounded_full()
                     .bg(hex(t.bg_panel))
-                    .text_size(px(11.))
+                    .text_size(zpx(11.))
                     .child(cap.clone())
                     .child(
                         div()
                             .id(SharedString::from(format!("bot-cap-remove-{cap}")))
                             .cursor_pointer()
                             .text_color(hex(t.muted))
-                            .child(icon("close").size(px(12.)))
+                            .child(icon("close").size(zpx(12.)))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 if let Some(e) = this.bots_ui.editor.as_mut() {
                                     e.form.capabilities.retain(|x| *x != c);
@@ -1123,7 +1199,7 @@ impl NoopApp {
         caps_box = caps_box.child(
             div()
                 .flex_1()
-                .min_w(px(96.))
+                .min_w(zpx(96.))
                 .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
                     if event.keystroke.key != "backspace" {
                         return;
@@ -1147,7 +1223,7 @@ impl NoopApp {
                 .gap_4()
                 .px_3p5()
                 .py_3()
-                .rounded(px(theme::RADIUS_LG))
+                .rounded(zpx(theme::RADIUS_LG))
                 .border_1()
                 .border_color(hex(t.line_soft))
                 .bg(hex(t.bg_panel).opacity(0.4))
@@ -1155,7 +1231,7 @@ impl NoopApp {
                     div()
                         .min_w_0()
                         .child(div().text_xs().font_weight(gpui::FontWeight::MEDIUM).child(title.to_string()))
-                        .child(div().mt_0p5().text_size(px(11.)).text_color(hex(t.muted)).child(body.to_string())),
+                        .child(div().mt_0p5().text_size(zpx(11.)).text_color(hex(t.muted)).child(body.to_string())),
                 )
                 .child(control)
         };
@@ -1187,7 +1263,7 @@ impl NoopApp {
                     .into_any_element(),
             ));
         if let Some(error) = &e.error {
-            form = form.child(div().px_3().py_2().rounded(px(theme::RADIUS)).bg(hex(t.danger_soft)).text_xs().text_color(hex(t.danger)).child(error.clone()));
+            form = form.child(div().px_3().py_2().rounded(zpx(theme::RADIUS)).bg(hex(t.danger_soft)).text_xs().text_color(hex(t.danger)).child(error.clone()));
         }
 
         let title = match &e.editing {
@@ -1209,7 +1285,7 @@ impl NoopApp {
             .pb_4()
             .border_b_1()
             .border_color(hex(t.line_soft))
-            .child(div().relative().child(swatch(&e.form.palette, 40.)).child(div().absolute().top(px(8.)).left(px(8.)).child(harness_mark(&e.form.harness, 24., hex(t.text), hex(t.bg_panel)))))
+            .child(crate::assets::bot_avatar(&e.form.harness, &e.form.palette, 40., hex(t.text), hex(t.bg_panel)))
             .child(
                 div()
                     .flex_1()
@@ -1227,17 +1303,17 @@ impl NoopApp {
             .py_3p5()
             .border_t_1()
             .border_color(hex(t.line_soft))
-            .child(Button::new("bot-editor-cancel").outline().small().label("Cancel").disabled(e.saving).on_click(cx.listener(|this, _, _, cx| this.close_bot_editor(cx))))
+            .child(Button::new("bot-editor-cancel").outline().ts_md().label("Cancel").disabled(e.saving).on_click(cx.listener(|this, _, _, cx| this.close_bot_editor(cx))))
             .child(
                 Button::new("bot-editor-save")
                     .primary()
-                    .small()
+                    .ts_md()
                     .loading(e.saving)
                     .label(if e.editing.is_some() { "Save changes" } else { "Create bot" })
                     .disabled(e.saving || choices.is_empty())
                     .on_click(cx.listener(|this, _, window, cx| this.save_bot_editor(window, cx))),
             );
-        let height = (window.viewport_size().height - px(48.)).min(px(760.));
+        let height = (window.viewport_size().height - zpx(48.)).min(zpx(760.));
         let card = div()
             .id("bot-editor-dialog")
             .h(height)
@@ -1256,7 +1332,7 @@ impl NoopApp {
             .child(header)
             .child(form)
             .child(footer);
-        Some(modal_flush(&t, px(620.), card))
+        Some(modal_flush(&t, zpx(620.), card))
     }
 }
 
@@ -1265,8 +1341,8 @@ fn swatch(palette: &str, size: f32) -> AnyElement {
     let [light, dark] = model::palette_stops(palette);
     let parse = |s: &str| theme::hex(u32::from_str_radix(&s[1..], 16).unwrap_or(0));
     div()
-        .size(px(size))
-        .rounded(px(if size <= 20. { 4. } else { 7. }))
+        .size(zpx(size))
+        .rounded(zpx(if size <= 20. { 4. } else { 7. }))
         .bg(gpui::linear_gradient(135., gpui::linear_color_stop(parse(light), 0.), gpui::linear_color_stop(parse(dark), 1.)))
         .into_any_element()
 }
@@ -1302,7 +1378,7 @@ fn modal_flush(t: &Tokens, width: gpui::Pixels, body: impl IntoElement) -> AnyEl
         .child(
             div()
                 .w(width)
-                .rounded(px(theme::RADIUS_LG))
+                .rounded(zpx(theme::RADIUS_LG))
                 .border_1()
                 .border_color(hex(t.line))
                 .bg(hex(t.bg_raised))

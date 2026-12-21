@@ -106,6 +106,9 @@ export const NATIVE_UI_BRIDGE_CHANNELS: ReadonlySet<string> = new Set([
   'desktop:set-appearance-theme',
   'desktop:complete-onboarding',
   'desktop:complete-tour',
+  // Settings' "Bots & memory" switches.
+  'desktop:set-memory-enabled',
+  'desktop:set-worker-worktrees',
   // The sidebar's account button and the Account page.
   'desktop:get-auth-status',
   'desktop:open-login',

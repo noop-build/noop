@@ -5,13 +5,13 @@
 //! history recall, edit session, attachments), plus `ApprovalCard`, `UserInputCard` and
 //! `NoticeToaster`.
 
+use crate::theme::zpx;
 use std::collections::{HashMap, HashSet};
 
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, KeyDownEvent,
     ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
-    prelude::FluentBuilder as _, px,
-};
+    prelude::FluentBuilder as _, };
 use gpui_component::{
     ActiveTheme as _, Disableable as _, Sizable as _,
     button::{Button, ButtonVariants as _},
@@ -56,6 +56,8 @@ const PERMISSION_MODE_STORAGE_KEY: &str = "noop:chat-permission-mode:v1";
 /// Desktop's renderer localStorage keys (DesktopApp.tsx), kept in `native-ui.json` here.
 pub(crate) const FOLLOW_UP_BEHAVIOR_KEY: &str = "noop.desktop.follow-up-behavior.v1";
 const SELECTED_MODELS_BY_AGENT_KEY: &str = "noop.desktop.models-by-agent.v1";
+/// `useAgentWorkspace`'s `storageKey` for the local project: the chat open last.
+pub(crate) const SELECTED_THREAD_KEY: &str = "noop.desktop.selected-thread.v1";
 const WAIT_EXPIRED_APPROVAL: &str = "This approval belonged to an earlier closed session and has expired. Send a new message or retry the turn to run it now.";
 const RESPONSE_BLOCKED: &str = "Respond to the pending approval or question above";
 
@@ -153,6 +155,8 @@ pub enum Picker {
     Model,
     Permission,
     Context,
+    /// The toolbar's "More chat controls" menu.
+    More,
 }
 
 /// The selected thread's fields the controls read (`thread/read` and `thread.changed`).
@@ -198,6 +202,10 @@ pub struct ChatState {
     pub slash_ix: usize,
     pub(crate) slash_dismissed_for: Option<String>,
     pub picker: Option<Picker>,
+    /// The composer toolbar row's width (window points), as last laid out; 0 before.
+    pub toolbar_width: std::rc::Rc<std::cell::Cell<f32>>,
+    /// The toolbar controls in the "More chat controls" menu this frame.
+    pub toolbar_hidden: Vec<Ctl>,
     /// `models/list` rows for `models_harness`.
     pub models: Vec<ModelChoice>,
     models_harness: Option<String>,
@@ -420,12 +428,20 @@ impl NoopApp {
         self.model_choices().iter().any(|m| &m.id == pick).then(|| pick.clone())
     }
 
-    /// The model the picker shows as selected: the pick, else the thread's, else the default row.
+    /// The model the picker shows as selected (`selectedCodexModel` / `modelsByAgent`): the pick,
+    /// else the thread's model (`codex/openai/<model>` names a row's model), else with the Luna
+    /// cap `defaultLunaCodexModel`, else the default row.
     pub fn shown_model(&self) -> Option<&ModelChoice> {
         let rows = self.model_choices();
-        let wanted = self.picked_model().or_else(|| self.chat.meta.model_ref.clone());
-        wanted
+        let thread_model = self.chat.meta.model_ref.clone();
+        let luna = || {
+            let cap = cfg!(not(target_family = "wasm")) && std::env::var("NOOP_TEST_MODEL_CAP").is_ok_and(|v| v == "luna");
+            cap.then(|| rows.iter().find(|m| m.id.contains("gpt-6-luna")).or_else(|| rows.iter().find(|m| m.id.contains("luna")))).flatten()
+        };
+        self.picked_model()
             .and_then(|w| rows.iter().find(|m| m.id == w))
+            .or_else(|| thread_model.and_then(|r| rows.iter().find(|m| !m.id.is_empty() && (r == m.id || r.ends_with(&format!("/{}", m.id))))))
+            .or_else(luna)
             .or_else(|| rows.iter().find(|m| m.is_default))
             .or(rows.first())
     }
@@ -1053,10 +1069,14 @@ impl NoopApp {
         .detach();
     }
 
-    /// Loads the `models/list` rows of the selected thread's harness (capability-gated).
+    /// Loads the model rows of the selected thread's harness: with the desktop bridge from
+    /// main's catalog (`desktop:models-list`, what Desktop's composer lists: `useHarnessModelCatalog`
+    /// and the account model lists main builds it from), else the daemon's `models/list`.
     pub fn load_models(&mut self, cx: &mut Context<Self>) {
         let harness = self.harness();
-        if !self.host.capabilities().models_list || harness.is_none() || self.chat.models_harness == harness {
+        let caps = self.host.capabilities();
+        let from_bridge = caps.desktop_models;
+        if !(caps.models_list || from_bridge) || harness.is_none() || self.chat.models_harness == harness {
             return;
         }
         self.chat.models_harness = harness.clone();
@@ -1068,7 +1088,12 @@ impl NoopApp {
         #[cfg(target_family = "wasm")]
         let luna_cap = false;
         cx.spawn(async move |this, cx| {
-            let Ok(result) = host.request("models/list", json!({ "harness": harness })).await else { return };
+            let result = if from_bridge {
+                host.desktop_invoke("desktop:models-list", vec![json!({})]).await
+            } else {
+                host.request("models/list", json!({ "harness": harness })).await
+            };
+            let Ok(result) = result else { return };
             let _ = this.update(cx, |this, cx| {
                 if this.chat.models_harness.as_deref() == Some(harness.as_str()) {
                     this.chat.models = composer_model::models_list_choices(&result, &harness, luna_cap);
@@ -1413,7 +1438,7 @@ impl NoopApp {
             })
             .when_some(self.retry_notice().map(str::to_string), |d, message| {
                 d.child(
-                    div().px_4().py_2().text_xs().border_b_1().border_color(border).text_color(muted).flex().flex_row().gap_1p5().items_center().child(crate::assets::icon("rotate-ccw").size(px(12.))).child(message),
+                    div().px_4().py_2().text_xs().border_b_1().border_color(border).text_color(muted).flex().flex_row().gap_1p5().items_center().child(crate::assets::icon("rotate-ccw").size(zpx(12.))).child(message),
                 )
             })
             .into_any_element()
@@ -1422,7 +1447,7 @@ impl NoopApp {
     /// Approval cards, user-input cards and the lost-connection line, after the transcript.
     pub(crate) fn render_requests(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         // Scrolls on its own so the transcript and the composer keep their room.
-        let mut column = div().id("requests").flex_none().max_h(px(380.)).overflow_y_scroll().flex().flex_col();
+        let mut column = div().id("requests").flex_none().max_h(zpx(380.)).overflow_y_scroll().flex().flex_col();
         let approvals: Vec<Approval> = self
             .visible_approvals()
             .into_iter()
@@ -1552,7 +1577,7 @@ impl NoopApp {
                 d.child(
                     div()
                         .id(SharedString::from(format!("approval-preview-{approval_id}")))
-                        .max_h(px(224.))
+                        .max_h(zpx(224.))
                         .overflow_y_scroll()
                         .p_2()
                         .rounded_md()
@@ -1592,7 +1617,7 @@ impl NoopApp {
                             this.chat.other_open.remove(&close_id);
                             cx.notify();
                         }))
-                        .child(div().flex_1().child(Textarea::new(&field).h(px(56.))))
+                        .child(div().flex_1().child(Textarea::new(&field).h(zpx(56.))))
                         .child(
                             Button::new(SharedString::from(format!("approval-other-send-{approval_id}")))
                                 .small()
@@ -1781,7 +1806,7 @@ impl NoopApp {
                 div().min_w_0().when(s.code, |d| d.font_family(MONO_FONT).px_0p5().rounded_sm().bg(secondary)).child(s.text.clone())
             }))
         };
-        let mut stack = div().absolute().bottom(px(16.)).right(px(16.)).w(px(320.)).flex().flex_col().gap_1p5();
+        let mut stack = div().absolute().bottom(zpx(16.)).right(zpx(16.)).w(zpx(320.)).flex().flex_col().gap_1p5();
         for toast in toasts.iter().rev().take(3) {
             let color = match toast.severity.as_str() {
                 "error" => danger,
@@ -1935,7 +1960,7 @@ impl NoopApp {
                         .flex_none()
                         .text_color(muted)
                         .cursor_grab()
-                        .child(crate::assets::icon("grip-vertical").size(px(14.)))
+                        .child(crate::assets::icon("grip-vertical").size(zpx(14.)))
                         .on_drag(DraggedQueued { id: id.clone(), text: first_line.clone() }, |d, _, _, cx| cx.new(|_| d.clone()));
                     let target = id.clone();
                     div()
@@ -2029,154 +2054,148 @@ impl NoopApp {
             .capture_action(cx.listener(|this, _: &OutdentInline, window, cx| this.on_tab(true, window, cx)))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| this.on_key_down(event, window, cx)))
             .child(self.composer_textarea(cx));
-        column = column.child(textarea);
 
-        // Toolbar.
-        let mut left = div().flex().flex_row().gap_1().items_center();
-        #[cfg(not(target_family = "wasm"))]
-        {
-            left = left.child(
-                Button::new("composer-attach")
-                    .ghost()
-                    .small()
-                    .label("+")
-                    .tooltip("Attach files")
-                    .on_click(cx.listener(|this, _, _, cx| this.pick_files(cx))),
-            );
-        }
-        match self.chat.mode {
-            InteractionMode::Default => {}
-            mode => {
-                let label = if mode == InteractionMode::Plan { "Plan" } else { "Goal" };
-                left = left.child(
-                    Button::new("composer-mode-chip")
-                        .outline()
-                        .small()
-                        .label(label)
-                        .icon(crate::assets::icon("close"))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.chat.mode = InteractionMode::Default;
-                            cx.notify();
-                        })),
-                );
-            }
-        }
-        left = left.child(
-            Button::new("composer-permission")
-                .ghost()
-                .small()
-                .label(self.chat.permission.label())
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.chat.picker = if this.chat.picker == Some(Picker::Permission) { None } else { Some(Picker::Permission) };
-                    cx.notify();
-                })),
-        );
-        if let Some(model) = self.shown_model() {
-            let effort = self.harness().and_then(|h| {
-                composer_model::effort_options(&h)?;
-                Some(self.picked_effort().unwrap_or_else(|| composer_model::default_effort(&h, self.chat.meta.reasoning_effort.as_deref())))
-            });
-            let label = match effort {
-                Some(effort) => format!("{} · {effort}", model.label),
-                None => model.label.clone(),
-            };
-            left = left.child(
-                Button::new("composer-model")
-                    .ghost()
-                    .small()
-                    .label(label)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.chat.picker = if this.chat.picker == Some(Picker::Model) { None } else { Some(Picker::Model) };
-                        cx.notify();
-                    })),
-            );
-        }
+        // `UnifiedComposerToolbar`: `+`, the mode chip and the permission picker on the left; the
+        // model picker, the context ring and the round send button on the right. When the row
+        // does not fit, labels collapse to icons (`data-compact`), then the controls with the
+        // lowest priority move into the "More chat controls" menu.
+        let t = crate::theme::active(cx);
         let hint = state.send_blocked_reason.clone().or_else(|| match (state.stops, state.alternate_send) {
             (false, Some(FollowUp::Steer)) => Some(format!("{} to steer", chord_label())),
             (false, Some(FollowUp::Queue)) => Some(format!("{} to queue", chord_label())),
             _ => None,
         });
-        let mut right = div().flex().flex_row().gap_2().items_center();
-        if let Some(hint) = hint {
-            right = right.child(div().text_xs().text_color(muted).child(hint));
-        }
-        if let Some(summary) = self.context_summary() {
-            right = right.child(
-                Button::new("composer-context")
-                    .ghost()
-                    .small()
-                    .label(format!("◔ {}%", summary.percentage))
-                    .tooltip("Context window")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.chat.picker = if this.chat.picker == Some(Picker::Context) { None } else { Some(Picker::Context) };
-                        cx.notify();
-                    })),
-            );
-        }
-        if self.chat.editing_queued.is_some() {
-            right = right.child(
-                Button::new("composer-edit-cancel")
-                    .ghost()
-                    .small()
-                    .label("Cancel")
-                    .on_click(cx.listener(|this, _, window, cx| this.cancel_edit(window, cx))),
-            );
-        }
-        let primary_label = match state.primary_action {
-            PrimaryAction::Send => "Send",
-            PrimaryAction::Stop => "Stop",
-            PrimaryAction::Steer => "Steer",
-            PrimaryAction::Queue => "Queue",
-            PrimaryAction::Save => "Save",
-        };
         let stops = state.stops;
         let disabled = state.send_button_disabled;
         let on_submit = cx.listener(move |this, _: &gpui::ClickEvent, window, cx| {
             if stops { this.stop(cx) } else { this.trigger_send(false, window, cx) }
         });
-        // Send, Steer and Queue fill with the chat's accent (`--chat-accent`, white text);
-        // Stop is secondary and Save the default button.
-        let accent = match state.primary_action {
-            PrimaryAction::Send | PrimaryAction::Steer | PrimaryAction::Queue => {
-                self.selected.as_deref().map(|id| crate::sidebar::chat_accent(id).2)
-            }
-            PrimaryAction::Stop | PrimaryAction::Save => None,
-        };
-        let submit = match (accent, state.primary_action) {
-            (Some(accent), _) => div()
-                .id("composer-submit")
-                .h(px(24.))
-                .px_2p5()
-                .flex()
-                .items_center()
-                .rounded(px(12.))
-                .text_xs()
-                .font_weight(gpui::FontWeight::MEDIUM)
-                .bg(crate::theme::hex(accent))
+        // Send: a 32px round button in the chat's accent with an up arrow; Steer and Queue are
+        // accent pills with their icon and label; Stop is a secondary round button with a square;
+        // Save the default button.
+        let accent = self.selected.as_deref().map(|id| crate::theme::hex(crate::sidebar::chat_accent(id).2)).unwrap_or(primary);
+        let round = |id: &'static str| div().id(id).size(zpx(32.)).flex_none().flex().items_center().justify_center().rounded_full();
+        let submit = match state.primary_action {
+            PrimaryAction::Send => round("composer-submit")
+                .bg(accent)
                 .text_color(gpui::white())
+                .child(crate::assets::icon("arrow-up").size(zpx(16.)))
                 .when(disabled, |d| d.opacity(0.5))
                 .when(!disabled, |d| d.cursor_pointer().hover(|s| s.opacity(0.9)).on_click(on_submit))
-                .child(primary_label)
                 .into_any_element(),
-            (None, PrimaryAction::Stop) => {
-                Button::new("composer-submit").small().label(primary_label).disabled(disabled).on_click(on_submit).into_any_element()
+            PrimaryAction::Stop => round("composer-submit")
+                .bg(secondary)
+                .text_color(crate::theme::hex(t.text))
+                .child(crate::assets::icon("square").size(zpx(14.)))
+                .when(disabled, |d| d.opacity(0.5))
+                .when(!disabled, |d| d.cursor_pointer().hover(|s| s.opacity(0.9)).on_click(on_submit))
+                .into_any_element(),
+            PrimaryAction::Steer | PrimaryAction::Queue => {
+                let steer = state.primary_action == PrimaryAction::Steer;
+                div()
+                    .id("composer-submit")
+                    .h(zpx(32.))
+                    .px_3()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap_1p5()
+                    .rounded_full()
+                    .text_xs()
+                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .bg(accent)
+                    .text_color(gpui::white())
+                    .child(crate::assets::icon(if steer { "corner-down-right" } else { "list-end" }))
+                    .child(if steer { "Steer" } else { "Queue" })
+                    .when(disabled, |d| d.opacity(0.5))
+                    .when(!disabled, |d| d.cursor_pointer().hover(|s| s.opacity(0.9)).on_click(on_submit))
+                    .into_any_element()
             }
-            (None, _) => Button::new("composer-submit")
-                .small()
-                .primary()
-                .label(primary_label)
-                .disabled(disabled)
-                .on_click(on_submit)
-                .into_any_element(),
+            PrimaryAction::Save => {
+                Button::new("composer-submit").small().primary().icon(crate::assets::icon("save")).label("Save").disabled(disabled).on_click(on_submit).into_any_element()
+            }
         };
+        let submit = match hint {
+            // `sendHint` is the primary button's tooltip.
+            Some(hint) => div().id("composer-submit-hint").child(submit).tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(hint.clone()).build(window, cx)).into_any_element(),
+            None => submit,
+        };
+        let primary_w = match state.primary_action {
+            PrimaryAction::Send | PrimaryAction::Stop => f32::from(zpx(32.)),
+            PrimaryAction::Steer => f32::from(zpx(12. + 14. + 6. + 12.)) + text_width(window, "Steer", gpui::FontWeight::MEDIUM, 0.75),
+            PrimaryAction::Queue => f32::from(zpx(12. + 14. + 6. + 12.)) + text_width(window, "Queue", gpui::FontWeight::MEDIUM, 0.75),
+            PrimaryAction::Save => f32::from(zpx(16. + 14. + 4.)) + text_width(window, "Save", gpui::FontWeight::NORMAL, 0.875),
+        };
+        let controls = self.toolbar_controls(window);
+        let open_more = self.chat.picker == Some(Picker::More);
+        let active_ctl = self.chat.picker.and_then(|p| match p {
+            Picker::Permission => Some(Ctl::Permission),
+            Picker::Model => Some(Ctl::Model),
+            Picker::Context => Some(Ctl::Context),
+            Picker::More => None,
+        });
+        let (compact, hidden) = toolbar_layout(&controls, primary_w, open_more, active_ctl, self.chat.toolbar_width.get());
+        self.chat.toolbar_hidden = hidden.clone();
+        let show_more = !hidden.is_empty() || open_more;
+        let mut left = div().flex().flex_row().gap_0p5().items_center().flex_shrink_0();
+        let mut right = div().flex().flex_row().gap_1p5().items_center().flex_shrink_0();
+        for c in controls.iter().filter(|c| !hidden.contains(&c.ctl)) {
+            let el = self.toolbar_control(c.ctl, compact, &t, cx);
+            if c.left { left = left.child(el) } else { right = right.child(el) }
+        }
+        if show_more {
+            left = left.child(
+                Button::new("composer-more")
+                    .ghost()
+                    .with_size(zpx(24.))
+                    .icon(crate::assets::icon("ellipsis").size(zpx(16.)))
+                    .text_color(muted)
+                    .tooltip("More chat controls")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.chat.picker = if this.chat.picker == Some(Picker::More) { None } else { Some(Picker::More) };
+                        cx.notify();
+                    })),
+            );
+        }
         right = right.child(submit);
-        column = column.child(div().flex().flex_row().justify_between().items_center().child(left).child(right));
-        let _ = primary;
+        // The row's width, measured after layout for the next frame's fit.
+        let measure = {
+            let (width, entity) = (self.chat.toolbar_width.clone(), cx.entity_id());
+            gpui::canvas(
+                move |bounds, _, cx| {
+                    let w = f32::from(bounds.size.width);
+                    if width.replace(w) != w {
+                        cx.notify(entity);
+                    }
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+        };
+        let toolbar = div().px_0p5().pt_0p5().child(div().relative().flex().flex_row().justify_between().items_center().gap_2().child(measure).child(left).child(right));
+        // The composer card (`rounded-xl border bg-composer p-1.5 shadow-xs`), at most 760px wide.
+        let card = div()
+            .w_full()
+            .max_w(zpx(760.))
+            .mx_auto()
+            .rounded(zpx(12.))
+            .border_1()
+            .border_color(crate::theme::hex(t.line_composer))
+            .bg(crate::theme::hex(t.bg_composer))
+            .p_1p5()
+            .shadow_xs()
+            .child(textarea)
+            .child(toolbar);
+        column = column.child(card);
+        let _ = border;
         column.relative().children(self.tour_probe("composer")).into_any_element()
     }
 
     fn composer_textarea(&self, _cx: &mut Context<Self>) -> AnyElement {
-        let textarea = Textarea::new(&self.composer).h(px(84.));
+        let textarea = Textarea::new(&self.composer).appearance(false);
         #[cfg(not(target_family = "wasm"))]
         let textarea = {
             let this = _cx.entity().downgrade();
@@ -2210,6 +2229,167 @@ impl NoopApp {
             })
         };
         textarea.into_any_element()
+    }
+
+    /// The toolbar's controls (`leftControls`, `rightControls`) with their widths, full and
+    /// compact, in window points.
+    fn toolbar_controls(&self, window: &mut Window) -> Vec<ToolbarCtl> {
+        let z = |v: f32| f32::from(zpx(v));
+        let mut out = Vec::new();
+        #[cfg(not(target_family = "wasm"))]
+        out.push(ToolbarCtl { ctl: Ctl::Attach, left: true, priority: Some(6), full: z(28.), compact: z(28.) });
+        if self.chat.mode != InteractionMode::Default {
+            let label = if self.chat.mode == InteractionMode::Plan { "Plan" } else { "Goal" };
+            let full = z(8. + 8. + 4. + 14.) + text_width(window, label, gpui::FontWeight::NORMAL, 0.875);
+            out.push(ToolbarCtl { ctl: Ctl::Mode, left: true, priority: Some(4), full, compact: z(24.) });
+        }
+        let permission = z(8. + 14. + 6. + 6. + 12. + 8.) + text_width(window, self.chat.permission.label(), gpui::FontWeight::NORMAL, 0.75);
+        out.push(ToolbarCtl { ctl: Ctl::Permission, left: true, priority: Some(5), full: permission, compact: z(30.) });
+        if let Some(model) = self.shown_model() {
+            let mut full = z(8. + 13. + 6. + 6. + 12. + 8.) + text_width(window, &model.label, gpui::FontWeight::MEDIUM, 0.75);
+            if let Some(effort) = self.shown_effort() {
+                full += z(6.) + text_width(window, effort, gpui::FontWeight::NORMAL, 0.75);
+            }
+            out.push(ToolbarCtl { ctl: Ctl::Model, left: false, priority: None, full, compact: z(30.) });
+        }
+        if self.context_summary().is_some() {
+            out.push(ToolbarCtl { ctl: Ctl::Context, left: false, priority: Some(0), full: z(28.), compact: z(28.) });
+        }
+        if self.chat.editing_queued.is_some() {
+            let full = z(16.) + text_width(window, "Cancel", gpui::FontWeight::NORMAL, 0.875);
+            out.push(ToolbarCtl { ctl: Ctl::Cancel, left: false, priority: Some(3), full, compact: full });
+        }
+        out
+    }
+
+    /// The model picker's effort label (`effortLabel`).
+    fn shown_effort(&self) -> Option<&'static str> {
+        let harness = self.harness().unwrap_or_default();
+        composer_model::effort_options(&harness).and_then(|options| {
+            let value = self.picked_effort().unwrap_or_else(|| composer_model::default_effort(&harness, self.chat.meta.reasoning_effort.as_deref()));
+            options.iter().find(|(v, _)| *v == value).map(|(_, label)| *label)
+        })
+    }
+
+    /// One toolbar control; `compact` shows its icon without the label.
+    fn toolbar_control(&self, ctl: Ctl, compact: bool, t: &crate::theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let muted = cx.theme().muted_foreground;
+        let picker_trigger = |id: &'static str| {
+            div()
+                .id(id)
+                .h(zpx(24.))
+                .px_2()
+                .flex()
+                .flex_row()
+                .flex_none()
+                .items_center()
+                .gap_1p5()
+                .rounded(zpx(6.))
+                .text_xs()
+                .text_color(muted)
+                .cursor_pointer()
+                .hover(|s| s.bg(crate::theme::hex(t.bg_hover)))
+        };
+        let chevron = || crate::assets::icon("chevron-down").size(zpx(12.)).text_color(muted.opacity(0.7));
+        let toggle = |picker: Picker| {
+            move |this: &mut Self, _: &gpui::ClickEvent, _: &mut Window, cx: &mut Context<Self>| {
+                this.chat.picker = if this.chat.picker == Some(picker) { None } else { Some(picker) };
+                cx.notify();
+            }
+        };
+        match ctl {
+            Ctl::Attach => Button::new("composer-attach")
+                .ghost()
+                .with_size(zpx(28.))
+                .icon(crate::assets::icon("plus").size(zpx(16.)))
+                .text_color(muted)
+                .tooltip("Attach files")
+                .on_click(cx.listener(|this, _, _, cx| {
+                    #[cfg(not(target_family = "wasm"))]
+                    this.pick_files(cx);
+                    #[cfg(target_family = "wasm")]
+                    let _ = (this, cx);
+                }))
+                .into_any_element(),
+            Ctl::Mode => {
+                let label = if self.chat.mode == InteractionMode::Plan { "Plan" } else { "Goal" };
+                Button::new("composer-mode-chip")
+                    .outline()
+                    .small()
+                    .when(!compact, |b| b.label(label))
+                    .icon(crate::assets::icon("close"))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.chat.mode = InteractionMode::Default;
+                        cx.notify();
+                    }))
+                    .into_any_element()
+            }
+            // `UnifiedPermissionModeName`: the mode's icon and label (full access in the warning colour).
+            Ctl::Permission => {
+                let permission = self.chat.permission;
+                let permission_icon = match permission.as_str() {
+                    "accept-edits" => "file-pen-line",
+                    "auto" => "shield-check",
+                    "full-access" => "shield-alert",
+                    _ => "hand",
+                };
+                let color = if permission.as_str() == "full-access" { crate::theme::hex(t.amber) } else { muted };
+                picker_trigger("composer-permission")
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap_1p5()
+                            .text_color(color)
+                            .child(crate::assets::icon(permission_icon).size(zpx(14.)))
+                            .when(!compact, |d| d.child(permission.label())),
+                    )
+                    .when(!compact, |d| d.child(chevron()))
+                    .on_click(cx.listener(toggle(Picker::Permission)))
+                    .into_any_element()
+            }
+            // `UnifiedModelOptionPicker`: harness mark, model (foreground), effort (muted), chevron;
+            // compact, the sliders icon.
+            Ctl::Model => {
+                let harness = self.harness().unwrap_or_default();
+                let label = self.shown_model().map(|m| m.label.clone()).unwrap_or_default();
+                let trigger = picker_trigger("composer-model");
+                let trigger = if compact {
+                    trigger.child(crate::assets::icon("sliders-horizontal").size(zpx(14.)))
+                } else {
+                    trigger
+                        .child(crate::assets::harness_mark(&harness, 13., crate::theme::hex(t.text), crate::theme::hex(t.bg_panel)))
+                        .child(div().font_weight(gpui::FontWeight::MEDIUM).text_color(crate::theme::hex(t.text)).whitespace_nowrap().child(label))
+                        .children(self.shown_effort().map(|e| div().text_color(muted).whitespace_nowrap().child(e)))
+                        .child(chevron())
+                };
+                trigger.on_click(cx.listener(toggle(Picker::Model))).into_any_element()
+            }
+            // `UnifiedContextUsageRing`: a 16px ring in a 28px button; the numbers are in its popup.
+            Ctl::Context => {
+                let percentage = self.context_summary().map_or(0., |s| s.percentage as f32);
+                div()
+                    .id("composer-context")
+                    .size(zpx(28.))
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .rounded(zpx(8.))
+                    .cursor_pointer()
+                    .hover(|s| s.bg(crate::theme::hex(t.bg_hover)))
+                    .child(context_ring(percentage, muted))
+                    .on_click(cx.listener(toggle(Picker::Context)))
+                    .into_any_element()
+            }
+            Ctl::Cancel => Button::new("composer-edit-cancel")
+                .ghost()
+                .small()
+                .label("Cancel")
+                .on_click(cx.listener(|this, _, window, cx| this.cancel_edit(window, cx)))
+                .into_any_element(),
+        }
     }
 
     fn render_picker(&self, picker: Picker, cx: &mut Context<Self>) -> AnyElement {
@@ -2312,6 +2492,14 @@ impl NoopApp {
                     }
                 }
             }
+            Picker::More => {
+                // The hidden controls, in full; each opens its own picker or acts as in the row.
+                popup = popup.w(zpx(256.)).gap_1p5().p_2();
+                let t = crate::theme::active(cx);
+                for ctl in self.chat.toolbar_hidden.clone() {
+                    popup = popup.child(div().flex().items_center().child(self.toolbar_control(ctl, false, &t, cx)));
+                }
+            }
             Picker::Context => {
                 if let Some(summary) = self.context_summary() {
                     popup = popup.child(div().px_2().py_1().child(format!(
@@ -2340,7 +2528,130 @@ impl NoopApp {
     }
 }
 
+/// `UnifiedContextUsageRing`'s ring: a 16px circle, 2px stroke, a 25% track and the used arc
+/// clockwise from the top.
+fn context_ring(percentage: f32, color: gpui::Hsla) -> AnyElement {
+    gpui::canvas(
+        |_, _, _| {},
+        move |bounds, _, window, _| {
+            let center = bounds.center();
+            let radius = zpx(7.);
+            let ring = |from: f32, to: f32| {
+                let mut path = gpui::PathBuilder::stroke(zpx(2.));
+                let steps = ((to - from) * 64.).ceil().max(1.) as usize;
+                for i in 0..=steps {
+                    let angle = (from + (to - from) * i as f32 / steps as f32) * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2;
+                    let p = gpui::point(center.x + radius * angle.cos(), center.y + radius * angle.sin());
+                    if i == 0 { path.move_to(p) } else { path.line_to(p) }
+                }
+                path.build().ok()
+            };
+            if let Some(track) = ring(0., 1.) {
+                window.paint_path(track, color.opacity(0.25));
+            }
+            let used = (percentage / 100.).clamp(0., 1.);
+            if used > 0. {
+                if let Some(arc) = ring(0., used) {
+                    window.paint_path(arc, color);
+                }
+            }
+        },
+    )
+    .size(zpx(16.))
+    .into_any_element()
+}
+
 /// `getSubmitChordShortcutLabel`.
 fn chord_label() -> &'static str {
     if cfg!(target_os = "macos") { "⌘↵" } else { "Ctrl+↵" }
+}
+
+/// A composer toolbar control (`UnifiedComposerControl.id`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ctl {
+    Attach,
+    Mode,
+    Permission,
+    Model,
+    Context,
+    Cancel,
+}
+
+/// A toolbar control's side, `priority` (lower collapses first; `None` stays) and widths.
+#[derive(Clone, Copy, Debug)]
+pub struct ToolbarCtl {
+    pub ctl: Ctl,
+    pub left: bool,
+    pub priority: Option<u8>,
+    pub full: f32,
+    pub compact: f32,
+}
+
+/// `UnifiedComposerToolbar`'s `measure`: (compact, hidden) for a row `width` wide (0: not laid
+/// out yet, everything shows). Compact first; then the lowest priorities hide, the open
+/// picker's control last.
+pub fn toolbar_layout(controls: &[ToolbarCtl], primary: f32, open: bool, active: Option<Ctl>, width: f32) -> (bool, Vec<Ctl>) {
+    if width <= 0. {
+        return (false, Vec::new());
+    }
+    let z = |v: f32| f32::from(zpx(v));
+    let (left_gap, right_gap, group_gap, more_w) = (z(2.), z(6.), z(8.), z(24.));
+    let required = |compact: bool, hidden: &[Ctl]| {
+        let shown = || controls.iter().filter(|c| !hidden.contains(&c.ctl));
+        let leading = shown().filter(|c| c.left).count();
+        let trailing = shown().filter(|c| !c.left).count();
+        let more = !hidden.is_empty() || open;
+        shown().map(|c| if compact { c.compact } else { c.full }).sum::<f32>()
+            + primary
+            + if more { more_w } else { 0. }
+            + (leading + more as usize).saturating_sub(1) as f32 * left_gap
+            + trailing as f32 * right_gap
+            + if leading > 0 || more { group_gap } else { 0. }
+    };
+    if required(false, &[]) <= width {
+        return (false, Vec::new());
+    }
+    let mut hidden = Vec::new();
+    let mut candidates: Vec<&ToolbarCtl> = controls.iter().filter(|c| c.priority.is_some() && Some(c.ctl) != active).collect();
+    candidates.sort_by_key(|c| c.priority);
+    for c in candidates {
+        if required(true, &hidden) <= width {
+            break;
+        }
+        hidden.push(c.ctl);
+    }
+    (true, hidden)
+}
+
+/// The width of `text` in the UI font at `rem` rems, in window points.
+fn text_width(window: &mut Window, text: &str, weight: gpui::FontWeight, rem: f32) -> f32 {
+    let font = gpui::Font { weight, ..gpui::font(crate::UI_FONT) };
+    let size = window.rem_size() * rem;
+    let run = gpui::TextRun { len: text.len(), font, color: gpui::black(), background_color: None, underline: None, strikethrough: None };
+    f32::from(window.text_system().layout_line(text, size, &[run], None).width)
+}
+
+#[cfg(test)]
+mod toolbar_tests {
+    use super::*;
+
+    fn ctl(ctl: Ctl, left: bool, priority: Option<u8>, full: f32, compact: f32) -> ToolbarCtl {
+        ToolbarCtl { ctl, left, priority, full, compact }
+    }
+
+    #[test]
+    fn toolbar_collapses_labels_then_hides_lowest_priority() {
+        let controls = [
+            ctl(Ctl::Attach, true, Some(6), 30., 30.),
+            ctl(Ctl::Permission, true, Some(5), 160., 33.),
+            ctl(Ctl::Model, false, None, 160., 33.),
+            ctl(Ctl::Context, false, Some(0), 30., 30.),
+        ];
+        assert_eq!(toolbar_layout(&controls, 35., false, None, 0.), (false, vec![]));
+        assert_eq!(toolbar_layout(&controls, 35., false, None, 600.), (false, vec![]));
+        assert_eq!(toolbar_layout(&controls, 35., false, None, 300.), (true, vec![]));
+        assert_eq!(toolbar_layout(&controls, 35., false, None, 180.), (true, vec![Ctl::Context]));
+        // The open picker's control stays in the row.
+        assert_eq!(toolbar_layout(&controls, 35., false, Some(Ctl::Context), 180.), (true, vec![Ctl::Permission]));
+    }
 }

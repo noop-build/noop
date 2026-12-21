@@ -532,9 +532,8 @@ const nativeUi = new NativeUiLauncher({
     void controller
       ?.runExclusive(async () => {
         await controller.reloadTheme()
-        publishAppearance(
-          exit === 'switch-to-classic' ? await controller.setNativeUi(false) : controller.status()
-        )
+        // Every exit shows the classic window, so the switch goes off with it.
+        publishAppearance(await controller.setNativeUi(false))
       })
       .catch((error) => console.error('[native-ui] could not sync appearance', error))
     if (exit === 'crashed') console.error('[native-ui] Native UI exited unexpectedly')
@@ -558,12 +557,27 @@ function showMainWindow() {
   mainWindow.focus()
 }
 
+/** The chat the classic UI has selected (its `localStorage`), for the native client to open first. */
+async function classicSelectedThread(): Promise<string | undefined> {
+  const contents = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null
+  // A page still loading would hold the start until it loads.
+  if (!contents || contents.isLoading()) return undefined
+  try {
+    const id: unknown = await contents.executeJavaScript(
+      "localStorage.getItem('noop.desktop.selected-thread.v1')"
+    )
+    return typeof id === 'string' && id ? id : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** At launch with the switch on: open the native client once the daemon answers. */
 async function startNativeUiAtLaunch() {
   try {
     if (!appServerConnection) throw new Error('App Server connection is not ready.')
     await appServerConnection.client()
-    const started = nativeUi.start(requireNoopHome().run.appServerSocket)
+    const started = nativeUi.start(requireNoopHome().run.appServerSocket, await classicSelectedThread())
     if (!started.ok) {
       console.error(`[native-ui] ${started.error}`)
       const controller = appearanceController
@@ -2778,7 +2792,7 @@ function registerIpcHandlers() {
           showMainWindow()
           return status
         }
-        const started = nativeUi.start(requireNoopHome().run.appServerSocket)
+        const started = nativeUi.start(requireNoopHome().run.appServerSocket, await classicSelectedThread())
         if (!started.ok) {
           if (controller.status().nativeUi) publishAppearance(await controller.setNativeUi(false))
           throw new Error(started.error)

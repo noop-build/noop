@@ -1045,6 +1045,8 @@ fn run_step(
                     noop_ui::theme::apply(id, cx);
                 }
                 "openSettings" => a.open_settings(cx),
+                // The app's own start-up loads (appearance, account, platform state), as the real window runs them.
+                "start" => a.start(cx),
                 // The theme picker (writes through the host, then applies).
                 "settingsTheme" => a.set_settings_theme(noop_ui::theme::ThemeId::parse(&arg("value")).expect("theme name"), cx),
                 "settingsFollowUp" => a.set_follow_up_behavior(

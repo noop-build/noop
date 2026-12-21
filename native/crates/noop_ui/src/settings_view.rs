@@ -6,12 +6,13 @@
 //! Electron main (`classicSettings`) keep their header and offer "Open in classic UI" instead.
 //! Entry: the sidebar's "Settings" and Cmd/Ctrl+, (`BotSidebar` `onOpenSettings`).
 
+use crate::theme::zpx;
+use crate::controls::TsButton as _;
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
-};
+    StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, };
 use gpui_component::{
-    Disableable as _, Sizable as _,
+    Disableable as _,
     button::{Button, ButtonVariants as _},
 };
 use serde::Deserialize;
@@ -43,6 +44,10 @@ pub struct SettingsUi {
     pub rules_error: Option<String>,
     pub theme_error: Option<String>,
     pub theme_busy: bool,
+    /// "Memory" switch: the direction in flight (`Some(true)` = turning on), and its error.
+    pub memory_busy: Option<bool>,
+    pub memory_error: Option<String>,
+    pub worktrees_error: Option<String>,
     /// "Agent accounts" through the desktop bridge (`desktop_accounts`).
     pub accounts: crate::accounts_view::AccountsUi,
     /// "Agent runtime", "Default models" and "Supported coding agents" through the desktop bridge.
@@ -96,10 +101,10 @@ pub(crate) fn settings_section(
         .flex()
         .flex_col()
         .p_5()
-        .rounded(px(theme::RADIUS_LG))
+        .rounded(zpx(theme::RADIUS_LG))
         .border_1()
         .border_color(hex(t.line))
-        .bg(hex(t.bg_panel))
+        .bg(hex(t.bg_inset))
         .child(
             div()
                 .flex()
@@ -109,13 +114,13 @@ pub(crate) fn settings_section(
                 .pb_3p5()
                 .border_b_1()
                 .border_color(hex(t.line_soft))
-                .child(div().mt_0p5().text_color(hex(t.coral)).child(icon(icon_name).size(px(17.))))
+                .child(div().mt_0p5().text_color(hex(t.coral)).child(icon(icon_name).size(zpx(17.))))
                 .child(
                     div()
                         .flex_1()
                         .min_w_0()
-                        .child(div().text_size(px(13.)).font_weight(gpui::FontWeight::SEMIBOLD).child(title))
-                        .child(div().mt_1().text_size(px(11.)).text_color(hex(t.muted)).child(description)),
+                        .child(div().text_size(zpx(13.)).font_weight(gpui::FontWeight::SEMIBOLD).child(title))
+                        .child(div().mt_1().text_size(zpx(11.)).text_color(hex(t.muted)).child(description)),
                 )
                 .children(action),
         )
@@ -214,6 +219,8 @@ impl NoopApp {
         }
         self.settings.theme_busy = true;
         self.settings.theme_error = None;
+        // `selectTheme` applies the theme before main answers.
+        theme::apply(id, cx);
         let host = self.host.clone();
         let bridge = self.caps().desktop_onboarding;
         cx.notify();
@@ -242,6 +249,56 @@ impl NoopApp {
         cx.notify();
     }
 
+    /// "Memory" (`AiMemorySettingRow`): main starts or stops ai-memory and answers the new appearance.
+    pub fn toggle_settings_memory(&mut self, cx: &mut Context<Self>) {
+        let Some(enabled) = self.appearance.as_ref().map(|a| a.memory_enabled) else { return };
+        if self.settings.memory_busy.is_some() {
+            return;
+        }
+        self.settings.memory_busy = Some(!enabled);
+        self.settings.memory_error = None;
+        let host = self.host.clone();
+        cx.notify();
+        let task = cx.spawn(async move |this, cx| {
+            let result = host.desktop_invoke("desktop:set-memory-enabled", vec![json!(!enabled)]).await;
+            let _ = this.update(cx, |this, cx| {
+                this.settings.memory_busy = None;
+                match result {
+                    Ok(v) => {
+                        if let Ok(status) = serde_json::from_value(v) {
+                            this.apply_appearance(status, cx);
+                        }
+                    }
+                    Err(error) => this.settings.memory_error = Some(error_text(&error, "Could not change memory.")),
+                }
+                cx.notify();
+            });
+        });
+        self._tasks.push(task);
+    }
+
+    /// "Worktrees for repository work" (`WorkerWorktreesSettingRow`).
+    pub fn toggle_settings_worktrees(&mut self, cx: &mut Context<Self>) {
+        let Some(enabled) = self.appearance.as_ref().map(|a| a.worker_worktrees) else { return };
+        self.settings.worktrees_error = None;
+        let host = self.host.clone();
+        let task = cx.spawn(async move |this, cx| {
+            let result = host.desktop_invoke("desktop:set-worker-worktrees", vec![json!(!enabled)]).await;
+            let _ = this.update(cx, |this, cx| {
+                match result {
+                    Ok(v) => {
+                        if let Ok(status) = serde_json::from_value(v) {
+                            this.apply_appearance(status, cx);
+                        }
+                    }
+                    Err(error) => this.settings.worktrees_error = Some(error_text(&error, "Could not change the worktree setting.")),
+                }
+                cx.notify();
+            });
+        });
+        self._tasks.push(task);
+    }
+
     pub(crate) fn render_settings_page(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>) -> AnyElement {
         let t = theme::active(cx);
         let caps = self.caps();
@@ -257,13 +314,13 @@ impl NoopApp {
                 .gap_1()
                 .min_w_0()
                 .child(div().text_xs().font_weight(gpui::FontWeight::MEDIUM).child(title))
-                .child(div().text_size(px(11.)).text_color(hex(t.muted)).child(body))
+                .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(body))
         };
         let classic_row = |id: SharedString, cx: &mut Context<Self>| {
             row().child(
                 Button::new(id)
                     .outline()
-                    .small()
+                    .ts_sm()
                     .icon(icon("external-link"))
                     .label("Open in classic UI")
                     .on_click(cx.listener(|this, _, _, cx| this.switch_to_classic(cx))),
@@ -272,26 +329,22 @@ impl NoopApp {
         let toggle = |id: SharedString, on: bool| {
             div()
                 .id(id)
-                .px_2p5()
+                .px_3()
                 .py_1()
-                .rounded(px(theme::RADIUS))
+                .rounded(zpx(theme::RADIUS))
+                .border_1()
                 .text_xs()
                 .cursor_pointer()
-                .when(on, |d| d.bg(hex(t.bg_raised)).border_1().border_color(hex(t.line)).font_weight(gpui::FontWeight::MEDIUM))
-                .when(!on, |d| d.text_color(hex(t.muted)).hover(|s| s.bg(hex(t.bg_hover))))
+                .when(on, |d| d.bg(hexa(t.coral_soft)).border_color(hex(t.coral).opacity(0.42)).text_color(hex(t.coral)).font_weight(gpui::FontWeight::MEDIUM))
+                .when(!on, |d| d.border_color(gpui::transparent_black()).text_color(hex(t.muted)).hover(|s| s.bg(hex(t.bg_hover))))
         };
 
         let mut sections: Vec<AnyElement> = Vec::new();
 
         // Appearance.
-        let mut appearance = section(
-            "settings-appearance".into(),
-            if current.is_dark() { "moon" } else { "sun" },
-            "Appearance".into(),
-            "Light, warm, dark, and dim themes apply across the desktop shell.",
-        );
+        let mut theme_group = None;
         if caps.appearance_write {
-            let mut group = div().flex().flex_row().gap_0p5().p_0p5().rounded(px(theme::RADIUS)).bg(hex(t.bg_hover));
+            let mut group = div().flex().flex_row().gap_0p5().p_1().rounded(zpx(theme::RADIUS_LG)).border_1().border_color(hex(t.line)).bg(hex(t.bg_panel));
             for id in [ThemeId::Dark, ThemeId::Dim, ThemeId::Light, ThemeId::Warm] {
                 group = group.child(
                     toggle(SharedString::from(format!("settings-theme-{}", id.as_str())), current == id)
@@ -299,11 +352,18 @@ impl NoopApp {
                         .on_click(cx.listener(move |this, _, _, cx| this.set_settings_theme(id, cx))),
                 );
             }
-            let mut text = row_text(theme_label(current).into(), "Chosen during setup and changeable here at any time.".into());
-            if let Some(error) = &self.settings.theme_error {
-                text = text.child(div().text_size(px(11.)).text_color(hex(t.danger)).child(error.clone()));
-            }
-            appearance = appearance.child(row().child(text).child(group));
+            theme_group = Some(group.into_any_element());
+        }
+        let mut appearance = settings_section(
+            &t,
+            "settings-appearance".into(),
+            if current.is_dark() { "moon" } else { "sun" },
+            "Appearance".into(),
+            "Light, warm, dark, and dim themes apply across the desktop shell.",
+            theme_group,
+        );
+        if let Some(error) = &self.settings.theme_error {
+            appearance = appearance.child(div().pt_3().text_size(zpx(11.)).text_color(hex(t.danger)).child(error.clone()));
         }
         // `NativeUiSettingRow`: here the switch is on by definition; turning it off is "Switch to classic UI".
         appearance = appearance.child(
@@ -313,11 +373,11 @@ impl NoopApp {
                     "Opens the Rust/GPUI client on the same data in place of this window. It is incomplete and some features are missing.".into(),
                 ))
                 .child(
-                    Button::new("settings-switch-classic")
-                        .outline()
+                    crate::controls::Switch::new("settings-switch-classic")
+                        .checked(true)
                         .small()
-                        .label("Switch to classic UI")
-                        .on_click(cx.listener(|this, _, _, cx| this.switch_to_classic(cx))),
+                        .tooltip("Switch to classic UI")
+                        .on_click(cx.listener(|this, _: &bool, _, cx| this.switch_to_classic(cx))),
                 ),
         );
         sections.push(appearance.into_any_element());
@@ -330,9 +390,11 @@ impl NoopApp {
                 .flex()
                 .flex_row()
                 .gap_0p5()
-                .p_0p5()
-                .rounded(px(theme::RADIUS))
-                .bg(hex(t.bg_hover))
+                .p_1()
+                .rounded(zpx(theme::RADIUS_LG))
+                .border_1()
+                .border_color(hex(t.line))
+                .bg(hex(t.bg_panel))
                 .child(toggle("settings-follow-up-queue".into(), !steer).child("Queue").on_click(cx.listener(|this, _, _, cx| this.set_follow_up_behavior(FollowUp::Queue, cx))))
                 .child(toggle("settings-follow-up-steer".into(), steer).child("Steer").on_click(cx.listener(|this, _, _, cx| this.set_follow_up_behavior(FollowUp::Steer, cx))));
             let body = if steer {
@@ -400,23 +462,63 @@ impl NoopApp {
                     .child(
                         row()
                             .child(row_text("Local-only by default".into(), "Agent Protocol v1 · Runtime Protocol v1".into()))
-                            .child(div().text_color(hex(t.mint)).child(icon("circle-check").size(px(18.)))),
+                            .child(div().text_color(hex(t.mint)).child(icon("circle-check").size(zpx(18.)))),
                     )
                     .into_any_element(),
             );
         }
 
-        // Bots & memory: the switches need main; "About you" is the memory panel.
+        // Bots & memory: the two switches are main's (`appearance`, over the desktop bridge); "About you" is the memory panel.
         if caps.memory {
             let mut bots = section("settings-bots-memory".into(), "users", "Bots & memory".into(), "What every bot knows about you, and each bot's own notes.");
-            if caps.classic_settings {
-                bots = bots.child(classic_row("settings-bots-memory-classic".into(), cx));
+            match self.appearance.as_ref().filter(|_| caps.desktop_onboarding) {
+                Some(appearance) => {
+                    let note = |text: String, color: u32| div().text_size(zpx(11.)).text_color(hex(color)).child(text);
+                    let memory_text = row_text("Memory".into(), crate::onboarding_view::AI_MEMORY_NOTICE.into())
+                        .children(appearance.memory_warning.clone().filter(|_| appearance.memory_enabled).map(|w| note(w, t.amber)))
+                        .children(self.settings.memory_error.clone().map(|e| note(e, t.danger)));
+                    let busy = self.settings.memory_busy;
+                    bots = bots.child(
+                        row().child(memory_text).child(
+                            div()
+                                .flex()
+                                .flex_row()
+                                .items_center()
+                                .gap_2()
+                                .children(busy.map(|on| {
+                                    div().flex_shrink_0().whitespace_nowrap().text_size(zpx(11.)).text_color(hex(t.muted)).child(if on { "Turning memory on…" } else { "Turning memory off…" })
+                                }))
+                                .child(
+                                    crate::controls::Switch::new("settings-ai-memory")
+                                        .checked(appearance.memory_enabled)
+                                        .disabled(busy.is_some())
+                                        .small()
+                                        .on_click(cx.listener(|this, _: &bool, _, cx| this.toggle_settings_memory(cx))),
+                                ),
+                        ),
+                    );
+                    let worktrees_text = row_text(
+                        "Worktrees for repository work".into(),
+                        "When a bot works in a git repository, give it its own worktree on a new branch so your checkout stays untouched. Off: it works in the repository folder itself.".into(),
+                    )
+                    .children(self.settings.worktrees_error.clone().map(|e| note(e, t.danger)));
+                    bots = bots.child(
+                        row().child(worktrees_text).child(
+                            crate::controls::Switch::new("settings-worker-worktrees")
+                                .checked(appearance.worker_worktrees)
+                                .small()
+                                .on_click(cx.listener(|this, _: &bool, _, cx| this.toggle_settings_worktrees(cx))),
+                        ),
+                    );
+                }
+                None if caps.classic_settings => bots = bots.child(classic_row("settings-bots-memory-classic".into(), cx)),
+                None => {}
             }
             bots = bots.child(
                 row().child(row_text("About you".into(), "Shared memory (USER.md) that every bot reads. Edit or undo anything.".into())).child(
                     Button::new("settings-about-you")
                         .outline()
-                        .small()
+                        .ts_sm()
                         .icon(icon("user-round"))
                         .label("Open")
                         .on_click(cx.listener(|this, _, _, cx| this.open_memory(MemoryTarget::User, cx))),
@@ -435,7 +537,7 @@ impl NoopApp {
             );
             if let Some(error) = &self.settings.rules_error {
                 rules = rules.child(
-                    div().mt_3().px_3().py_2().rounded(px(theme::RADIUS)).bg(hexa(t.danger_soft)).text_xs().text_color(hex(t.danger)).child(error.clone()),
+                    div().mt_3().px_3().py_2().rounded(zpx(theme::RADIUS)).bg(hexa(t.danger_soft)).text_xs().text_color(hex(t.danger)).child(error.clone()),
                 );
             }
             match &self.settings.rules {
@@ -445,7 +547,7 @@ impl NoopApp {
                 }
                 Some(list) => {
                     let busy = self.settings.busy_rule.is_some();
-                    let mut rows = div().mt_3().flex().flex_col().rounded(px(theme::RADIUS_LG)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised));
+                    let mut rows = div().mt_3().flex().flex_col().rounded(zpx(theme::RADIUS_LG)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised));
                     for (ix, rule) in list.iter().enumerate() {
                         let id = rule.id.clone();
                         rows = rows.child(
@@ -466,12 +568,12 @@ impl NoopApp {
                                         .gap_0p5()
                                         .min_w_0()
                                         .child(div().font_family(crate::MONO_FONT).font_weight(gpui::FontWeight::MEDIUM).overflow_hidden().whitespace_nowrap().text_ellipsis().child(rule.prefix.clone()))
-                                        .child(div().text_size(px(11.)).text_color(hex(t.muted)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(rule_scope(rule))),
+                                        .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(rule_scope(rule))),
                                 )
                                 .child(
                                     Button::new(SharedString::from(format!("settings-rule-remove-{}", rule.id)))
                                         .ghost()
-                                        .small()
+                                        .ts_sm()
                                         .icon(icon("trash"))
                                         .label("Remove")
                                         .disabled(busy)
@@ -494,9 +596,9 @@ impl NoopApp {
             .mb_7()
             .child(
                 div()
-                    .size(px(38.))
+                    .size(zpx(38.))
                     .flex_none()
-                    .rounded(px(8.))
+                    .rounded(zpx(8.))
                     .border_1()
                     .border_color(hex(t.line))
                     .bg(hex(t.bg_raised))
@@ -504,19 +606,19 @@ impl NoopApp {
                     .items_center()
                     .justify_center()
                     .text_color(hex(t.coral))
-                    .child(icon("settings").size(px(20.))),
+                    .child(icon("settings").size(zpx(20.))),
             )
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
-                    .child(div().text_size(px(21.)).font_weight(gpui::FontWeight::SEMIBOLD).child("Settings"))
+                    .child(div().text_size(zpx(21.)).font_weight(gpui::FontWeight::SEMIBOLD).child("Settings"))
                     .child(div().mt_1p5().text_xs().text_color(hex(t.muted)).child("Manage the local agent runtime and updates.")),
             )
             .child(
                 Button::new("settings-back")
                     .outline()
-                    .small()
+                    .ts_sm()
                     .label("Back to agent")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.sidebar_ui.page = Page::Chat;
@@ -532,7 +634,7 @@ impl NoopApp {
             .h_full()
             .overflow_y_scroll()
             .bg(hex(t.bg_canvas))
-            .child(div().w_full().max_w(px(860.)).mx_auto().px_10().pt_9().pb_16().child(header).child(div().flex().flex_col().gap_3p5().children(sections)))
+            .child(div().w_full().max_w(zpx(860.)).mx_auto().px_10().pt_9().pb_16().child(header).child(div().flex().flex_col().gap_3p5().children(sections)))
             .into_any_element()
     }
 

@@ -5,6 +5,8 @@
 //! Header values and secret env values typed here go only into the call's arguments: never logged.
 //! Change notices (`announceMcpChange`) are toasts next to the agents' notices.
 
+use crate::theme::zpx;
+use crate::controls::Switch;
 use std::collections::HashMap;
 
 use gpui::{
@@ -17,7 +19,6 @@ use gpui_component::{
     checkbox::Checkbox,
     input::{Input, InputEvent, InputState, Textarea, TextareaState},
     menu::{DropdownMenu as _, PopupMenuItem},
-    switch::Switch,
 };
 use noop_client::protocol::Warning;
 use serde_json::{Value, json};
@@ -1064,7 +1065,7 @@ impl NoopApp {
                 .mt_3p5()
                 .px_3()
                 .py_2()
-                .rounded(px(theme::RADIUS))
+                .rounded(zpx(theme::RADIUS))
                 .bg(hexa(t.danger_soft))
                 .flex()
                 .flex_row()
@@ -1123,9 +1124,9 @@ impl NoopApp {
         let status = model::server_status(server, ui.problems.get(&server.id));
         let pending = ui.sign_pending.as_ref() == Some(&server.id);
         let id = server.id.clone();
-        let mut right = div().flex().flex_row().items_center().justify_end().gap_2().w(px(176.)).h(px(28.));
+        let mut right = div().flex().flex_row().items_center().justify_end().gap_2().w(zpx(176.)).h(zpx(28.));
         if pending {
-            right = right.child(div().text_size(px(11.)).text_color(hex(t.muted)).whitespace_nowrap().child("Finish in your browser"));
+            right = right.child(div().text_size(zpx(11.)).text_color(hex(t.muted)).whitespace_nowrap().child("Finish in your browser"));
         } else {
             right = right.children(status_text(t, &status));
             if status == ServerStatus::NeedsSignIn {
@@ -1154,8 +1155,8 @@ impl NoopApp {
                     .cursor_pointer()
                     .on_click(cx.listener(move |this, _, window, cx| this.open_connector(id.clone(), window, cx)))
                     .child(truncate(div().text_xs().font_weight(gpui::FontWeight::MEDIUM).child(server.name.clone())))
-                    .child(truncate(div().font_family(crate::MONO_FONT).text_size(px(11.)).text_color(hex(t.muted)).child(model::server_address(server))))
-                    .child(truncate(div().text_size(px(11.)).text_color(hex(t.muted)).child(model::audience_summary(server, agents, workspaces)))),
+                    .child(truncate(div().font_family(crate::MONO_FONT).text_size(zpx(11.)).text_color(hex(t.muted)).child(model::server_address(server))))
+                    .child(truncate(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(model::audience_summary(server, agents, workspaces)))),
             )
             .child(right)
             .into_any_element()
@@ -1182,12 +1183,12 @@ impl NoopApp {
         });
         let mut children = Vec::new();
         if let Some(error) = &ui.discovery_error {
-            children.push(div().py_2().text_size(px(11.)).text_color(hex(t.danger)).child(error.clone()).into_any_element());
+            children.push(div().py_2().text_size(zpx(11.)).text_color(hex(t.danger)).child(error.clone()).into_any_element());
         }
         if let Some((key, text)) = &ui.row_error
             && key == "*"
         {
-            children.push(div().py_2().text_size(px(11.)).text_color(hex(t.danger)).child(text.clone()).into_any_element());
+            children.push(div().py_2().text_size(zpx(11.)).text_color(hex(t.danger)).child(text.clone()).into_any_element());
         }
         for (ix, row) in rows.iter().enumerate() {
             let harnesses: Vec<String> = row.harnesses.iter().map(|h| model::agent_name(h, agents, &catalog)).collect();
@@ -1206,9 +1207,9 @@ impl NoopApp {
                     .into_any_element()
             } else {
                 div()
-                    .max_w(px(208.))
+                    .max_w(zpx(208.))
                     .text_right()
-                    .text_size(px(11.))
+                    .text_size(zpx(11.))
                     .text_color(hex(t.muted))
                     .child(row.blockers.iter().map(|b| model::blocker_text(b)).collect::<Vec<_>>().join(" · "))
                     .into_any_element()
@@ -1256,15 +1257,15 @@ impl NoopApp {
                                 .flex_col()
                                 .gap_0p5()
                                 .child(truncate(div().text_xs().font_weight(gpui::FontWeight::MEDIUM).child(row.name.clone())))
-                                .child(truncate(div().font_family(crate::MONO_FONT).text_size(px(11.)).text_color(hex(t.muted)).child(row.transport_summary.clone())))
-                                .child(truncate(div().text_size(px(11.)).text_color(hex(t.muted)).child(model::join_names(&harnesses)))),
+                                .child(truncate(div().font_family(crate::MONO_FONT).text_size(zpx(11.)).text_color(hex(t.muted)).child(row.transport_summary.clone())))
+                                .child(truncate(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(model::join_names(&harnesses)))),
                         )
                         .child(div().flex().flex_row().items_center().gap_1p5().child(action).child(more)),
                 );
             if let Some((k, text)) = &ui.row_error
                 && *k == row.key
             {
-                item = item.child(div().mt_1().text_size(px(11.)).text_color(hex(t.danger)).child(text.clone()));
+                item = item.child(div().mt_1().text_size(zpx(11.)).text_color(hex(t.danger)).child(text.clone()));
             }
             children.push(item.into_any_element());
         }
@@ -1331,10 +1332,10 @@ impl NoopApp {
                 .flex()
                 .flex_col()
                 .gap_1()
-                .child(div().max_w(px(384.)).child(Input::new(&page.name).disabled(page.name_saving)))
+                .child(div().max_w(zpx(384.)).child(Input::new(&page.name).disabled(page.name_saving)))
                 .children(field_error(t, page.name_error.clone())),
         );
-        out = out.child(truncate(div().font_family(crate::MONO_FONT).text_size(px(11.)).text_color(hex(t.muted)).child(model::server_address(&server))));
+        out = out.child(truncate(div().font_family(crate::MONO_FONT).text_size(zpx(11.)).text_color(hex(t.muted)).child(model::server_address(&server))));
         if signs_in {
             out = out.child(self.render_sign_in_block(t, &server, problem, cx));
         }
@@ -1348,7 +1349,7 @@ impl NoopApp {
         let page = self.settings.connectors.page.as_ref().unwrap();
         let mut agents_block = block(t, "Agents");
         if agents.is_empty() {
-            agents_block = agents_block.child(div().text_size(px(11.)).text_color(hex(t.muted)).child("No agents are installed on this computer yet."));
+            agents_block = agents_block.child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child("No agents are installed on this computer yet."));
         } else {
             let mut list = div().flex().flex_col().gap_2();
             for agent in &agents {
@@ -1409,7 +1410,7 @@ impl NoopApp {
                                     .flex_col()
                                     .gap_1()
                                     .child(div().text_xs().font_weight(gpui::FontWeight::MEDIUM).child("Share one process across agents"))
-                                    .child(div().text_size(px(11.)).text_color(hex(t.muted)).child("Noop runs the command once and every agent connects to it, instead of each agent starting its own copy. The shared copy runs outside your workspaces and keeps one state for all agents, so leave this off for connectors that work on the current folder.")),
+                                    .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child("Noop runs the command once and every agent connects to it, instead of each agent starting its own copy. The shared copy runs outside your workspaces and keeps one state for all agents, so leave this off for connectors that work on the current folder.")),
                             )
                             .child(
                                 Switch::new("mcp-shared-process")
@@ -1468,7 +1469,7 @@ impl NoopApp {
         block(t, "Sign-in")
             .child(
                 div()
-                    .min_h(px(28.))
+                    .min_h(zpx(28.))
                     .flex()
                     .flex_row()
                     .flex_wrap()
@@ -1495,9 +1496,9 @@ impl NoopApp {
         }
         // `SaveLine`: one reserved line for "Saving…" or the error.
         let line = match (&page.error, page.busy) {
-            (Some(error), _) => div().min_h(px(16.)).text_size(px(11.)).text_color(hex(t.danger)).child(error.clone()),
-            (None, true) => div().min_h(px(16.)).text_size(px(11.)).text_color(hex(t.muted)).child("Saving…"),
-            (None, false) => div().min_h(px(16.)),
+            (Some(error), _) => div().min_h(zpx(16.)).text_size(zpx(11.)).text_color(hex(t.danger)).child(error.clone()),
+            (None, true) => div().min_h(zpx(16.)).text_size(zpx(11.)).text_color(hex(t.muted)).child("Saving…"),
+            (None, false) => div().min_h(zpx(16.)),
         };
         b.child(line).into_any_element()
     }
@@ -1506,19 +1507,19 @@ impl NoopApp {
     fn render_kv_editor(&self, t: &Tokens, label: &'static str, editor: &KvEditor, block: Block, disabled: bool, cx: &mut Context<Self>) -> AnyElement {
         let env = !editor.header;
         let tag = if block == Block::Page { "page" } else { "add" };
-        let mut out = div().flex().flex_col().gap_1p5().child(div().mb_1p5().text_size(px(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child(label));
+        let mut out = div().flex().flex_col().gap_1p5().child(div().mb_1p5().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child(label));
         for (ix, row) in editor.rows.iter().enumerate() {
             let value: AnyElement = if row.saved {
                 div()
                     .flex_1()
-                    .h(px(32.))
+                    .h(zpx(32.))
                     .flex()
                     .flex_row()
                     .items_center()
                     .justify_between()
                     .gap_2()
                     .px_2p5()
-                    .rounded(px(theme::RADIUS))
+                    .rounded(zpx(theme::RADIUS))
                     .border_1()
                     .border_color(hex(t.line))
                     .text_xs()
@@ -1539,7 +1540,7 @@ impl NoopApp {
                         .flex_row()
                         .items_center()
                         .gap_1p5()
-                        .text_size(px(11.))
+                        .text_size(zpx(11.))
                         .text_color(hex(t.muted))
                         .child(
                             Switch::new(SharedString::from(format!("kv-secret-{tag}-{ix}")))
@@ -1596,8 +1597,8 @@ impl NoopApp {
                             .flex_col()
                             .gap_1p5()
                             .child(field_label(&t, "Custom connector"))
-                            .child(Textarea::new(&add.paste).font_family(crate::MONO_FONT).h(px(96.)))
-                            .child(div().min_h(px(16.)).text_size(px(11.)).text_color(hex(t.danger)).children(add.paste_error.clone()))
+                            .child(Textarea::new(&add.paste).font_family(crate::MONO_FONT).h(zpx(96.)))
+                            .child(div().min_h(zpx(16.)).text_size(zpx(11.)).text_color(hex(t.danger)).children(add.paste_error.clone()))
                             .child(div().flex().flex_row().justify_end().child(cont)),
                     )
                     .into_any_element()
@@ -1650,7 +1651,7 @@ impl NoopApp {
                                     .flex_col()
                                     .min_w_0()
                                     .child(div().font_weight(gpui::FontWeight::MEDIUM).child(candidate.name.clone()))
-                                    .child(truncate(div().font_family(crate::MONO_FONT).text_size(px(11.)).text_color(hex(t.muted)).child(model::candidate_address(candidate)))),
+                                    .child(truncate(div().font_family(crate::MONO_FONT).text_size(zpx(11.)).text_color(hex(t.muted)).child(model::candidate_address(candidate)))),
                             ),
                     );
                 }
@@ -1669,7 +1670,7 @@ impl NoopApp {
                     .flex_col()
                     .gap_3()
                     .child(list)
-                    .children(add.error.clone().map(|e| div().text_size(px(11.)).text_color(hex(t.danger)).child(e)))
+                    .children(add.error.clone().map(|e| div().text_size(zpx(11.)).text_color(hex(t.danger)).child(e)))
                     .child(div().flex().flex_row().justify_between().gap_2().child(back_button("mcp-choose-back", busy, cx)).child(submit))
                     .into_any_element()
             }
@@ -1682,7 +1683,7 @@ impl NoopApp {
                         .items_center()
                         .justify_between()
                         .gap_3()
-                        .child(div().flex().flex_row().items_center().gap_2().text_xs().child(icon("loader-circle").size(px(14.))).child("Finish in your browser"))
+                        .child(div().flex().flex_row().items_center().gap_2().text_xs().child(icon("loader-circle").size(zpx(14.))).child("Finish in your browser"))
                         .child(Button::new("mcp-add-sign-in-cancel").outline().small().label("Cancel").on_click(cx.listener(|this, _, _, cx| this.cancel_mcp_sign_in(cx))))
                         .into_any_element()
                 } else {
@@ -1727,8 +1728,8 @@ impl NoopApp {
                     .child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child("Add a connector"))
                     .child(Button::new("mcp-add-close").ghost().xsmall().icon(icon("close")).disabled(busy).on_click(cx.listener(|this, _, _, cx| this.close_add_connector(cx)))),
             )
-            .child(div().id("mcp-add-scroll").pt_4().max_h(px(620.)).overflow_y_scroll().child(content));
-        Some(crate::sidebar_view::modal(&t, px(560.), body))
+            .child(div().id("mcp-add-scroll").pt_4().max_h(zpx(620.)).overflow_y_scroll().child(content));
+        Some(crate::sidebar_view::modal(&t, zpx(560.), body))
     }
 }
 
@@ -1751,7 +1752,7 @@ fn group(t: &Tokens, title: &'static str, action: Option<AnyElement>, children: 
         .py_3()
         .border_b_1()
         .border_color(hex(t.line_soft))
-        .child(div().min_h(px(28.)).flex().flex_row().items_center().justify_between().gap_2().child(div().text_xs().font_weight(gpui::FontWeight::SEMIBOLD).child(title)).children(action))
+        .child(div().min_h(zpx(28.)).flex().flex_row().items_center().justify_between().gap_2().child(div().text_xs().font_weight(gpui::FontWeight::SEMIBOLD).child(title)).children(action))
         .child(div().mt_1().flex().flex_col().children(children))
         .into_any_element()
 }
@@ -1763,7 +1764,7 @@ fn block(t: &Tokens, title: &'static str) -> gpui::Div {
         .flex_col()
         .gap_2p5()
         .p_3p5()
-        .rounded(px(theme::RADIUS_LG))
+        .rounded(zpx(theme::RADIUS_LG))
         .border_1()
         .border_color(hex(t.line))
         .bg(hex(t.bg_raised))
@@ -1771,7 +1772,7 @@ fn block(t: &Tokens, title: &'static str) -> gpui::Div {
 }
 
 fn field_label(t: &Tokens, text: &'static str) -> gpui::Div {
-    div().text_size(px(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child(text)
+    div().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child(text)
 }
 
 fn labeled(t: &Tokens, label: &'static str, field: impl IntoElement) -> gpui::Div {
@@ -1780,7 +1781,7 @@ fn labeled(t: &Tokens, label: &'static str, field: impl IntoElement) -> gpui::Di
 
 /// `FieldError`: nothing when empty.
 fn field_error(t: &Tokens, text: Option<String>) -> Option<gpui::Div> {
-    text.filter(|s| !s.is_empty()).map(|text| div().text_size(px(11.)).text_color(hex(t.danger)).child(text))
+    text.filter(|s| !s.is_empty()).map(|text| div().text_size(zpx(11.)).text_color(hex(t.danger)).child(text))
 }
 
 /// `Alert` (`destructive` when `danger`).
@@ -1789,7 +1790,7 @@ pub(crate) fn alert(t: &Tokens, danger: bool, text: String) -> gpui::Div {
         .mt_3p5()
         .px_3()
         .py_2()
-        .rounded(px(theme::RADIUS))
+        .rounded(zpx(theme::RADIUS))
         .text_xs()
         .when(danger, |d| d.bg(hexa(t.danger_soft)).text_color(hex(t.danger)))
         .when(!danger, |d| d.border_1().border_color(hex(t.line)).bg(hex(t.bg_raised)))
@@ -1805,7 +1806,7 @@ fn status_text(t: &Tokens, status: &ServerStatus) -> Option<AnyElement> {
         ServerStatus::CommandNotFound | ServerStatus::Unreachable(_) => hex(t.danger),
         _ => hex(t.muted).opacity(0.5),
     };
-    let mut el = div().id("mcp-status").flex().flex_row().items_center().gap_1p5().whitespace_nowrap().text_size(px(11.)).text_color(hex(t.muted)).child(div().size(px(6.)).flex_none().rounded_full().bg(dot)).child(text);
+    let mut el = div().id("mcp-status").flex().flex_row().items_center().gap_1p5().whitespace_nowrap().text_size(zpx(11.)).text_color(hex(t.muted)).child(div().size(zpx(6.)).flex_none().rounded_full().bg(dot)).child(text);
     if let ServerStatus::Unreachable(Some(detail)) = status {
         let detail = detail.clone();
         el = el.tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(detail.clone()).build(window, cx));

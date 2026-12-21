@@ -39,15 +39,23 @@ export class NativeUiLauncher {
     return this.#child !== null
   }
 
-  /** Starts the native client on `socket`; an error string when the binary is missing. */
-  start(socket: string): { ok: true } | { ok: false; error: string } {
+  /**
+   * Starts the native client on `socket`, opening `thread` first when given; an error string when
+   * the binary is missing.
+   */
+  start(socket: string, thread?: string): { ok: true } | { ok: false; error: string } {
     if (this.#child) return { ok: true }
     const bin = this.deps.bin()
     if (!this.deps.exists(bin)) {
       return { ok: false, error: 'Native UI binary not found. See native/README.md.' }
     }
     const desktopSocket = this.deps.bridge?.start()
-    const args = ['--socket', socket, ...(desktopSocket ? ['--desktop-socket', desktopSocket] : [])]
+    const args = [
+      '--socket',
+      socket,
+      ...(desktopSocket ? ['--desktop-socket', desktopSocket] : []),
+      ...(thread ? ['--thread', thread] : []),
+    ]
     const child = this.deps.spawn(bin, args)
     this.#child = child
     const finish = (exit: NativeUiExit) => {

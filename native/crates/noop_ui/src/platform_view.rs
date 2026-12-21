@@ -5,16 +5,16 @@
 //! arrive as the same main → renderer events. API keys typed here go only into the call's
 //! arguments: never logged.
 
+use crate::theme::zpx;
+use crate::controls::Switch;
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Subscription, Task, Window, div, prelude::FluentBuilder as _, px,
-};
+    StatefulInteractiveElement as _, Styled as _, Subscription, Task, Window, div, prelude::FluentBuilder as _, };
 use gpui_component::{
     Disableable as _, Sizable as _,
     button::{Button, ButtonVariants as _},
     input::{Input, InputEvent, InputState},
     menu::{DropdownMenu as _, PopupMenuItem},
-    switch::Switch,
 };
 use serde_json::{Value, json};
 
@@ -376,7 +376,7 @@ impl NoopApp {
         let select = Button::new("desktop-driver-preference")
             .outline()
             .small()
-            .w(px(160.))
+            .w(zpx(160.))
             .label(current)
             .dropdown_caret(true)
             .disabled(disabled)
@@ -395,8 +395,8 @@ impl NoopApp {
             .items_end()
             .gap_1p5()
             .child(div().flex().flex_row().items_center().gap_2p5().child(div().text_xs().font_weight(gpui::FontWeight::MEDIUM).child("Default coordinator driver")).child(select))
-            .child(div().max_w(px(320.)).text_size(px(11.)).text_color(hex(t.muted)).child(model::driver_state_text(false, preference)))
-            .when_some(ui.driver_error.clone(), |d, error| d.child(div().text_size(px(11.)).text_color(hex(t.danger)).child(error)));
+            .child(div().max_w(zpx(320.)).text_size(zpx(11.)).text_color(hex(t.muted)).child(model::driver_state_text(false, preference)))
+            .when_some(ui.driver_error.clone(), |d, error| d.child(div().text_size(zpx(11.)).text_color(hex(t.danger)).child(error)));
         vec![
             div()
                 .flex()
@@ -431,7 +431,7 @@ impl NoopApp {
             }
         }
         if let Some(error) = &ui.models_error {
-            out.push(div().pt_2().text_size(px(11.)).text_color(hex(t.danger)).child(error.clone()).into_any_element());
+            out.push(div().pt_2().text_size(zpx(11.)).text_color(hex(t.danger)).child(error.clone()).into_any_element());
         }
         out
     }
@@ -459,7 +459,7 @@ impl NoopApp {
             .flex_row()
             .gap_0p5()
             .p_0p5()
-            .rounded(px(theme::RADIUS))
+            .rounded(zpx(theme::RADIUS))
             .bg(hex(t.bg_hover))
             .child(toggle(t, "desktop-agents-installed", !show_all).child(format!("Installed ({installed})")).on_click(cx.listener(|this, _, _, cx| {
                 this.settings.platform.show_all = false;
@@ -470,7 +470,7 @@ impl NoopApp {
                 cx.notify();
             })));
         let visible = model::visible_agents(&snapshot, !show_all, &query);
-        let mut list = div().id("desktop-local-agents-list").mt_3().max_h(px(400.)).overflow_y_scroll().rounded(px(8.)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised));
+        let mut list = div().id("desktop-local-agents-list").mt_3().max_h(zpx(400.)).overflow_y_scroll().rounded(zpx(8.)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised));
         if visible.is_empty() {
             list = list.child(div().px_4().py_6().text_center().text_xs().text_color(hex(t.muted)).child("No coding agents match your filter."));
         }
@@ -486,7 +486,7 @@ impl NoopApp {
             description,
             Some(scan.into_any_element()),
         )
-        .child(div().mt_3p5().flex().flex_row().flex_wrap().items_center().gap_2().child(div().flex_1().min_w(px(224.)).child(Input::new(&query_input).small())).child(filter))
+        .child(div().mt_3p5().flex().flex_row().flex_wrap().items_center().gap_2().child(div().flex_1().min_w(zpx(224.)).child(Input::new(&query_input).small())).child(filter))
         .child(list)
         .relative()
         .children(probe)
@@ -503,9 +503,9 @@ impl NoopApp {
             Dot::Destructive => hex(t.danger),
             Dot::Faint => hex(t.muted).opacity(0.5),
         };
-        let mut status = div().mt_1().flex().flex_row().items_center().gap_2().min_w_0().text_size(px(11.)).text_color(hex(t.muted)).child(div().size(px(6.)).flex_none().rounded_full().bg(dot_color));
+        let mut status = div().mt_1().flex().flex_row().items_center().gap_2().min_w_0().text_size(zpx(11.)).text_color(hex(t.muted)).child(div().size(zpx(6.)).flex_none().rounded_full().bg(dot_color));
         if checking {
-            status = status.child(crate::assets::spin(icon("loader-circle").size(px(12.)), SharedString::from(format!("agent-checking-{}", agent.id))));
+            status = status.child(crate::assets::spin(icon("loader-circle").size(zpx(12.)), SharedString::from(format!("agent-checking-{}", agent.id))));
         }
         // `title={agent.readiness?.reason}`: the full reason on hover.
         let reason = agent.readiness.as_ref().and_then(|r| r.reason.clone());
@@ -522,10 +522,10 @@ impl NoopApp {
         let mut body = div()
             .flex_1()
             .min_w_0()
-            .child(div().text_size(px(13.)).font_weight(gpui::FontWeight::SEMIBOLD).overflow_hidden().whitespace_nowrap().text_ellipsis().child(agent.name.clone()))
+            .child(div().text_size(zpx(13.)).font_weight(gpui::FontWeight::SEMIBOLD).overflow_hidden().whitespace_nowrap().text_ellipsis().child(agent.name.clone()))
             .child(status);
         if let Some(note) = model::models_error_note(agent) {
-            body = body.child(div().mt_1().overflow_hidden().whitespace_nowrap().text_ellipsis().text_size(px(11.)).text_color(hex(t.muted)).child(note));
+            body = body.child(div().mt_1().overflow_hidden().whitespace_nowrap().text_ellipsis().text_size(zpx(11.)).text_color(hex(t.muted)).child(note));
         }
         if let Some(notice) = model::readiness_notice(agent) {
             body = body.child(self.render_readiness_notice(t, agent, notice, cx));
@@ -543,7 +543,7 @@ impl NoopApp {
         div()
             .id(SharedString::from(format!("{}-{}", if onboarding.is_some() { "desktop-onboarding-agent" } else { "desktop-local-agent" }, agent.id)))
             .when(tinted, |d| d.bg(hex(t.coral).opacity(0.08)))
-            .min_h(px(52.))
+            .min_h(zpx(52.))
             .flex()
             .flex_row()
             .items_center()
@@ -570,9 +570,9 @@ impl NoopApp {
                         .flex_row()
                         .items_center()
                         .gap_1p5()
-                        .text_size(px(11.))
+                        .text_size(zpx(11.))
                         .text_color(hex(t.muted))
-                        .child(crate::assets::spin(icon("loader-circle").size(px(12.)), SharedString::from(format!("agent-signing-in-{id}"))))
+                        .child(crate::assets::spin(icon("loader-circle").size(zpx(12.)), SharedString::from(format!("agent-signing-in-{id}"))))
                         .child("Complete sign-in in your browser…"),
                 )
                 .child(Button::new(SharedString::from(format!("agent-cancel-sign-in-{id}"))).ghost().xsmall().label("Cancel").on_click(cx.listener(move |this, _, _, cx| {
@@ -655,7 +655,7 @@ impl NoopApp {
                     .child(Button::new("agent-api-key-cancel").ghost().small().label("Cancel").disabled(saving).on_click(cx.listener(|this, _, window, cx| this.close_key_dialog(window, cx))))
                     .child(save),
             );
-        Some(crate::sidebar_view::modal(&t, px(440.), body))
+        Some(crate::sidebar_view::modal(&t, zpx(440.), body))
     }
 }
 
@@ -666,7 +666,7 @@ fn row_text(t: &Tokens, title: String, body: String) -> gpui::Div {
         .gap_1()
         .min_w_0()
         .child(div().text_xs().font_weight(gpui::FontWeight::MEDIUM).child(title))
-        .child(div().text_size(px(11.)).text_color(hex(t.muted)).child(body))
+        .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(body))
 }
 
 /// `SettingRow` with a `Label` and its control.
@@ -683,7 +683,7 @@ fn select(id: String, items: Vec<(String, String)>, current: Option<&str>, disab
     Button::new(SharedString::from(id))
         .outline()
         .small()
-        .w(px(224.))
+        .w(zpx(224.))
         .label(label)
         .dropdown_caret(true)
         .disabled(disabled)
@@ -706,7 +706,7 @@ fn toggle(t: &Tokens, id: &'static str, on: bool) -> gpui::Stateful<gpui::Div> {
         .id(id)
         .px_2p5()
         .py_1()
-        .rounded(px(theme::RADIUS))
+        .rounded(zpx(theme::RADIUS))
         .text_xs()
         .cursor_pointer()
         .when(on, |d| d.bg(hex(t.bg_raised)).border_1().border_color(hex(t.line)).font_weight(gpui::FontWeight::MEDIUM))

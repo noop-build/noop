@@ -4,6 +4,7 @@
 //! hand off, refresh recap, close, reveal). The Browser tab is Electron's `<webview>`: it
 //! only offers "Open in classic UI".
 
+use crate::theme::zpx;
 use std::{cell::Cell, collections::{HashMap, HashSet}, rc::Rc};
 
 use gpui::{
@@ -201,22 +202,42 @@ impl NoopApp {
         self.caps().canvas && self.sidebar_ui.page == Page::Chat && self.right_ui.open
     }
 
-    /// `resolveDesktopSidebarLayout` of the drag (or stored) widths and the window width.
-    pub(crate) fn sidebar_layout(&self, window: &Window) -> resize::SidebarLayout {
+    /// `resolveDesktopSidebarLayout` of the drag (or stored) widths and the window width, in CSS
+    /// px as TS has them (the window width at Desktop's zoom); draw them with `zpx`.
+    pub(crate) fn sidebar_layout_css(&self, window: &Window) -> resize::SidebarLayout {
         let width = self.right_ui.draft.unwrap_or(self.right_ui.width);
         let left = self.right_ui.left_draft.unwrap_or(self.right_ui.left_width);
-        resize::resolve_desktop_sidebar_layout(left, width, self.right_visible(), f32::from(window.viewport_size().width) as f64)
+        let viewport = css_width(window);
+        let mut layout = resize::resolve_desktop_sidebar_layout(left, width, self.right_visible(), viewport);
+        // `RightSidebar`'s `clampSidebarWidth`: at most `max(260, min(920, innerWidth - 580))`.
+        let max = resize::MIN_RIGHT_SIDEBAR_WIDTH.max(resize::MAX_RIGHT_SIDEBAR_WIDTH.min(viewport - 580.));
+        layout.right_width = layout.right_width.min(max);
+        layout.right_max_width = layout.right_max_width.min(max);
+        layout
+    }
+
+    /// `sidebar_layout_css` in window points.
+    pub(crate) fn sidebar_layout(&self, window: &Window) -> resize::SidebarLayout {
+        let l = self.sidebar_layout_css(window);
+        let z = theme::ZOOM as f64;
+        resize::SidebarLayout {
+            min_center_width: l.min_center_width * z,
+            left_width: l.left_width * z,
+            right_width: l.right_width * z,
+            left_max_width: l.left_max_width * z,
+            right_max_width: l.right_max_width * z,
+        }
     }
 
     /// The left handle's `onResizeStart`; a double-click goes back to the default width.
     pub(crate) fn start_left_resize(&mut self, x: Pixels, double: bool, window: &Window, cx: &mut Context<Self>) {
-        let layout = self.sidebar_layout(window);
+        let layout = self.sidebar_layout_css(window);
         if double {
             self.commit_left_width(resize::clamp_sidebar_width(resize::DEFAULT_LEFT_SIDEBAR_WIDTH, resize::MIN_LEFT_SIDEBAR_WIDTH, layout.left_max_width), cx);
             return;
         }
         let start = resize::clamp_sidebar_width(layout.left_width, resize::MIN_LEFT_SIDEBAR_WIDTH, layout.left_max_width);
-        self.right_ui.left_resize = Some((f32::from(x), start));
+        self.right_ui.left_resize = Some((f32::from(x) / theme::ZOOM, start));
         self.right_ui.left_draft = Some(start);
         cx.notify();
     }
@@ -227,9 +248,9 @@ impl NoopApp {
 
     /// `onResizeStart`.
     fn start_right_resize(&mut self, x: Pixels, window: &Window, cx: &mut Context<Self>) {
-        let layout = self.sidebar_layout(window);
+        let layout = self.sidebar_layout_css(window);
         let start = resize::clamp_sidebar_width(layout.right_width, resize::MIN_RIGHT_SIDEBAR_WIDTH, layout.right_max_width);
-        self.right_ui.resize = Some((f32::from(x), start));
+        self.right_ui.resize = Some((f32::from(x) / theme::ZOOM, start));
         self.right_ui.draft = Some(start);
         cx.notify();
     }
@@ -237,16 +258,16 @@ impl NoopApp {
     /// `handleMouseMove` (a background pan, or the divider drag).
     fn drag_move(&mut self, position: Point<Pixels>, window: &Window, cx: &mut Context<Self>) {
         if let Some((start_x, start_width)) = self.right_ui.left_resize {
-            let max = self.sidebar_layout(window).left_max_width;
-            let next = resize::compute_next_sidebar_width(f32::from(position.x) as f64, start_x as f64, start_width, 1., resize::MIN_LEFT_SIDEBAR_WIDTH, max);
+            let max = self.sidebar_layout_css(window).left_max_width;
+            let next = resize::compute_next_sidebar_width((f32::from(position.x) / theme::ZOOM) as f64, start_x as f64, start_width, 1., resize::MIN_LEFT_SIDEBAR_WIDTH, max);
             if self.right_ui.left_draft != Some(next) {
                 self.right_ui.left_draft = Some(next);
                 cx.notify();
             }
         } else if let Some((start_x, start_width)) = self.right_ui.resize {
-            let max = self.sidebar_layout(window).right_max_width;
+            let max = self.sidebar_layout_css(window).right_max_width;
             let next = resize::compute_next_sidebar_width(
-                f32::from(position.x) as f64,
+                (f32::from(position.x) / theme::ZOOM) as f64,
                 start_x as f64,
                 start_width,
                 -1.,
@@ -258,8 +279,10 @@ impl NoopApp {
                 cx.notify();
             }
         } else if let Some((start, origin)) = self.right_ui.pan {
+            // Canvas coordinates are CSS px.
             let d = position - start;
-            self.right_ui.transform = Transform { x: origin.x + f32::from(d.x) as f64, y: origin.y + f32::from(d.y) as f64, ..origin };
+            let z = theme::ZOOM as f64;
+            self.right_ui.transform = Transform { x: origin.x + f32::from(d.x) as f64 / z, y: origin.y + f32::from(d.y) as f64 / z, ..origin };
             cx.notify();
         }
     }
@@ -351,7 +374,9 @@ impl NoopApp {
 
     fn viewport_size(&self) -> (f64, f64) {
         // `viewportSizeRef` starts at 340 x 520.
-        self.right_ui.viewport.get().map_or((340., 520.), |b| (f32::from(b.size.width) as f64, f32::from(b.size.height) as f64))
+        // In CSS px, like every Canvas coordinate (the viewport is laid out in window points).
+        let z = theme::ZOOM as f64;
+        self.right_ui.viewport.get().map_or((340., 520.), |b| (f32::from(b.size.width) as f64 / z, f32::from(b.size.height) as f64 / z))
     }
 
     /// `fitView`.
@@ -502,7 +527,7 @@ impl NoopApp {
             Button::new("open-right-sidebar")
                 .ghost()
                 .small()
-                .icon(icon("panel-right-open").size(px(16.)))
+                .icon(icon("panel-right-open").size(zpx(16.)))
                 .tooltip("Open right sidebar")
                 .on_click(cx.listener(|this, _, _, cx| this.set_right_open(true, cx)))
                 .into_any_element()
@@ -511,7 +536,7 @@ impl NoopApp {
 
     /// The right sidebar, on the chat page while open (`rightSidebarVisible`).
     pub(crate) fn render_right_sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let visible = self.caps().canvas && self.sidebar_ui.page == Page::Chat && self.right_ui.open;
+        let visible =self.caps().canvas && self.sidebar_ui.page == Page::Chat && self.right_ui.open;
         if !visible || self.right_ui.tab != Tab::Canvas {
             self.right_ui.mounted = false;
         }
@@ -524,7 +549,7 @@ impl NoopApp {
             self.right_ui.tab = Tab::Canvas;
         }
         let t = theme::active(cx);
-        let layout = self.sidebar_layout(window);
+        let layout = self.sidebar_layout_css(window);
         let width = layout.right_width;
         let is_wide = width >= resize::WIDE_FROM;
         let running = self.sidebar.chats.iter().filter(|c| c.state == "active" || c.open_turn).count();
@@ -533,7 +558,7 @@ impl NoopApp {
             div()
                 .id(id)
                 .relative()
-                .h(px(44.))
+                .h(zpx(44.))
                 .flex_none()
                 .flex()
                 .items_center()
@@ -545,19 +570,21 @@ impl NoopApp {
                 .text_color(if active { hex(t.text) } else { hex(t.muted).opacity(0.75) })
                 .hover(|s| s.text_color(hex(t.text)))
                 .tooltip(tooltip(label))
-                .child(icon(icon_name).size(px(16.)))
+                .child(icon(icon_name).size(zpx(16.)))
                 .when(!(icon_only && !active), |d| d.child(label))
                 .children(badge.map(|b| {
-                    div().rounded_full().px_1p5().font_family(MONO_FONT).text_size(px(10.)).bg(hexa(t.coral_soft)).text_color(hex(t.coral_strong)).child(b)
+                    div().rounded_full().px_1p5().font_family(MONO_FONT).text_size(zpx(10.)).bg(hexa(t.coral_soft)).text_color(hex(t.coral_strong)).child(b)
                 }))
-                .when(active, |d| d.child(div().absolute().left_2().right_2().bottom_0().h(px(2.)).rounded_t(px(2.)).bg(hex(t.text))))
+                .when(active, |d| d.child(div().absolute().left_2().right_2().bottom_0().h(zpx(2.)).rounded_t(zpx(2.)).bg(hex(t.text))))
+                .on_mouse_down(gpui::MouseButton::Left, crate::sidebar_view::take_press)
                 .on_click(cx.listener(move |this, _, _, cx| this.select_right_tab(tab, cx)))
         };
         let canvas_tab = tab_button("right-sidebar-tab-canvas", Tab::Canvas, "Canvas", "workflow", false, (running > 0).then(|| running.to_string()), cx);
         let browser_tab = browser_offered.then(|| tab_button("right-sidebar-tab-browser", Tab::Browser, "Browser", "globe", true, None, cx));
         let top = div()
-            .h(px(44.))
+            .h(zpx(44.))
             .flex_none()
+            .on_mouse_down(gpui::MouseButton::Left, crate::sidebar_view::titlebar_mouse_down)
             .flex()
             .items_center()
             .justify_between()
@@ -574,10 +601,10 @@ impl NoopApp {
                         Button::new("right-sidebar-wide")
                             .ghost()
                             .xsmall()
-                            .icon(icon(if is_wide { "columns-2" } else { "maximize-2" }).size(px(14.)))
+                            .icon(icon(if is_wide { "columns-2" } else { "maximize-2" }).size(zpx(14.)))
                             .tooltip(if is_wide { "Compact width" } else { "Wide Canvas view" })
                             .on_click(cx.listener(move |this, _, window, cx| {
-                                let next = resize::toggle_wide_width(width, f32::from(window.viewport_size().width) as f64);
+                                let next = resize::toggle_wide_width(width, css_width(window));
                                 this.commit_right_width(next, cx);
                             })),
                     )
@@ -585,7 +612,7 @@ impl NoopApp {
                         Button::new("right-sidebar-close")
                             .ghost()
                             .xsmall()
-                            .icon(icon("panel-right-close").size(px(16.)))
+                            .icon(icon("panel-right-close").size(zpx(16.)))
                             .tooltip("Close sidebar")
                             .on_click(cx.listener(|this, _, _, cx| this.set_right_open(false, cx))),
                     ),
@@ -600,16 +627,16 @@ impl NoopApp {
             .group(RESIZE_GROUP)
             .absolute()
             .top_0()
-            .left(px(-3.5))
-            .w(px(7.))
+            .left(zpx(-3.5))
+            .w(zpx(7.))
             .h_full()
             .cursor_col_resize()
             .child(
                 div()
                     .absolute()
                     .top_0()
-                    .left(px(2.5))
-                    .w(px(2.))
+                    .left(zpx(2.5))
+                    .w(zpx(2.))
                     .h_full()
                     .when(resizing, |d| d.bg(hex(t.coral)))
                     .when(!resizing, |d| d.group_hover(RESIZE_GROUP, |s| s.bg(hex(t.coral).opacity(0.6)))),
@@ -618,7 +645,7 @@ impl NoopApp {
                 cx.stop_propagation();
                 if e.click_count >= 2 {
                     // Double-click: back to the default width.
-                    let max = this.sidebar_layout(window).right_max_width;
+                    let max = this.sidebar_layout_css(window).right_max_width;
                     this.commit_right_width(resize::clamp_sidebar_width(resize::DEFAULT_RIGHT_SIDEBAR_WIDTH, resize::MIN_RIGHT_SIDEBAR_WIDTH, max), cx);
                     return;
                 }
@@ -628,7 +655,7 @@ impl NoopApp {
             div()
                 .id("right-sidebar")
                 .relative()
-                .w(px(width as f32))
+                .w(zpx(width as f32))
                 .h_full()
                 .flex_none()
                 .flex()
@@ -738,7 +765,7 @@ impl NoopApp {
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(px(2.))
+                .rounded(zpx(2.))
                 .font_weight(gpui::FontWeight::MEDIUM)
                 .cursor_pointer()
                 .when(active, |d| d.bg(hex(t.bg_raised)).text_color(hex(t.text)).shadow_xs())
@@ -747,13 +774,13 @@ impl NoopApp {
                 .on_click(cx.listener(move |this, _, _, cx| this.set_canvas_scope(current, cx)))
         };
         let scope = div()
-            .h(px(24.))
+            .h(zpx(24.))
             .p_0p5()
             .flex()
             .gap_0p5()
-            .rounded(px(theme::RADIUS))
+            .rounded(zpx(theme::RADIUS))
             .bg(hex(t.bg_hover))
-            .text_size(px(11.))
+            .text_size(zpx(11.))
             .child(scope_tab("canvas-scope-all", format!("All ({bot_count})"), false, cx))
             .child(scope_tab("canvas-scope-current", "Current".into(), true, cx));
         let has_filter = !self.right_ui.filter_query.is_empty();
@@ -787,7 +814,7 @@ impl NoopApp {
                                         .bg(hexa(t.coral_soft))
                                         .px_2()
                                         .py_0p5()
-                                        .text_size(px(10.))
+                                        .text_size(zpx(10.))
                                         .font_weight(gpui::FontWeight::MEDIUM)
                                         .text_color(hex(t.coral_strong))
                                         .child(format!("{total_running} running")),
@@ -816,7 +843,7 @@ impl NoopApp {
                             Button::new("canvas-filter-clear")
                                 .ghost()
                                 .xsmall()
-                                .icon(icon("close").size(px(12.)))
+                                .icon(icon("close").size(zpx(12.)))
                                 .tooltip("Clear canvas filter")
                                 .on_click(cx.listener(|this, _, window, cx| this.clear_canvas_filter(window, cx))),
                         )
@@ -852,19 +879,20 @@ impl NoopApp {
                 // `radial-gradient(... 1px ...)`, tile `max(12, 20 * scale)` at (x, y).
                 let tile = 12f64.max(20. * s);
                 let (ox, oy) = (transform.x.rem_euclid(tile), transform.y.rem_euclid(tile));
-                let (w, h) = (f32::from(bounds.size.width) as f64, f32::from(bounds.size.height) as f64);
+                let z = theme::ZOOM as f64;
+                let (w, h) = (f32::from(bounds.size.width) as f64 / z, f32::from(bounds.size.height) as f64 / z);
                 let mut y = oy - tile;
                 while y < h {
                     let mut x = ox - tile;
                     while x < w {
-                        let c = point(bounds.origin.x + px((x + tile / 2. - 1.) as f32), bounds.origin.y + px((y + tile / 2. - 1.) as f32));
-                        window.paint_quad(fill(Bounds::new(c, size(px(2.), px(2.))), dot).corner_radii(px(1.)));
+                        let c = point(bounds.origin.x + zpx((x + tile / 2. - 1.) as f32), bounds.origin.y + zpx((y + tile / 2. - 1.) as f32));
+                        window.paint_quad(fill(Bounds::new(c, size(zpx(2.), zpx(2.))), dot).corner_radii(px(1.)));
                         x += tile;
                     }
                     y += tile;
                 }
                 let at = |x: f64, y: f64| {
-                    point(bounds.origin.x + px((transform.x + x * s) as f32), bounds.origin.y + px((transform.y + y * s) as f32))
+                    point(bounds.origin.x + zpx((transform.x + x * s) as f32), bounds.origin.y + zpx((transform.y + y * s) as f32))
                 };
                 for edge in &paint_layout.edges {
                     // Off-screen edges are not drawn (the curve stays inside its end points' box).
@@ -877,9 +905,9 @@ impl NoopApp {
                     let lit = highlighted.contains(&edge.id);
                     let color = if lit { coral } else if edge.kind == EdgeKind::HandoffChild { coral_soft_line } else { line_strong };
                     let mid = (edge.source_y + edge.target_y) / 2.;
-                    let mut path = PathBuilder::stroke(px(((if lit { 2.2 } else { 1.6 }) * s) as f32));
+                    let mut path = PathBuilder::stroke(zpx(((if lit { 2.2 } else { 1.6 }) * s) as f32));
                     if edge.kind == EdgeKind::ForkChild {
-                        path = path.dash_array(&[px((5. * s) as f32), px((3. * s) as f32)]);
+                        path = path.dash_array(&[zpx((5. * s) as f32), zpx((3. * s) as f32)]);
                     }
                     path.move_to(at(edge.source_x, edge.source_y));
                     path.cubic_bezier_to(at(edge.target_x, edge.target_y), at(edge.source_x, mid), at(edge.target_x, mid));
@@ -888,7 +916,7 @@ impl NoopApp {
                     }
                     let r = (2.8 * s) as f32;
                     let end = at(edge.target_x, edge.target_y);
-                    window.paint_quad(fill(Bounds::new(point(end.x - px(r), end.y - px(r)), size(px(2. * r), px(2. * r))), color).corner_radii(px(r)));
+                    window.paint_quad(fill(Bounds::new(point(end.x - zpx(r), end.y - zpx(r)), size(zpx(2. * r), zpx(2. * r))), color).corner_radii(zpx(r)));
                 }
             },
         )
@@ -905,7 +933,7 @@ impl NoopApp {
             let (w, h) = (p.width * s, p.height * s);
             // Off-screen cards are not built.
             if let Some(v) = view {
-                let (vw, vh) = (f32::from(v.size.width) as f64, f32::from(v.size.height) as f64);
+                let (vw, vh) = (f32::from(v.size.width) as f64 / theme::ZOOM as f64, f32::from(v.size.height) as f64 / theme::ZOOM as f64);
                 if x > vw || y > vh || x + w < 0. || y + h < 0. {
                     continue;
                 }
@@ -924,10 +952,10 @@ impl NoopApp {
             cards.push(
                 div()
                     .absolute()
-                    .left(px(x as f32))
-                    .top(px(y as f32))
-                    .w(px(w as f32))
-                    .h(px(h as f32))
+                    .left(zpx(x as f32))
+                    .top(zpx(y as f32))
+                    .w(zpx(w as f32))
+                    .h(zpx(h as f32))
                     .child(card)
                     .into_any_element(),
             );
@@ -939,20 +967,20 @@ impl NoopApp {
             .items_center()
             .gap_0p5()
             .p_0p5()
-            .rounded(px(8.))
+            .rounded(zpx(8.))
             .border_1()
             .border_color(hex(t.line))
             .bg(hex(t.bg_raised).opacity(0.95))
             .shadow_md()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(Button::new("canvas-zoom-out").ghost().xsmall().icon(icon("minus").size(px(12.))).tooltip("Zoom out").on_click(cx.listener(|this, _, _, cx| this.canvas_zoom(-0.14, cx))))
-            .child(div().min_w(px(36.)).text_center().font_family(MONO_FONT).text_size(px(10.)).text_color(hex(t.muted)).child(format!("{pct}%")))
-            .child(Button::new("canvas-zoom-in").ghost().xsmall().icon(icon("plus").size(px(12.))).tooltip("Zoom in").on_click(cx.listener(|this, _, _, cx| this.canvas_zoom(0.14, cx))))
-            .child(div().mx_0p5().h(px(14.)).w(px(1.)).bg(hex(t.line)))
-            .child(Button::new("canvas-fit").ghost().xsmall().icon(icon("maximize-2").size(px(12.))).tooltip("Fit all trees").on_click(cx.listener(|this, _, _, cx| this.canvas_fit(cx))))
-            .child(Button::new("canvas-center").ghost().xsmall().icon(icon("crosshair").size(px(12.))).tooltip("Center active node").on_click(cx.listener(|this, _, _, cx| this.canvas_focus_selected(cx))));
+            .child(Button::new("canvas-zoom-out").ghost().xsmall().icon(icon("minus").size(zpx(12.))).tooltip("Zoom out").on_click(cx.listener(|this, _, _, cx| this.canvas_zoom(-0.14, cx))))
+            .child(div().min_w(zpx(36.)).text_center().font_family(MONO_FONT).text_size(zpx(10.)).text_color(hex(t.muted)).child(format!("{pct}%")))
+            .child(Button::new("canvas-zoom-in").ghost().xsmall().icon(icon("plus").size(zpx(12.))).tooltip("Zoom in").on_click(cx.listener(|this, _, _, cx| this.canvas_zoom(0.14, cx))))
+            .child(div().mx_0p5().h(zpx(14.)).w(px(1.)).bg(hex(t.line)))
+            .child(Button::new("canvas-fit").ghost().xsmall().icon(icon("maximize-2").size(zpx(12.))).tooltip("Fit all trees").on_click(cx.listener(|this, _, _, cx| this.canvas_fit(cx))))
+            .child(Button::new("canvas-center").ghost().xsmall().icon(icon("crosshair").size(zpx(12.))).tooltip("Center active node").on_click(cx.listener(|this, _, _, cx| this.canvas_focus_selected(cx))));
         // `@min-[17rem]`: the legend shows when the row is at least 272px wide.
-        let row_width = view.map_or(0., |v| f32::from(v.size.width) - 20.);
+        let row_width = view.map_or(0., |v| f32::from(v.size.width) / theme::ZOOM - 20.);
         let legend = (row_width >= 272.).then(|| {
             div()
                 .min_w_0()
@@ -961,24 +989,24 @@ impl NoopApp {
                 .gap_0p5()
                 .overflow_hidden()
                 .whitespace_nowrap()
-                .rounded(px(8.))
+                .rounded(zpx(8.))
                 .border_1()
                 .border_color(hex(t.line))
                 .bg(hex(t.bg_raised).opacity(0.95))
                 .px_2()
                 .py_1()
-                .text_size(px(10.))
-                .line_height(px(14.))
+                .text_size(zpx(10.))
+                .line_height(zpx(14.))
                 .text_color(hex(t.muted))
                 .shadow_md()
-                .child(div().flex().items_center().gap_1().child(icon("arrow-right-left").size(px(10.)).text_color(hex(t.coral))).child("Handoff = Child"))
-                .child(div().flex().items_center().gap_1().child(icon("git-fork").size(px(10.)).text_color(hex(t.muted))).child("Fork = Sibling"))
+                .child(div().flex().items_center().gap_1().child(icon("arrow-right-left").size(zpx(10.)).text_color(hex(t.coral))).child("Handoff = Child"))
+                .child(div().flex().items_center().gap_1().child(icon("git-fork").size(zpx(10.)).text_color(hex(t.muted))).child("Fork = Sibling"))
         });
         let bottom = div()
             .absolute()
-            .left(px(10.))
-            .right(px(10.))
-            .bottom(px(10.))
+            .left(zpx(10.))
+            .right(zpx(10.))
+            .bottom(zpx(10.))
             .flex()
             .items_end()
             .justify_between()
@@ -1002,11 +1030,13 @@ impl NoopApp {
             .on_scroll(cx.listener(|this, e: &ScrollEvent, _, cx| {
                 let Some(view) = this.right_ui.viewport.get() else { return };
                 // GPUI's wheel delta is the DOM's `deltaX/deltaY` negated.
-                let d = e.delta.pixel_delta(px(16.));
-                let (dx, dy) = (f32::from(d.x) as f64, f32::from(d.y) as f64);
+                // Canvas coordinates are CSS px.
+                let z = theme::ZOOM as f64;
+                let d = e.delta.pixel_delta(zpx(16.));
+                let (dx, dy) = (f32::from(d.x) as f64 / z, f32::from(d.y) as f64 / z);
                 let t = this.right_ui.transform;
                 this.right_ui.transform = if e.modifiers.control || e.modifiers.platform {
-                    let (cx_, cy_) = (f32::from(e.position.x - view.origin.x) as f64, f32::from(e.position.y - view.origin.y) as f64);
+                    let (cx_, cy_) = (f32::from(e.position.x - view.origin.x) as f64 / z, f32::from(e.position.y - view.origin.y) as f64 / z);
                     canvas_model::zoom_around(t, t.scale * (dy * 0.0025).exp(), cx_, cy_)
                 } else {
                     Transform { x: t.x + dx, y: t.y + dy, ..t }
@@ -1035,11 +1065,11 @@ impl NoopApp {
     /// `GroupRootCard`, drawn at the current zoom.
     fn group_card(&self, p: &Positioned, active: bool, busy: bool, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let s = p.width / canvas_model::NODE_WIDTH;
-        let z = |v: f64| px((v * s) as f32);
+        let z = |v: f64| zpx((v * s) as f32);
         let node = p.node.clone();
         let bot = node.bot_id.as_deref().and_then(|b| self.sidebar.bot(b)).cloned();
         let mark: AnyElement = match &bot {
-            Some(bot) => harness_mark(bot.harness.as_deref().unwrap_or(""), (14. * s) as f32, hex(t.text), hex(t.bg_panel)),
+            Some(bot) => crate::assets::bot_record_avatar(bot, (14. * s) as f32, hex(t.text), hex(t.bg_panel)),
             None => icon("folder").size(z(14.)).text_color(hex(t.mint)).into_any_element(),
         };
         let reveal = self.caps().reveal_path.then(|| {
@@ -1166,7 +1196,7 @@ impl NoopApp {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let s = p.width / canvas_model::NODE_WIDTH;
-        let z = |v: f64| px((v * s) as f32);
+        let z = |v: f64| zpx((v * s) as f32);
         let node = p.node.clone();
         let thread_id = node.thread_id.clone().unwrap_or_default();
         let empty = node.turn_count == 0;
@@ -1321,4 +1351,9 @@ impl NoopApp {
             )
             .into_any_element()
     }
+}
+
+/// The window width in CSS px at Desktop's zoom (`window.innerWidth` in TS).
+pub(crate) fn css_width(window: &Window) -> f64 {
+    (f32::from(window.viewport_size().width) / theme::ZOOM) as f64
 }

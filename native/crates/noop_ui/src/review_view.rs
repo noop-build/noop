@@ -3,10 +3,10 @@
 //! priority. Gated by `review_run`, for a local chat whose bot has a folder; any other chat gets
 //! the inline `review/start` after "Start a review of the current changes?".
 
+use crate::theme::zpx;
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
-};
+    StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, };
 use gpui_component::{
     Disableable as _, Sizable as _,
     button::{Button, ButtonVariants as _},
@@ -345,7 +345,7 @@ impl NoopApp {
                 .items_center()
                 .px_2p5()
                 .py_1p5()
-                .rounded(px(theme::RADIUS))
+                .rounded(zpx(theme::RADIUS))
                 .border_1()
                 .text_xs()
                 .font_weight(gpui::FontWeight::MEDIUM)
@@ -353,7 +353,7 @@ impl NoopApp {
                 .when(on, |d| d.border_color(hex(t.coral)).bg(hexa(t.coral_soft)).text_color(hex(t.text)))
                 .when(!on, |d| d.border_color(hex(t.line_soft)).bg(hex(t.bg_panel)).text_color(hex(t.muted)))
         };
-        let label = |s: &str| div().text_size(px(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child(s.to_string());
+        let label = |s: &str| div().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child(s.to_string());
         let reviewers: Vec<String> = if d.ready.is_empty() { vec![d.reviewer.clone()] } else { d.ready.clone() };
         let mut reviewer_row = div().flex().flex_row().flex_wrap().gap_1p5();
         for id in reviewers {
@@ -362,7 +362,7 @@ impl NoopApp {
                 chip(SharedString::from(format!("review-reviewer-{id}")), d.reviewer == id)
                     .child(harness_mark(&id, 14., hex(t.text), hex(t.bg_panel)))
                     .child(harness_name(&id))
-                    .when(id == d.current, |c| c.child(div().text_size(px(10.)).text_color(hex(t.muted)).child("(this chat)")))
+                    .when(id == d.current, |c| c.child(div().text_size(zpx(10.)).text_color(hex(t.muted)).child("(this chat)")))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(d) = this.review.as_mut().filter(|d| !d.running) {
                             d.reviewer = pick.clone();
@@ -383,7 +383,7 @@ impl NoopApp {
         let field = match d.kind {
             TargetKind::BaseBranch => Some(Input::new(&d.branch).small().disabled(running).into_any_element()),
             TargetKind::Commit => Some(Input::new(&d.sha).small().disabled(running).into_any_element()),
-            TargetKind::Custom => Some(Textarea::new(&d.instructions).h(px(64.)).disabled(running).into_any_element()),
+            TargetKind::Custom => Some(Textarea::new(&d.instructions).h(zpx(64.)).disabled(running).into_any_element()),
             TargetKind::Uncommitted => None,
         };
         let reviewer_name = harness_name(&d.reviewer);
@@ -395,7 +395,7 @@ impl NoopApp {
         } else {
             format!("Review with {reviewer_name}")
         };
-        let body_max = (window.viewport_size().height - px(48. + 200.)).max(px(160.));
+        let body_max = (window.viewport_size().height - zpx(48. + 200.)).max(zpx(160.));
         let mut body = div()
             .id("review-body")
             .max_h(body_max)
@@ -407,7 +407,7 @@ impl NoopApp {
             .child(div().flex().flex_col().gap_1p5().child(label("What to review")).child(kinds).children(field));
         if let Some(error) = &d.error {
             body = body.child(
-                div().px_3().py_2().rounded(px(theme::RADIUS)).border_1().border_color(hex(t.danger)).bg(hexa(t.danger_soft)).text_xs().text_color(hex(t.danger)).child(error.clone()),
+                div().px_3().py_2().rounded(zpx(theme::RADIUS)).border_1().border_color(hex(t.danger)).bg(hexa(t.danger_soft)).text_xs().text_color(hex(t.danger)).child(error.clone()),
             );
         }
         if let Some(run) = &d.run {
@@ -415,7 +415,7 @@ impl NoopApp {
         }
         Some(modal(
             &t,
-            px(640.),
+            zpx(640.),
             div()
                 .flex()
                 .flex_col()
@@ -486,7 +486,7 @@ fn render_findings(run: &ReviewRun, project_root: &str, t: &theme::Tokens) -> An
     let unreadable = r.parse_error == Some(true);
     let correct = r.overall_correctness == "patch is correct" && !unreadable;
     let badge = if unreadable { "Unreadable review" } else if correct { "Looks correct" } else { "Issues found" };
-    let mut summary = div().p_3().rounded(px(theme::RADIUS_LG)).border_1().border_color(hex(t.line_soft)).bg(hex(t.bg_panel)).child(
+    let mut summary = div().p_3().rounded(zpx(theme::RADIUS_LG)).border_1().border_color(hex(t.line_soft)).bg(hex(t.bg_panel)).child(
         div()
             .flex()
             .flex_row()
@@ -497,14 +497,14 @@ fn render_findings(run: &ReviewRun, project_root: &str, t: &theme::Tokens) -> An
                 div()
                     .px_2()
                     .py_0p5()
-                    .rounded(px(theme::RADIUS))
+                    .rounded(zpx(theme::RADIUS))
                     .text_xs()
                     .font_weight(gpui::FontWeight::MEDIUM)
                     .when(correct, |d| d.bg(hex(t.bg_hover)).text_color(hex(t.text)))
                     .when(!correct, |d| d.bg(hex(t.danger)).text_color(gpui::white()))
                     .child(badge),
             )
-            .child(div().text_size(px(11.)).text_color(hex(t.muted)).child(run_meta(run))),
+            .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(run_meta(run))),
     );
     if !r.overall_explanation.is_empty() {
         summary = summary.child(div().mt_2().text_xs().text_color(hex(t.text_secondary)).child(r.overall_explanation.clone()));
@@ -521,7 +521,7 @@ fn render_findings(run: &ReviewRun, project_root: &str, t: &theme::Tokens) -> An
         let p = priority as usize;
         let mut group = div().flex().flex_col().gap_1p5().child(
             div()
-                .text_size(px(11.))
+                .text_size(zpx(11.))
                 .font_weight(gpui::FontWeight::SEMIBOLD)
                 .text_color(hex(t.muted))
                 .child(format!("{} · {} ({})", PRIORITY_LABELS[p], PRIORITY_DESCRIPTIONS[p], findings.len())),
@@ -535,7 +535,7 @@ fn render_findings(run: &ReviewRun, project_root: &str, t: &theme::Tokens) -> An
                 div()
                     .px_3()
                     .py_2p5()
-                    .rounded(px(theme::RADIUS_LG))
+                    .rounded(zpx(theme::RADIUS_LG))
                     .border_1()
                     .border_color(hex(t.line_soft))
                     .bg(hex(t.bg_raised))
@@ -546,9 +546,9 @@ fn render_findings(run: &ReviewRun, project_root: &str, t: &theme::Tokens) -> An
                             .justify_between()
                             .gap_3()
                             .child(div().min_w_0().text_xs().font_weight(gpui::FontWeight::MEDIUM).child(finding_title(&f.title)))
-                            .child(div().flex_none().text_size(px(10.)).text_color(hex(t.muted)).child(format!("{}%", (f.confidence_score * 100.).round()))),
+                            .child(div().flex_none().text_size(zpx(10.)).text_color(hex(t.muted)).child(format!("{}%", (f.confidence_score * 100.).round()))),
                     )
-                    .children(location.map(|l| div().mt_0p5().text_size(px(11.)).font_family(crate::MONO_FONT).text_color(hex(t.coral)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(l)))
+                    .children(location.map(|l| div().mt_0p5().text_size(zpx(11.)).font_family(crate::MONO_FONT).text_color(hex(t.coral)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(l)))
                     .when(!f.body.is_empty(), |d| d.child(div().mt_1p5().text_xs().text_color(hex(t.text_secondary)).child(f.body.clone()))),
             );
         }

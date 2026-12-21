@@ -2,10 +2,10 @@
 //! once or every day. `schedule/list {}` (every 5 s while the page is open), `schedule/save
 //! <MessageDraft>` and `schedule/remove { id }`; each answers every row. Gated by `schedules`.
 
+use crate::theme::zpx;
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, div, px,
-};
+    StatefulInteractiveElement as _, Styled as _, Window, div, };
 use gpui_component::{
     Disableable as _, Sizable as _,
     button::{Button, ButtonVariants as _},
@@ -343,14 +343,14 @@ impl NoopApp {
         let ui = &self.schedules;
         let saving = ui.saving;
         let has_draft = ui.draft.is_some();
-        let mut page = div().w_full().max_w(px(760.)).mx_auto().px_6().py_6().flex().flex_col().gap_5().child(
+        let mut page = div().w_full().max_w(zpx(760.)).mx_auto().px_6().py_6().flex().flex_col().gap_5().child(
             div()
                 .flex()
                 .flex_row()
                 .items_center()
                 .gap_3()
-                .child(div().size(px(38.)).rounded(px(theme::RADIUS)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised)).flex().items_center().justify_center().text_color(hex(t.coral)).child(icon("clock-3")))
-                .child(div().flex_1().text_size(px(21.)).font_weight(gpui::FontWeight::SEMIBOLD).child("Schedules"))
+                .child(div().size(zpx(38.)).rounded(zpx(theme::RADIUS)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised)).flex().items_center().justify_center().text_color(hex(t.coral)).child(icon("clock-3")))
+                .child(div().flex_1().text_size(zpx(21.)).font_weight(gpui::FontWeight::SEMIBOLD).child("Schedules"))
                 .child(
                     Button::new("schedules-new")
                         .primary()
@@ -377,7 +377,7 @@ impl NoopApp {
                 div()
                     .px_6()
                     .py_12()
-                    .rounded(px(theme::RADIUS_LG))
+                    .rounded(zpx(theme::RADIUS_LG))
                     .border_1()
                     .border_dashed()
                     .border_color(hex(t.line))
@@ -480,7 +480,7 @@ impl NoopApp {
                             .flex()
                             .flex_col()
                             .gap_1()
-                            .child(div().text_size(px(18.)).font_weight(gpui::FontWeight::BOLD).child(time.clone()))
+                            .child(div().text_size(zpx(18.)).font_weight(gpui::FontWeight::BOLD).child(time.clone()))
                             .child(div().text_xs().text_color(hex(t.muted)).child(format!("{label}{}", if !row.enabled && !finished { " · Paused" } else { "" }))),
                     )
                     .child(
@@ -529,7 +529,7 @@ impl NoopApp {
             .flex_col()
             .gap_4()
             .p_5()
-            .rounded(px(theme::RADIUS_LG))
+            .rounded(zpx(theme::RADIUS_LG))
             .border_1()
             .border_color(hex(t.line))
             .bg(hex(t.bg_raised))
@@ -540,14 +540,14 @@ impl NoopApp {
                     .flex_row()
                     .flex_wrap()
                     .gap_3()
-                    .child(div().flex_1().min_w(px(200.)).flex().flex_col().gap_2().child(label("Chat")).child(chat_select))
+                    .child(div().flex_1().min_w(zpx(200.)).flex().flex_col().gap_2().child(label("Chat")).child(chat_select))
                     .child(div().flex().flex_col().gap_2().child(label("Frequency")).child(frequency))
                     .child(
                         div()
                             .flex()
                             .flex_col()
                             .gap_2()
-                            .w(px(220.))
+                            .w(zpx(220.))
                             .child(label(if once { "Date and time" } else { "Time" }))
                             .child(Input::new(&draft.time).small()),
                     ),
@@ -577,7 +577,7 @@ impl NoopApp {
             }
             form = form.child(div().flex().flex_col().gap_2().child(label("Reasoning effort for new turns")).child(select_button("schedule-effort", options, cx)));
         }
-        form.child(div().flex().flex_col().gap_2().child(label("Message")).child(Textarea::new(&draft.text).h(px(96.))))
+        form.child(div().flex().flex_col().gap_2().child(label("Message")).child(Textarea::new(&draft.text).h(zpx(96.))))
             .child(
                 div()
                     .flex()

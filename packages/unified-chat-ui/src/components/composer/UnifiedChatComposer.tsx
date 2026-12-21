@@ -79,10 +79,9 @@ const skillAccent = 'text-[var(--chat-accent,var(--color-primary))]'
 
 function SkillIcon({ className }: { className: string }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 11 16" fill="currentColor" className={className}>
-      <path d="M1 14.25V6a4.5 4.5 0 0 1 9 0v.75H7.25V6a1.75 1.75 0 0 0-3.5 0v8.25a.75.75 0 0 1-.75.75H1.75a.75.75 0 0 1-.75-.75Z" />
-      <rect x="7.25" y="8.25" width="2.75" height="2.5" rx=".65" opacity=".8" />
-      <rect x="7.25" y="12.25" width="2.75" height="2.75" rx=".65" opacity=".55" />
+    <svg aria-hidden="true" viewBox="0 0 12 16" fill="currentColor" className={className}>
+      <path d="M5.6 1.4a.4.4 0 0 1 .8 0c.45 2.65 1.55 3.75 4.2 4.2a.4.4 0 0 1 0 .8c-2.65.45-3.75 1.55-4.2 4.2a.4.4 0 0 1-.8 0C5.15 7.95 4.05 6.85 1.4 6.4a.4.4 0 0 1 0-.8C4.05 5.15 5.15 4.05 5.6 1.4Z" />
+      <rect x="3" y="12.75" width="6" height="1.75" rx=".875" />
     </svg>
   )
 }

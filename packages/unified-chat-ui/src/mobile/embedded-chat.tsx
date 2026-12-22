@@ -27,7 +27,6 @@ type Chat = {
   modelCatalog: NonNullable<ConversationWorkspaceProps['modelCatalog']>
   codexModels?: UnifiedCodexAccountSummary['models']
   claudeModels?: ConversationWorkspaceProps['claudeModels']
-  testModelCap: 'luna' | null
 }
 
 function post(message: object) {
@@ -77,7 +76,7 @@ const client = createUnifiedAgentProtocolClient({
 
 type Mic = { enabled: boolean; recording: boolean; processing: boolean }
 function EmbeddedChat({ chat, draft, mic }: { chat: Chat; draft: string; mic: Mic }) {
-  const { harness, accountRef, modelCatalog, testModelCap, threadId } = chat
+  const { harness, accountRef, modelCatalog, threadId } = chat
   const agentModels = useMemo(() => catalogAgentModels(modelCatalog), [modelCatalog])
   const [models, setModels] = useState(() => ({
     [harness]: parseCanonicalModelId(chat.modelRef ?? '')?.model ?? chat.modelRef ?? undefined
@@ -89,7 +88,6 @@ function EmbeddedChat({ chat, draft, mic }: { chat: Chat; draft: string; mic: Mi
     modelsByAgent: models,
     accountRef,
     agentModels,
-    testModelCap,
     codexAccounts:
       chat.codexModels && accountRef
         ? [{ accountRef, models: chat.codexModels, email: null, status: 'connected' }]
@@ -160,7 +158,6 @@ function EmbeddedChat({ chat, draft, mic }: { chat: Chat; draft: string; mic: Mi
       claudeModels={workspace.claudeModels}
       agentModels={agentModels}
       modelCatalog={modelCatalog}
-      testModelCap={testModelCap}
       selectedModelId={
         harness === 'codex' ? (workspace.selectedCodexModel?.id ?? null) : (models[harness] ?? null)
       }

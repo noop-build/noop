@@ -131,7 +131,7 @@ test('universal-cli harnesses show their Default row and send no model', () => {
   assert.deepEqual(getHarnessModelChoices('aider', {}), [])
 })
 
-test('the blocklist and luna cap still apply to catalog-fed lists', () => {
+test('the blocklist applies to catalog-fed lists', () => {
   const agentModels = catalogAgentModels([
     {
       harness: 'opencode',
@@ -147,9 +147,6 @@ test('the blocklist and luna cap still apply to catalog-fed lists', () => {
     getHarnessModelChoices('opencode', { agentModels }).map((c) => c.id),
     ['sub2api/gpt-6.2-sol', 'sub2api/gpt-6-luna']
   )
-  assert.deepEqual(getHarnessModelChoices('opencode', { agentModels, testModelCap: 'luna' }), [
-    { id: 'sub2api/gpt-6-luna', displayName: 'sub2api/gpt-6-luna', isDefault: true },
-  ])
 })
 
 test('findCatalogModel resolves native ids, canonical ids and thread modelRefs', () => {

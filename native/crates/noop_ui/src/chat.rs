@@ -592,24 +592,16 @@ impl NoopApp {
 
     /// The model the picker shows as selected (`selectedModelId`). Codex (`selectedCodexModel`):
     /// the thread's pick, the thread's saved model (`codex/openai/<model>` names a row's model),
-    /// the pick per harness, then with the Luna cap `defaultLunaCodexModel`, else the overlay
-    /// model, else the default row. Other harnesses: the pick, the overlay model, the default row.
+    /// the pick per harness, the overlay model, then the default row.
     pub fn shown_model(&self) -> Option<&ModelChoice> {
         let rows = self.model_choices();
         let harness = self.harness().unwrap_or_default();
         let names = |r: &str, m: &ModelChoice| !m.id.is_empty() && (r == m.id || r.ends_with(&format!("/{}", m.id)));
         let thread_saved = (harness == "codex").then(|| self.chat.meta.model_ref.clone()).flatten();
-        let luna = || {
-            let cap = cfg!(not(target_family = "wasm")) && std::env::var("NOOP_TEST_MODEL_CAP").is_ok_and(|v| v == "luna");
-            (cap && harness == "codex")
-                .then(|| rows.iter().find(|m| m.id.contains("gpt-6-luna")).or_else(|| rows.iter().find(|m| m.id.contains("luna"))))
-                .flatten()
-        };
         let overlay = self.overlay_model(&harness);
         self.picked_model()
             .and_then(|w| rows.iter().find(|m| m.id == w))
             .or_else(|| thread_saved.and_then(|r| rows.iter().find(|m| names(&r, m))))
-            .or_else(luna)
             .or_else(|| overlay.and_then(|o| rows.iter().find(|m| names(&o, m))))
             .or_else(|| rows.iter().find(|m| m.is_default))
             .or(rows.first())
@@ -1281,10 +1273,6 @@ impl NoopApp {
         self.chat.models.clear();
         let harness = harness.unwrap_or_default();
         let host = self.host.clone();
-        #[cfg(not(target_family = "wasm"))]
-        let luna_cap = std::env::var("NOOP_TEST_MODEL_CAP").is_ok_and(|v| v == "luna");
-        #[cfg(target_family = "wasm")]
-        let luna_cap = false;
         cx.spawn(async move |this, cx| {
             let result = if from_bridge {
                 host.desktop_invoke("desktop:models-list", vec![json!({})]).await
@@ -1294,7 +1282,7 @@ impl NoopApp {
             let Ok(result) = result else { return };
             let _ = this.update(cx, |this, cx| {
                 if this.chat.models_harness.as_deref() == Some(harness.as_str()) {
-                    this.chat.models = composer_model::models_list_choices(&result, &harness, luna_cap);
+                    this.chat.models = composer_model::models_list_choices(&result, &harness);
                     cx.notify();
                 }
             });

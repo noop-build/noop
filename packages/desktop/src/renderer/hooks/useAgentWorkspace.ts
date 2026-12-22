@@ -70,7 +70,6 @@ export function useAgentWorkspace(
   accounts: DesktopCodexAuthStatus['accounts'],
   claudeAccounts: DesktopClaudeAuthStatus['accounts'],
   agentModels: Partial<Record<string, readonly HarnessModelChoice[]>>,
-  testModelCap: 'luna' | null = null,
   mode: 'local' | 'cloud' = 'local',
   /** Chats listed under a project other than their own projectId (useUnifiedAgentChat threadProjectIds). */
   threadProjectIds?: Readonly<Record<string, string>>,
@@ -100,7 +99,6 @@ export function useAgentWorkspace(
     codexAccounts: mode === 'cloud' ? CLOUD_CODEX_ACCOUNTS : accounts,
     claudeAccounts: mode === 'cloud' ? [] : claudeAccounts,
     agentModels: mode === 'cloud' ? NO_AGENT_MODELS : agentModels,
-    testModelCap: mode === 'cloud' ? null : testModelCap,
     skills: mode === 'local' ? skills : undefined,
     storageKey:
       mode === 'cloud'

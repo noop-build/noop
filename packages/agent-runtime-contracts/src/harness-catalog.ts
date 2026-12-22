@@ -529,7 +529,7 @@ export function getAgentHarnessCatalogEntry(
   return entry
 }
 
-// ---- Shared Codex Profile & Model Budget Utilities ----
+// ---- Shared Codex Profile & Model Ranking ----
 
 export type CodexProfileKind = 'chatgpt' | 'noop' | 'byok'
 
@@ -633,46 +633,6 @@ export function compareCodexModels(
   right: { model?: string; id?: string; displayName?: string }
 ) {
   return modelRank(modelSlug(left)) - modelRank(modelSlug(right))
-}
-
-const ABOVE_LUNA_MODEL_TOKENS = [
-  'astra',
-  '-sol',
-  '/sol',
-  '-terra',
-  '/terra',
-  '-pro',
-  '-max',
-  'opus',
-] as const
-
-export function isLunaOrBelowCodexModel(model: {
-  model?: string
-  id?: string
-  displayName?: string
-}): boolean {
-  const slug = modelSlug(model).toLowerCase()
-  if (!slug) return false
-  return !ABOVE_LUNA_MODEL_TOKENS.some((token) => slug.includes(token))
-}
-
-export function filterLunaOrBelowCodexModels<
-  T extends { model?: string; id?: string; displayName?: string },
->(models: readonly T[]): T[] {
-  const allowed = models.filter(isLunaOrBelowCodexModel)
-  if (allowed.length > 0) return allowed
-  return models.length > 0 ? [[...models].sort(compareCodexModels).at(-1)!] : []
-}
-
-export function defaultLunaCodexModel<
-  T extends { model?: string; id?: string; displayName?: string },
->(models: readonly T[]): T | undefined {
-  const allowed = filterLunaOrBelowCodexModels(models)
-  return (
-    allowed.find((m) => modelSlug(m).toLowerCase().includes('gpt-6-luna')) ??
-    allowed.find((m) => modelSlug(m).toLowerCase().includes('luna')) ??
-    allowed[0]
-  )
 }
 
 // ---- Multi-Harness Model Choices & Account Routing ----
@@ -779,31 +739,9 @@ export type ClaudeCliModel = {
 /** The Claude CLI's own "use my default" row; sending no model lets the CLI apply it. */
 export const CLAUDE_CLI_DEFAULT_MODEL = 'default'
 
-const ABOVE_LUNA_CLAUDE_MODEL_TOKENS = ['opus', 'fable'] as const
-
-function isLunaOrBelowClaudeModel(model: ClaudeCliModel): boolean {
-  const slug = `${model.value} ${model.resolvedModel ?? ''}`.toLowerCase()
-  return !ABOVE_LUNA_CLAUDE_MODEL_TOKENS.some((token) => slug.includes(token))
-}
-
-/**
- * Picker rows from the account's Claude CLI model list. The default is the
- * CLI's own `default` (recommended) row, else its first row. Under the luna
- * test cap, opus/fable-class rows are dropped and a haiku-class row is the default.
- */
-export function getClaudeModelChoices(
-  models: readonly ClaudeCliModel[],
-  testModelCap: 'luna' | null = null
-): HarnessModelChoice[] {
-  const listed = models.filter((m) => !isBlockedModel(m.value, m.resolvedModel))
-  const allowed =
-    testModelCap === 'luna' ? listed.filter(isLunaOrBelowClaudeModel) : listed
-  const defaultModel =
-    testModelCap === 'luna'
-      ? (allowed.find((m) =>
-          (m.resolvedModel ?? m.value).toLowerCase().includes('haiku')
-        ) ?? allowed[0])
-      : (allowed.find((m) => m.value === CLAUDE_CLI_DEFAULT_MODEL) ?? allowed[0])
+export function getClaudeModelChoices(models: readonly ClaudeCliModel[]): HarnessModelChoice[] {
+  const allowed = models.filter((m) => !isBlockedModel(m.value, m.resolvedModel))
+  const defaultModel = allowed.find((m) => m.value === CLAUDE_CLI_DEFAULT_MODEL) ?? allowed[0]
   return allowed.map((m) => ({
     id: m.value,
     displayName: m.displayName,
@@ -824,40 +762,10 @@ export const CLI_LISTED_MODEL_AGENT_IDS: readonly AgentHarnessId[] = [
   'hermes',
 ]
 
-/** Expensive model classes the luna test cap drops from CLI-reported lists. */
-const ABOVE_LUNA_AGENT_MODEL_TOKENS: ReadonlySet<string> = new Set([
-  'opus',
-  'fable',
-  'heavy',
-  'astra',
-  'sol',
-  'terra',
-  'sonnet',
-  'pro',
-  'max',
-])
-
-export function isLunaOrBelowAgentModel(modelId: string): boolean {
-  return !modelId
-    .toLowerCase()
-    .split(/[^a-z0-9.]+/)
-    .some((token) => ABOVE_LUNA_AGENT_MODEL_TOKENS.has(token))
-}
-
-/**
- * Picker rows from an agent CLI's own model list (the rows carry the CLI's
- * default marker). Under the luna test cap, expensive classes are dropped; if
- * that drops the CLI's default, the first remaining row becomes the default.
- */
 export function getAgentCliModelChoices(
-  models: readonly HarnessModelChoice[],
-  testModelCap: 'luna' | null = null
+  models: readonly HarnessModelChoice[]
 ): HarnessModelChoice[] {
-  const listed = models.filter((model) => !isBlockedModel(model.id))
-  const allowed =
-    testModelCap === 'luna'
-      ? listed.filter((model) => isLunaOrBelowAgentModel(model.id))
-      : listed
+  const allowed = models.filter((model) => !isBlockedModel(model.id))
   const defaultModel = allowed.find((model) => model.isDefault) ?? allowed[0]
   return allowed.map((model) => ({
     id: model.id,
@@ -873,17 +781,10 @@ export function getAgentCliModelChoices(
  */
 function resolveCliListedModelRef(
   picked: string | undefined,
-  models: readonly HarnessModelChoice[] | undefined,
-  testModelCap: 'luna' | null
+  models: readonly HarnessModelChoice[] | undefined
 ): string | null {
-  const choices = getAgentCliModelChoices(models ?? [], testModelCap)
-  if (choices.length === 0) {
-    return picked &&
-      !isBlockedModel(picked) &&
-      (testModelCap !== 'luna' || isLunaOrBelowAgentModel(picked))
-      ? picked
-      : null
-  }
+  const choices = getAgentCliModelChoices(models ?? [])
+  if (choices.length === 0) return picked && !isBlockedModel(picked) ? picked : null
   // An empty id is the CLI's own default row (OpenCode): send no model.
   return (
     (
@@ -900,23 +801,21 @@ export function getHarnessModelChoices(
     claudeModels?: readonly ClaudeCliModel[]
     /** Per-agent CLI model lists (rows carry the CLI's default marker). */
     agentModels?: Partial<Record<string, readonly HarnessModelChoice[]>>
-    testModelCap?: 'luna' | null
   } = {}
 ): HarnessModelChoice[] {
-  const cap = options.testModelCap ?? null
   if (agentId === 'codex') {
     return (options.codexModels ?? [])
       .filter((model) => !isBlockedModel(model.id))
       .sort(compareCodexModels)
   }
   if (agentId === 'claude') {
-    return getClaudeModelChoices(options.claudeModels ?? [], cap)
+    return getClaudeModelChoices(options.claudeModels ?? [])
   }
   // CLI-listed agents, plus any other harness the model catalog lists (the
   // universal-cli harnesses show their single 'Default' row).
   const listed = options.agentModels?.[agentId]
   if (CLI_LISTED_MODEL_AGENT_IDS.includes(agentId) || listed) {
-    return getAgentCliModelChoices(listed ?? [], cap)
+    return getAgentCliModelChoices(listed ?? [])
   }
   return []
 }
@@ -934,21 +833,15 @@ export function resolveAccountModelRef(
     claudeModels?: readonly ClaudeCliModel[]
     /** Per-agent CLI model lists (rows carry the CLI's default marker). */
     agentModels?: Partial<Record<string, readonly HarnessModelChoice[]>>
-    testModelCap?: 'luna' | null
   } = {}
 ): string | null {
-  const testModelCap = options.testModelCap ?? null
   if (targetAccountRef?.startsWith('claude:')) {
     const picked = modelsByAgent.claude
-    const choices = getClaudeModelChoices(options.claudeModels ?? [], testModelCap)
+    const choices = getClaudeModelChoices(options.claudeModels ?? [])
     if (choices.length === 0) {
       // The account's list is not read (yet): keep a pick from an earlier
       // list, else send no model and let the CLI choose.
-      const usable =
-        picked &&
-        picked !== CLAUDE_CLI_DEFAULT_MODEL &&
-        !isBlockedModel(picked) &&
-        (testModelCap !== 'luna' || isLunaOrBelowClaudeModel({ value: picked, displayName: picked }))
+      const usable = picked && picked !== CLAUDE_CLI_DEFAULT_MODEL && !isBlockedModel(picked)
       return usable ? `claude/anthropic/${picked}` : null
     }
     const chosen =
@@ -964,15 +857,13 @@ export function resolveAccountModelRef(
   ) {
     return resolveCliListedModelRef(
       modelsByAgent.opencode,
-      options.agentModels?.opencode,
-      testModelCap
+      options.agentModels?.opencode
     )
   }
   if (targetAccountRef === 'agent:pi' || targetAccountRef?.startsWith('pi:')) {
     return resolveCliListedModelRef(
       modelsByAgent.pi,
-      options.agentModels?.pi,
-      testModelCap
+      options.agentModels?.pi
     )
   }
   if (
@@ -981,15 +872,13 @@ export function resolveAccountModelRef(
   ) {
     return resolveCliListedModelRef(
       modelsByAgent.hermes,
-      options.agentModels?.hermes,
-      testModelCap
+      options.agentModels?.hermes
     )
   }
   if (targetAccountRef?.startsWith('copilot:')) {
     return resolveCliListedModelRef(
       modelsByAgent.copilot,
-      options.agentModels?.copilot,
-      testModelCap
+      options.agentModels?.copilot
     )
   }
   if (targetAccountRef?.startsWith('agent:')) {
@@ -997,25 +886,16 @@ export function resolveAccountModelRef(
     if (isAgentHarnessId(agentKey) && CLI_LISTED_MODEL_AGENT_IDS.includes(agentKey)) {
       return resolveCliListedModelRef(
         modelsByAgent[agentKey],
-        options.agentModels?.[agentKey],
-        testModelCap
+        options.agentModels?.[agentKey]
       )
     }
     const picked = modelsByAgent[agentKey]
     return picked && !isBlockedModel(picked) ? picked : null
   }
-  const rawCodex = (options.codexModels ?? []).filter((m) => !isBlockedModel(m.id))
-  const targetCodexList =
-    testModelCap === 'luna' ? filterLunaOrBelowCodexModels(rawCodex) : rawCodex
-  const codexModelId = modelsByAgent.codex ?? null
+  const models = (options.codexModels ?? []).filter((m) => !isBlockedModel(m.id))
   const chosen =
-    targetCodexList.find((m) => m.id === codexModelId) ??
-    (testModelCap === 'luna'
-      ? defaultLunaCodexModel(targetCodexList)
-      : (targetCodexList.find((m) => m.isDefault) ?? targetCodexList[0]))
-  return chosen
-    ? `codex/openai/${chosen.model}`
-    : testModelCap === 'luna'
-      ? 'codex/openai/gpt-6-luna'
-      : null
+    models.find((m) => m.id === modelsByAgent.codex) ??
+    models.find((m) => m.isDefault) ??
+    models[0]
+  return chosen ? `codex/openai/${chosen.model}` : null
 }

@@ -6,8 +6,6 @@ import {
   useState,
 } from 'react'
 import {
-  defaultLunaCodexModel,
-  filterLunaOrBelowCodexModels,
   isBlockedModel,
   resolveAccountModelRef,
   type HarnessModelChoice,
@@ -51,7 +49,6 @@ export type UseUnifiedAgentChatOptions = {
   claudeAccounts?: readonly UnifiedClaudeAccountSummary[]
   /** Per-agent CLI model lists (opencode, grok, cursor, pi); rows carry the CLI's default marker. */
   agentModels?: Partial<Record<string, readonly HarnessModelChoice[]>>
-  testModelCap?: 'luna' | null
   skills?: readonly ComposerSkill[]
   /** A host that owns navigation opens just this thread, without listing the project. */
   singleThreadId?: string
@@ -95,7 +92,6 @@ export function useUnifiedAgentChat({
   codexAccounts = [],
   claudeAccounts = [],
   agentModels,
-  testModelCap = null,
   skills,
   singleThreadId,
   storageKey = DEFAULT_SELECTED_THREAD_KEY,
@@ -112,7 +108,7 @@ export function useUnifiedAgentChat({
   )
   const [selectedThread, setSelectedThread] = useState<AgentThread | null>(null)
 
-  const rawCodexModels = useMemo(
+  const codexModels = useMemo(
     () =>
       (
         codexAccounts.find(
@@ -121,14 +117,6 @@ export function useUnifiedAgentChat({
         )?.models ?? []
       ).filter((model) => !isBlockedModel(model.id)),
     [codexAccounts, selectedThread?.accountRef, accountRef]
-  )
-
-  const codexModels = useMemo(
-    () =>
-      testModelCap === 'luna'
-        ? filterLunaOrBelowCodexModels(rawCodexModels)
-        : [...rawCodexModels],
-    [rawCodexModels, testModelCap]
   )
 
   const [threadModelPicks, setThreadModelPicks] = useState<Record<string, string>>({})
@@ -141,9 +129,8 @@ export function useUnifiedAgentChat({
   }
   const selectedCodexModel =
     codexModels.find((model) => model.id === codexModelId) ??
-    (testModelCap === 'luna'
-      ? defaultLunaCodexModel(codexModels)
-      : (codexModels.find((model) => model.isDefault) ?? codexModels[0]))
+    codexModels.find((model) => model.isDefault) ??
+    codexModels[0]
 
   const claudeModelsFor = useCallback(
     (targetAccountRef: string | null | undefined) =>
@@ -155,17 +142,16 @@ export function useUnifiedAgentChat({
 
   const resolveModelRefForAccount = useCallback(
     (targetAccountRef: string | null | undefined): string | null => {
-      const targetCodexRaw =
+      const targetCodexModels =
         codexAccounts.find((a) => a.accountRef === targetAccountRef)?.models ??
-        rawCodexModels
+        codexModels
       return resolveAccountModelRef(targetAccountRef, { ...modelsByAgent, codex: codexModelId ?? undefined }, {
-        codexModels: targetCodexRaw,
+        codexModels: targetCodexModels,
         claudeModels: claudeModelsFor(targetAccountRef),
         agentModels,
-        testModelCap,
       })
     },
-    [agentModels, claudeModelsFor, codexAccounts, codexModelId, modelsByAgent, rawCodexModels, testModelCap]
+    [agentModels, claudeModelsFor, codexAccounts, codexModelId, modelsByAgent, codexModels]
   )
 
   const effectiveAccountRef = selectedThread?.accountRef ?? accountRef

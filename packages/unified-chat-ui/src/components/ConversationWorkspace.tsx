@@ -114,7 +114,6 @@ export type ConversationComposerRenderContext = {
 
 export type ConversationWorkspaceProps = {
   thread: AgentThread | null
-  testModelCap?: 'luna' | null
   /** `'local'` (Desktop) or `'cloud'` (Web Sandbox) */
   executionEnvironment?: 'local' | 'cloud'
   activeAgentId: AgentHarnessId
@@ -261,7 +260,6 @@ export function ConversationWorkspace({
   defaultReasoningEffortByAgent,
   codexAccounts = [],
   claudeAccounts = [],
-  testModelCap = null,
   selectedModelId,
   onSelectModel,
   permissionMode: controlledPermissionMode,
@@ -392,9 +390,8 @@ export function ConversationWorkspace({
         codexModels: models,
         claudeModels,
         agentModels,
-        testModelCap,
       }),
-    [activeAgentId, agentModels, claudeModels, models, testModelCap]
+    [activeAgentId, agentModels, claudeModels, models]
   )
   const modelIndex = useMemo(
     () => buildHarnessModelIndex(modelCatalog ?? []),

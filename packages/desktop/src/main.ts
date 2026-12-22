@@ -869,7 +869,6 @@ async function refreshMultiAgentDrivers() {
     () => ({ state: 'missing' as const })
   )
   cohostedOpenCodeConnected = copilotCred.state === 'connected'
-  const capLuna = process.env.NOOP_TEST_MODEL_CAP?.trim().toLowerCase() === 'luna'
 
   // Co-host Codex if not already the primary selected driver
   if (selectedAgentRuntime?.driverId !== 'codex' && codexAccountManager) {
@@ -958,7 +957,7 @@ async function refreshMultiAgentDrivers() {
         binarySha256: openCodeRt.sha256,
         home: openCodeHome,
         // Noop's default-model overlay, else the OpenCode config's model (the list's default row).
-        model: openCodeOverlayModel() ?? cliModelDefault('opencode', capLuna),
+        model: harnessOverrideModelRef('opencode') ?? cliModelDefault('opencode'),
         ...(copilotCred.state === 'connected' ? { copilotToken: copilotCred.token } : {}),
       })
     } catch {
@@ -977,7 +976,7 @@ async function refreshMultiAgentDrivers() {
         binary: piAgent.executablePath,
         binarySha256: piSha,
         home: path.join(selectedNoopHome.runtime.localDesktop.state, 'pi-home'),
-        model: cliModelDefault('pi', capLuna),
+        model: cliModelDefault('pi'),
         ...(copilotCred.state === 'connected'
           ? { copilotToken: copilotCred.token }
           : {}),
@@ -989,7 +988,7 @@ async function refreshMultiAgentDrivers() {
 
   // Co-host Hermes ACP whenever `hermes` / `hermes-acp` CLI is detected
   const hermesAgent = discovered.find((a) => a.id === 'hermes')
-  const hermesModel = cliModelDefault('hermes', capLuna)
+  const hermesModel = cliModelDefault('hermes')
   if (hermesAgent) {
     try {
       const hermesBytes = await readFile(hermesAgent.executablePath)
@@ -1286,27 +1285,14 @@ function laneCliModels(agentId: string) {
   )
 }
 
-/**
- * The default row of an agent CLI's model list as last read (luna-capped when
- * asked). An empty id (OpenCode's own default) means no model is passed.
- */
-function cliModelDefault(agentId: CliModelListAgentId, capLuna: boolean) {
-  return (
-    getAgentCliModelChoices(laneCliModels(agentId), capLuna ? 'luna' : null).find(
-      (choice) => choice.isDefault
-    )?.id || undefined
-  )
+// An empty id (OpenCode's own default) means no model is passed.
+function cliModelDefault(agentId: CliModelListAgentId) {
+  return getAgentCliModelChoices(laneCliModels(agentId)).find((choice) => choice.isDefault)?.id || undefined
 }
 
 function requireHarnessOverrides() {
   if (!harnessOverrides) throw new Error('Harness overrides are not ready.')
   return harnessOverrides
-}
-
-/** The OpenCode driver's model from Noop's overlay (not under the luna test cap), or null. */
-function openCodeOverlayModel() {
-  const capLuna = process.env.NOOP_TEST_MODEL_CAP?.trim().toLowerCase() === 'luna'
-  return capLuna ? null : harnessOverrideModelRef('opencode')
 }
 
 /** Noop's launch overlay for Claude: the default effort when one is set (ai-memory adds its layer in the daemon). */
@@ -1406,6 +1392,7 @@ function configureSelectedOpenCodeRuntimeCredential(
   runtime: DesktopOpenCodeRuntime,
   copilotToken: string | null
 ) {
+  const model = harnessOverrideModelRef('opencode')
   agentRuntimeConfig = {
     driver: {
       driverId: 'opencode',
@@ -1413,7 +1400,7 @@ function configureSelectedOpenCodeRuntimeCredential(
       binarySha256: runtime.sha256,
       home: runtime.home,
       ...(copilotToken ? { copilotToken } : {}),
-      ...(openCodeOverlayModel() ? { model: openCodeOverlayModel()! } : {})
+      ...(model ? { model } : {})
     },
     resolveEnvironment: resolveOpenCodeRuntimeEnvironment
   }
@@ -2452,11 +2439,7 @@ function registerIpcHandlers() {
         packagedVersion: app.getVersion(),
         packageDirectory: path.join(__dirname, '..')
       }),
-      loginEnabled: desktopLoginEnabled,
-      testModelCap:
-        process.env.NOOP_TEST_MODEL_CAP?.trim().toLowerCase() === 'luna'
-          ? ('luna' as const)
-          : null
+      loginEnabled: desktopLoginEnabled
     }
   })
   ipcMain.handle('desktop:browser-automate', async (event, input: unknown, threadId: string | null) => {
@@ -4693,7 +4676,6 @@ const mobileThreadDeps: MobileThreadDeps = {
     codexModels: harness === 'codex' && accountRef ? codexAccountManager?.models(accountRef) : undefined,
     claudeModels: harness === 'claude' && accountRef
       ? claudeAccountManager?.models(accountRef.replace(/^claude:/, '')) : undefined,
-    testModelCap: process.env.NOOP_TEST_MODEL_CAP === 'luna' ? 'luna' : null,
   }),
   listThreadIds: async () => {
     const result = await companionAgentProtocolRequest('thread/list', {})

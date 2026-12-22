@@ -288,15 +288,11 @@ impl NoopApp {
         e.suggestions_harness = Some(harness.clone());
         e.model_suggestions.clear();
         let host = self.host.clone();
-        #[cfg(not(target_family = "wasm"))]
-        let luna_cap = std::env::var("NOOP_TEST_MODEL_CAP").is_ok_and(|v| v == "luna");
-        #[cfg(target_family = "wasm")]
-        let luna_cap = false;
         let task = cx.spawn(async move |this, cx| {
             let Ok(result) = host.request("models/list", json!({ "harness": harness })).await else { return };
             let _ = this.update(cx, |this, cx| {
                 if let Some(e) = this.bots_ui.editor.as_mut().filter(|e| e.suggestions_harness.as_deref() == Some(harness.as_str())) {
-                    e.model_suggestions = crate::composer_model::models_list_choices(&result, &harness, luna_cap);
+                    e.model_suggestions = crate::composer_model::models_list_choices(&result, &harness);
                     cx.notify();
                 }
             });

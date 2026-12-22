@@ -64,7 +64,6 @@ import {
   structuredOutputMode,
   type StructuredOutputMode,
 } from '@noop-build/agent-runtime-contracts/structured-output'
-import { isLunaOrBelowAgentModel } from '@noop-build/agent-runtime-contracts/harness-catalog'
 import { runtimeProtocolError } from '@noop-build/agent-runtime-contracts'
 import { successResponse } from './jsonrpc-processing.js'
 import {
@@ -247,18 +246,6 @@ export class AppServerMessageProcessor {
 
   #resolveProject(projectId: string): AppServerProject | undefined {
     return this.#projects.get(projectId)
-  }
-
-  /** `modelRef` held to the test cap for the Driver `thread` runs on (its project's, or the first project's, profile). */
-  #testCappedThreadModelRef(thread: AgentThread, modelRef: string | undefined) {
-    if (!testModelCapIsLuna()) return modelRef
-    const project =
-      this.#projects.get(thread.projectId) ?? this.#projects.values().next().value
-    const profile = project ? accountExecutionProfile(project, thread.accountRef) : undefined
-    return testCappedModelRef(
-      profile && !(profile instanceof Error) ? profile.driver.driverId : undefined,
-      modelRef
-    )
   }
 
   /**
@@ -468,9 +455,6 @@ export class AppServerMessageProcessor {
       if (mutation.kind === 'new' && accountProfile instanceof Error) {
         return failure(request.id, 'resource_not_found', accountProfile.message)
       }
-      // The model the thread starts on, held to the test cap. Per-session
-      // instructions (a Noop bot's digest) and the bot's ai-memory env ride on
-      // the profile to the Driver.
       const executionProfile = accountProfile && !(accountProfile instanceof Error)
         ? withModelRef(
             {
@@ -479,10 +463,7 @@ export class AppServerMessageProcessor {
               ...(params.harnessConfig ? { harnessConfig: params.harnessConfig } : {}),
               ...(params.aiMemoryEnv ? { aiMemoryEnv: params.aiMemoryEnv } : {}),
             },
-            testCappedModelRef(
-              accountProfile.driver.driverId,
-              params.modelRef?.trim() || accountProfile.modelRef
-            )
+            params.modelRef?.trim() || accountProfile.modelRef
           )
         : undefined
       const result =
@@ -938,18 +919,13 @@ export class AppServerMessageProcessor {
         mutation.kind === 'pending'
           ? (mutation.result as { turnId: string; accepted: true })
           : { turnId: `turn_${randomUUID()}`, accepted: true as const }
-      // A turn that names no model runs on its thread's model; either way the
-      // test cap applies before the Driver sees it.
       const threadRecord = this.#threads.get(params.threadId)!.thread
       const options =
         mutation.kind === 'pending'
           ? undefined
           : withModelRef(
               params.options ?? {},
-              this.#testCappedThreadModelRef(
-                threadRecord,
-                params.options?.modelRef?.trim() || threadRecord.modelRef
-              )
+              params.options?.modelRef?.trim() || threadRecord.modelRef
             )
       const command: RuntimeCommandIntent =
         mutation.kind === 'pending'
@@ -2414,40 +2390,6 @@ function createThread(
 function withModelRef<T extends { modelRef?: string }>(value: T, modelRef: string | undefined): T {
   const { modelRef: _previous, ...rest } = value
   return (modelRef ? { ...rest, modelRef } : rest) as T
-}
-
-function testModelCapIsLuna() {
-  return process.env.NOOP_TEST_MODEL_CAP?.trim().toLowerCase() === 'luna'
-}
-
-/**
- * The one place the `NOOP_TEST_MODEL_CAP=luna` test cap is enforced: every
- * thread/start and turn/start model passes here (after a turn is given its
- * thread's model), whichever client sent it. Without the cap, `modelRef` is
- * returned unchanged. Under it, Codex runs on Luna unless a cheaper model was
- * asked for; Claude never runs an opus/fable-class model (haiku instead, also
- * when none was asked for, so the CLI default is never used); other agents
- * drop an above-Luna model and use their Driver's configured default, which
- * Desktop already picks from the Luna-capped CLI list.
- */
-function testCappedModelRef(driverId: string | undefined, modelRef: string | undefined) {
-  if (!testModelCapIsLuna()) return modelRef
-  const lower = modelRef?.toLowerCase() ?? ''
-  const isExpensive =
-    lower.includes('astra') ||
-    lower.includes('-sol') ||
-    lower.includes('/sol') ||
-    lower.includes('-terra') ||
-    lower.includes('/terra') ||
-    lower.includes('opus') ||
-    lower.includes('fable')
-  if (driverId === 'codex') {
-    return !modelRef || isExpensive ? 'codex/openai/gpt-6-luna' : modelRef
-  }
-  if (driverId === 'claude') {
-    return !modelRef || isExpensive ? 'claude/anthropic/haiku' : modelRef
-  }
-  return modelRef && isLunaOrBelowAgentModel(modelRef) ? modelRef : undefined
 }
 
 function accountExecutionProfile(

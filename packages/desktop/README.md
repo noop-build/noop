@@ -271,8 +271,6 @@ Exit codes: 0 means the turn ran to completion, not that the task succeeded
 error; 3 the final message was not valid JSON (for the schema) after the
 repair turns (JSON-only mode). Headless runs use the harness's own configuration as an interactive run
 would: `~/.codex` (AGENTS.md, MCP servers, hooks), `~/.claude`, and so on.
-Under `NOOP_TEST_MODEL_CAP=luna`, `exec` caps the model the same way Desktop
-does (Codex runs `gpt-6-luna`).
 
 ### Headless acceptance suite
 

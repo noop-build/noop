@@ -711,14 +711,6 @@ pub fn is_blocked_model(id: &str) -> bool {
     })
 }
 
-const ABOVE_LUNA_AGENT_MODEL_TOKENS: [&str; 9] = ["opus", "fable", "heavy", "astra", "sol", "terra", "sonnet", "pro", "max"];
-
-pub fn is_luna_or_below_agent_model(id: &str) -> bool {
-    !id.to_lowercase()
-        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '.'))
-        .any(|token| ABOVE_LUNA_AGENT_MODEL_TOKENS.contains(&token))
-}
-
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ModelChoice {
     /// The ref the driver expects (empty: the CLI's own default row).
@@ -735,13 +727,11 @@ pub struct ModelChoice {
     pub max_output: Option<u64>,
 }
 
-/// `getAgentCliModelChoices`: drop blocked models, and under the luna test cap the expensive
-/// classes; the CLI's default stays the default, else the first remaining row.
-pub fn agent_cli_model_choices(models: Vec<ModelChoice>, luna_cap: bool) -> Vec<ModelChoice> {
+/// Keep the CLI default when available, otherwise select the first unblocked model.
+pub fn agent_cli_model_choices(models: Vec<ModelChoice>) -> Vec<ModelChoice> {
     let mut allowed: Vec<ModelChoice> = models
         .into_iter()
         .filter(|m| !is_blocked_model(&m.id))
-        .filter(|m| !luna_cap || is_luna_or_below_agent_model(&m.id))
         .collect();
     let default = allowed.iter().position(|m| m.is_default).unwrap_or(0);
     for (ix, m) in allowed.iter_mut().enumerate() {
@@ -752,7 +742,7 @@ pub fn agent_cli_model_choices(models: Vec<ModelChoice>, luna_cap: bool) -> Vec<
 
 /// The picker rows for `harness` from a `models/list` result: its account-less ready entry
 /// (else the first ready one), one row per composer ref (`composerRefForCatalogModel`).
-pub fn models_list_choices(result: &Value, harness: &str, luna_cap: bool) -> Vec<ModelChoice> {
+pub fn models_list_choices(result: &Value, harness: &str) -> Vec<ModelChoice> {
     let entries = result["entries"].as_array().cloned().unwrap_or_default();
     let ready: Vec<&Value> = entries
         .iter()
@@ -783,7 +773,7 @@ pub fn models_list_choices(result: &Value, harness: &str, luna_cap: bool) -> Vec
             max_output: caps["maxOutput"].as_u64().filter(|w| *w > 0),
         });
     }
-    agent_cli_model_choices(rows, luna_cap)
+    agent_cli_model_choices(rows)
 }
 
 /// Compact token count for badges: `400K`, `1M`, `1.5M`, `8K`.
@@ -1024,12 +1014,10 @@ mod tests {
             ] },
             { "harness": "codex", "status": "ready", "models": [] },
         ] });
-        let rows = models_list_choices(&result, "cursor", false);
+        let rows = models_list_choices(&result, "cursor");
         assert_eq!(rows.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["auto", "claude-opus-5-5"]);
         assert!(rows[0].is_default);
         assert_eq!(rows[1].context_window, Some(1_000_000));
-        let capped = models_list_choices(&result, "cursor", true);
-        assert_eq!(capped.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["auto"]);
         assert_eq!(format_model_token_count(1_000_000), "1M");
         assert_eq!(format_model_token_count(400_000), "400K");
     }

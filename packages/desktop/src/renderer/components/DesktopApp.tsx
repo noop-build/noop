@@ -39,7 +39,6 @@ import type {
   DesktopWorkspaceStatus,
 } from '../../shared/desktop-api'
 import type { TeamParty } from '../../shared/desktop-api'
-import { defaultLunaCodexModel } from '../../shared/codex-profile-copy'
 import {
   DEFAULT_LEFT_SIDEBAR_WIDTH,
   DEFAULT_RIGHT_SIDEBAR_WIDTH,
@@ -180,7 +179,6 @@ export function DesktopApp() {
     Partial<Record<string, string>>
   >(loadStoredModelsByAgent)
 
-  const testModelCap = platform.capabilities.testModelCap ?? null
   // Cross-harness model catalog (null when main has no `models` bridge).
   const modelCatalog = useHarnessModelCatalog()
   // Model lists main reads from each agent's own CLI (opencode, grok, cursor,
@@ -200,7 +198,6 @@ export function DesktopApp() {
     platform.codexAuth.accounts,
     platform.claudeAuth.accounts,
     agentModels,
-    testModelCap,
     isCloudMode ? 'cloud' : 'local',
     placedThreadProjects,
     platform.unifier?.skills.items
@@ -564,21 +561,20 @@ export function DesktopApp() {
     if (codexModels.some((model) => model.id === modelsByAgent.codex)) return
     // No pick yet: Noop's default-model overlay, else the account's default.
     const next =
-      (testModelCap === 'luna'
-        ? defaultLunaCodexModel(codexModels)
-        : (codexModels.find((model) => model.model === overlayModels.codex) ??
-          codexModels.find((model) => model.isDefault))) ?? codexModels[0]!
+      codexModels.find((model) => model.model === overlayModels.codex) ??
+      codexModels.find((model) => model.isDefault) ??
+      codexModels[0]!
     setModelsByAgent((prev) => {
       const updated = { ...prev, codex: next.id }
       localStorage.setItem(SELECTED_MODELS_BY_AGENT_KEY, JSON.stringify(updated))
       localStorage.setItem(SELECTED_CODEX_MODEL_KEY, next.id)
       return updated
     })
-  }, [activeThreadAgentId, codexModels, isCloudMode, modelsByAgent.codex, overlayModels.codex, testModelCap])
+  }, [activeThreadAgentId, codexModels, isCloudMode, modelsByAgent.codex, overlayModels.codex])
 
   useEffect(() => {
     if (isCloudMode || activeThreadAgentId !== 'claude') return
-    const choices = getHarnessModelChoices('claude', { claudeModels, testModelCap })
+    const choices = getHarnessModelChoices('claude', { claudeModels })
     if (choices.length === 0) return
     if (choices.some((choice) => choice.id === modelsByAgent.claude)) return
     const next =
@@ -590,11 +586,11 @@ export function DesktopApp() {
       localStorage.setItem(SELECTED_MODELS_BY_AGENT_KEY, JSON.stringify(updated))
       return updated
     })
-  }, [activeThreadAgentId, claudeModels, isCloudMode, modelsByAgent.claude, overlayModels.claude, testModelCap])
+  }, [activeThreadAgentId, claudeModels, isCloudMode, modelsByAgent.claude, overlayModels.claude])
 
   useEffect(() => {
     if (isCloudMode || !CLI_LISTED_MODEL_AGENT_IDS.includes(activeThreadAgentId)) return
-    const choices = getHarnessModelChoices(activeThreadAgentId, { agentModels, testModelCap })
+    const choices = getHarnessModelChoices(activeThreadAgentId, { agentModels })
     if (choices.length === 0) return
     const picked = modelsByAgent[activeThreadAgentId]
     if (choices.some((choice) => choice.id === picked)) return
@@ -608,7 +604,7 @@ export function DesktopApp() {
       localStorage.setItem(SELECTED_MODELS_BY_AGENT_KEY, JSON.stringify(updated))
       return updated
     })
-  }, [activeThreadAgentId, agentModels, isCloudMode, modelsByAgent, overlayModels.opencode, testModelCap])
+  }, [activeThreadAgentId, agentModels, isCloudMode, modelsByAgent, overlayModels.opencode])
 
   // Reload threads and git status whenever a supervised worker starts or changes status in main
   // Only worker threads matter; the key changes only when a worker starts or changes status.
@@ -1371,7 +1367,6 @@ export function DesktopApp() {
                 claudeAccounts={
                   isCloudMode ? [] : platform.claudeAuth.accounts
                 }
-                testModelCap={isCloudMode ? null : testModelCap}
                 selectedModelId={
                   isCloudMode
                     ? (selectedCodexModel?.id ?? null)

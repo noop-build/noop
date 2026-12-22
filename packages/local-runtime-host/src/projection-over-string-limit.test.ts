@@ -76,15 +76,17 @@ test('a projection larger than the maximum string length still saves, reloads an
 
     const first = createAppServer({ runtime, queueCapacity: 16, projects, stateDirectory })
     const call = await connect(first)
-    // Each turn's text is stored several times: in the thread, its events and the mutation.
+    // Each turn's text is stored three times: in the turn, its turn.changed snapshot and its
+    // item.changed event.
     const threadIds: string[] = []
-    for (let index = 0; index < 5; index += 1) {
+    for (let index = 0; index < 6; index += 1) {
       threadIds.push(await startTurn(call, `large-${index}`, 'x'.repeat(2 ** 25)))
     }
-    const { size } = await stat(path.join(stateDirectory, 'app-server-projection.json'))
-    assert.ok(size > constants.MAX_STRING_LENGTH, `projection is only ${size} bytes`)
     const before = (await call('events/read', { threadId: threadIds[0] })).events as unknown[]
     await first.shutdown('test')
+    // Closing the database checkpoints the write-ahead log into the database file.
+    const { size } = await stat(path.join(stateDirectory, 'app-server-projection.sqlite'))
+    assert.ok(size > constants.MAX_STRING_LENGTH, `projection is only ${size} bytes`)
 
     const second = createAppServer({ runtime, queueCapacity: 16, projects, stateDirectory })
     const reload = await connect(second)

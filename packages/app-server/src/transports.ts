@@ -3,7 +3,7 @@ import type {
   AgentProtocolRequest,
   AgentProtocolResponse,
 } from '@noop-build/agent-protocol'
-import { AgentProtocolError } from '@noop-build/agent-protocol'
+import { AgentProtocolError, findMethod } from '@noop-build/agent-protocol'
 import type { BoundedTaskQueue } from './bounded-queue.js'
 import { failureResponse } from './jsonrpc-processing.js'
 import type { AppServerMessageProcessor } from './message-processor.js'
@@ -36,13 +36,25 @@ export class InProcessAgentProtocolClient
     if (this.#closed) return closedResponse(request.id)
     // A protocol failure (a full or closed queue) is a response, not a rejection.
     return this.queues.ingress
-      .run(() => this.processor.request(this.connectionId, request))
+      .run(() => this.processor.request(this.connectionId, request), this.#lane(request))
       .catch((error: unknown) => {
         if (error instanceof AgentProtocolError) {
           return failureResponse(request.id, error.code, error.message)
         }
         throw error
       })
+  }
+
+  // Requests about one thread keep their order; other threads, this connection's own
+  // requests and each global method run in lanes of their own.
+  #lane(request: AgentProtocolRequest): string {
+    const threadId = (request.params as { threadId?: unknown } | null | undefined)?.threadId
+    if (typeof threadId === 'string') return `thread:${threadId}`
+    const serialization = findMethod(request.method)?.serialization
+    if (!serialization || serialization.access === 'none') return ''
+    if (serialization.resource === 'connection') return `connection:${this.connectionId}`
+    if (serialization.resource === 'global') return `global:${serialization.key}`
+    return ''
   }
 
   notify(notification: AgentProtocolNotification): Promise<void> {

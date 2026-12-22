@@ -4,8 +4,9 @@ import {
   rename,
   writeFile,
 } from 'node:fs/promises'
-import { existsSync, readFileSync } from 'node:fs'
+import { closeSync, existsSync, openSync, readSync } from 'node:fs'
 import path from 'node:path'
+import { StringDecoder } from 'node:string_decoder'
 import type {
   AgentApproval,
   AgentProtocolEvent,
@@ -77,6 +78,52 @@ function packThread(projection: DurableThreadProjection) {
   return { ...projection, events, journalTurns }
 }
 
+// The file is one JSON document with a line per thread, because the whole document can pass
+// V8's maximum string length (512 MB). JSON.stringify never emits a raw newline, so every
+// newline is one of these separators.
+const HEADER = '{"schemaVersion":3,"threads":['
+const MUTATIONS_PREFIX = '],"mutations":'
+
+function* readLines(file: string): Generator<string> {
+  const descriptor = openSync(file, 'r')
+  try {
+    const buffer = Buffer.allocUnsafe(16 * 1024 * 1024)
+    const decoder = new StringDecoder('utf8')
+    let line = ''
+    let size: number
+    while ((size = readSync(descriptor, buffer)) > 0) {
+      const chunk = buffer.subarray(0, size)
+      let start = 0
+      let end: number
+      while ((end = chunk.indexOf('\n', start)) !== -1) {
+        yield line + decoder.write(chunk.subarray(start, end))
+        line = ''
+        start = end + 1
+      }
+      line += decoder.write(chunk.subarray(start))
+    }
+    if (line) yield line
+  } finally {
+    closeSync(descriptor)
+  }
+}
+
+function readState(file: string): unknown {
+  const lines = readLines(file)
+  const first = lines.next().value ?? ''
+  // Files written before threads had their own lines hold the whole document on one line.
+  if (first !== HEADER) return JSON.parse([first, ...lines].join('\n'))
+  const threads: unknown[] = []
+  for (const line of lines) {
+    if (line.startsWith(MUTATIONS_PREFIX)) {
+      const mutations: unknown = JSON.parse(line.slice(MUTATIONS_PREFIX.length, -1))
+      return { schemaVersion: 3, threads, mutations }
+    }
+    threads.push(JSON.parse(line.endsWith(',') ? line.slice(0, -1) : line))
+  }
+  throw new Error('app_server_projection_invalid: durable state is truncated.')
+}
+
 export class AppServerProjectionStore {
   readonly #statePath: string
   #activeSave: Promise<void> = Promise.resolve()
@@ -94,9 +141,7 @@ export class AppServerProjectionStore {
     if (!existsSync(this.#statePath)) {
       return { threads: [], mutations: [] }
     }
-    const value = JSON.parse(
-      readFileSync(this.#statePath, 'utf8')
-    ) as unknown
+    const value = readState(this.#statePath)
     if (!isPersistedProjectionState(value)) {
       throw new Error('app_server_projection_invalid: durable state is invalid.')
     }
@@ -137,13 +182,19 @@ export class AppServerProjectionStore {
 
   async #write(snapshot: AppServerProjectionSnapshot): Promise<void> {
     // Serialized synchronously here, so the live objects in the snapshot need no clone.
-    const state = { schemaVersion: 3, threads: snapshot.threads.map(packThread), mutations: snapshot.mutations }
-    const serialized = `${JSON.stringify(state)}\n`
+    const last = snapshot.threads.length - 1
+    const serialized = [
+      Buffer.from(`${HEADER}\n`),
+      ...snapshot.threads.map((thread, index) =>
+        Buffer.from(`${JSON.stringify(packThread(thread))}${index < last ? ',' : ''}\n`)
+      ),
+      Buffer.from(`${MUTATIONS_PREFIX}${JSON.stringify(snapshot.mutations)}}\n`),
+    ]
     const directory = path.dirname(this.#statePath)
     await mkdir(directory, { recursive: true, mode: 0o700 })
     await chmod(directory, 0o700)
     const temporaryPath = `${this.#statePath}.${process.pid}.tmp`
-    await writeFile(temporaryPath, serialized, { encoding: 'utf8', mode: 0o600 })
+    await writeFile(temporaryPath, serialized, { mode: 0o600 })
     await rename(temporaryPath, this.#statePath)
     await chmod(this.#statePath, 0o600)
   }

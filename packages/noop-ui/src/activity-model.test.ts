@@ -11,6 +11,7 @@ import {
   extractNormalizedEditFiles,
   extractNormalizedTaskList,
   extractReasoningHeader,
+  extractToolErrorMessage,
   extractTurnOpenedPullRequests,
   extractViewedImagePaths,
   formatTurnDuration,
@@ -20,9 +21,11 @@ import {
   isInterruptedItem,
   loadedSkills,
   parseMcpToolIdentity,
+  stripCitationMarkers,
   summarizeTurnDiffs,
   unwrapLoginShellCommand,
   visibleTurnItems,
+  withoutCitationMarkers,
   type ActivityItem,
 } from './activity-model'
 
@@ -61,6 +64,22 @@ describe('agent-activity-model (Orca chat UI parity)', () => {
       { ...attempt, status: 'interrupted' },
       { ...attempt, output: { success: false, content: [] } },
     ]), ['triage', 'review'])
+  })
+
+  it('labels the sandbox browser tool as Browser with the action and site', () => {
+    const open = makeToolCall({
+      name: 'browser',
+      tool: { name: 'browser', namespace: 'noop' },
+      arguments: { action: 'open', url: 'https://developer.mozilla.org/en-US/' },
+    })
+    assert.equal(classifyActivityCategory(open), 'browser')
+    const label = describeActivityItem(open)
+    assert.equal(label.mcp, undefined)
+    assert.equal([label.verb, label.target].join(' '), 'Browser · open developer.mozilla.org')
+    const click = describeActivityItem(
+      makeToolCall({ name: 'browser', tool: { name: 'browser', namespace: 'noop' }, arguments: { action: 'click', ref: '4' } })
+    )
+    assert.equal([click.verb, click.target].filter(Boolean).join(' '), 'Browser · click')
   })
 
   it('unwraps login shell wrappers cleanly', () => {
@@ -707,5 +726,68 @@ describe('turn outcome presentation', () => {
       visibleTurnItems({ status: 'completed', items: [notice], error: undefined }),
       [notice]
     )
+  })
+})
+
+describe('citation markers', () => {
+  const open = '\uE200'
+  const close = '\uE201'
+  const sep = '\uE202'
+  const marker = (ids: string) => `${open}cite${sep}${ids}${close}`
+
+  it('removes a complete marker and the space before it', () => {
+    assert.equal(stripCitationMarkers(`Safari 15.4+. ${marker('turn0search1')}`), 'Safari 15.4+.')
+  })
+
+  it('removes several markers, including ones with multiple ids', () => {
+    assert.equal(
+      stripCitationMarkers(`A ${marker('turn0search1')} and B ${marker(`turn0search2${sep}turn1view0`)}.`),
+      'A and B.'
+    )
+  })
+
+  it('removes malformed markers and stray delimiters', () => {
+    assert.equal(stripCitationMarkers(`one ${open}cite${sep}turn0 two ${marker('turn1')} end`), 'one two end')
+    assert.equal(stripCitationMarkers(`x${close} y${sep}z`), 'x yz')
+    assert.equal(stripCitationMarkers('plain text stays'), 'plain text stays')
+  })
+
+  it('never shows part of a marker while it streams in', () => {
+    const full = `Supported in Chrome 98. ${marker('turn0search1')}`
+    for (let end = 0; end <= full.length; end += 1) {
+      const shown = stripCitationMarkers(full.slice(0, end))
+      assert.ok(!/[\uE200-\uE202]/.test(shown), shown)
+      assert.ok(!shown.includes('cite'), shown)
+    }
+  })
+
+  it('cleans assistant items only, keeping unchanged items as they are', () => {
+    const answer = { itemId: 'a', turnId: 't', type: 'agentMessage', status: 'completed', visibility: 'user', text: `Done ${marker('turn0search0')}` } as AgentItem
+    assert.equal((withoutCitationMarkers(answer) as Extract<AgentItem, { type: 'agentMessage' }>).text, 'Done')
+    const plain = { ...answer, text: 'Done' } as AgentItem
+    assert.equal(withoutCitationMarkers(plain), plain)
+  })
+})
+
+describe('browser tool failure reason', () => {
+  it('reads the reason from a failed browser result', () => {
+    const failed = makeToolCall({
+      name: 'browser',
+      status: 'failed',
+      tool: { name: 'browser', namespace: 'noop' },
+      arguments: { action: 'click', ref: '4' },
+      output: {
+        success: false,
+        content: [{ type: 'text', text: '{"ok":false,"error":"element_not_found","message":"The page changed since your last snapshot, so ref 4 no longer points to an element. Take a new snapshot and use its refs."}' }],
+      },
+    })
+    assert.match(extractToolErrorMessage(failed) ?? '', /^The page changed since your last snapshot/)
+  })
+
+  it('still gives a reason when the result is empty, and none for a success', () => {
+    const empty = makeToolCall({ name: 'browser', status: 'failed', tool: { name: 'browser', namespace: 'noop' } })
+    assert.equal(extractToolErrorMessage(empty), 'The browser action failed without a reason.')
+    const ok = makeToolCall({ name: 'browser', tool: { name: 'browser', namespace: 'noop' } })
+    assert.equal(extractToolErrorMessage(ok), undefined)
   })
 })

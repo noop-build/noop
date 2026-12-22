@@ -2,7 +2,7 @@
  * Model of the turn rail beside the chat transcript: one tick per turn, a
  * preview card for the pointed one, and the user's bookmarked turns.
  */
-import { isEmptyStoppedTurn } from './activity-model'
+import { isEmptyStoppedTurn, stripCitationMarkers } from './activity-model'
 import { isQuietReply, teamMessageBatchCount } from './team-message'
 import type { AgentTurn } from './types'
 
@@ -32,8 +32,8 @@ export function turnPreview(turn: AgentTurn): TurnPreview {
         item.content.map((part) => (part.type === 'text' ? part.text : '')).join('\n')
       )
     } else if (item.type === 'agentMessage' && item.text.trim() && !isQuietReply(item.text)) {
-      if (item.phase === 'commentary') commentary = item.text
-      else answer = item.text
+      if (item.phase === 'commentary') commentary = stripCitationMarkers(item.text)
+      else answer = stripCitationMarkers(item.text)
     }
   }
   return {

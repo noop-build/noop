@@ -77,6 +77,9 @@ import {
   isActiveItem,
   isActivityItem,
   isFailedItem,
+  isSandboxBrowserTool,
+  extractToolErrorMessage,
+  stripCitationMarkers,
   isInterruptedItem,
   unwrapLoginShellCommand,
   type ActivityItem,
@@ -179,14 +182,14 @@ export function AgentItemView({
             }
           >
             <MessageResponse isAnimating={isActiveItem(item)}>
-              {item.text}
+              {stripCitationMarkers(item.text)}
             </MessageResponse>
           </MessageContent>
           {item.phase === 'commentary' || isActiveItem(item) ? null : (
             <AssistantHoverActionBar
               turnId={turnId ?? item.turnId}
               itemId={item.itemId}
-              text={item.text}
+              text={stripCitationMarkers(item.text)}
               isLatestResponse={isLatestResponse}
               busy={busy}
               onForkResponse={onForkResponse}
@@ -563,7 +566,7 @@ function ActivityDetails({
       }
       const cmdInfo = extractToolCommandInfo(item)
       const outText = extractToolPlainOutput(item)
-      const errMsg = (item.output?.error ?? item.error)?.message
+      const errMsg = extractToolErrorMessage(item)
       const searchHits = extractWebSearchHits(item)
       const category = classifyActivityCategory(item)
       const isSubagent = category === 'subagent'
@@ -1213,6 +1216,9 @@ function activityRetrySignature(item: ActivityItem): string | null {
     return command ? `cmd:${command}` : null
   }
   if (item.type === 'toolCall') {
+    // Browser actions differ only in their arguments (press Control+a, then
+    // press Backspace), so only an identical call counts as a retry.
+    if (isSandboxBrowserTool(item)) return `browser:${JSON.stringify(item.arguments ?? null)}`
     const label = describeActivityItem(item)
     return `tool:${item.tool.name}:${label.target?.split(/\s+/)[0] ?? ''}`
   }

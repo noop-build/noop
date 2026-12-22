@@ -212,6 +212,26 @@ function isBrowserShellCommand(command: string | null | undefined): boolean {
   )
 }
 
+/** The cloud sandbox's `browser` dynamic tool (one call per browser action). */
+export function isSandboxBrowserTool(item: Extract<AgentItem, { type: 'toolCall' }>) {
+  return item.tool.namespace === 'noop' && item.tool.name === 'browser'
+}
+
+/** "Browser · open example.com", "Browser · click", "Browser · screenshot". */
+function describeSandboxBrowserCall(item: Extract<AgentItem, { type: 'toolCall' }>) {
+  const args = normalizeRecordArgs(item.arguments)
+  const action = typeof args?.action === 'string' ? args.action : 'use'
+  let host: string | undefined
+  if (action === 'open' && typeof args?.url === 'string') {
+    try {
+      host = new URL(args.url).host
+    } catch {
+      host = args.url
+    }
+  }
+  return { verb: `Browser · ${action}`, target: host }
+}
+
 export function parseMcpToolIdentity(
   item: Extract<AgentItem, { type: 'toolCall' }>
 ): McpIdentity | null {
@@ -256,6 +276,7 @@ export function classifyActivityCategory(
     return 'image'
   }
   if (item.type === 'toolCall') {
+    if (isSandboxBrowserTool(item)) return 'browser'
     if (parseMcpToolIdentity(item) !== null) return 'mcp'
     const lower = item.tool.name.trim().toLowerCase()
     if (TODO_TOOL_NAMES.has(lower)) return 'todoList'
@@ -598,6 +619,9 @@ export function describeActivityItem(item: ActivityItem): ActivityDisplayLabel {
     }
     case 'toolCall': {
       const exitCode = extractToolExitCode(item)
+      if (isSandboxBrowserTool(item)) {
+        return { ...describeSandboxBrowserCall(item), exitCode, durationText }
+      }
       const mcp = parseMcpToolIdentity(item)
       if (mcp) {
         const args = normalizeRecordArgs(item.arguments)
@@ -1030,6 +1054,22 @@ export function extractToolExitCode(
     }
   }
   return undefined
+}
+
+/**
+ * Why a tool call failed. The sandbox browser reports its reason inside the
+ * result text ({"ok":false,"error":...,"message":...}), not as an item error.
+ */
+export function extractToolErrorMessage(
+  item: Extract<AgentItem, { type: 'toolCall' }>
+): string | undefined {
+  const message = (item.output?.error ?? item.error)?.message
+  if (message || !isSandboxBrowserTool(item) || !isFailedItem(item)) return message
+  try {
+    const result = JSON.parse(extractToolPlainOutput(item)) as unknown
+    if (isRecord(result) && typeof result.message === 'string' && result.message) return result.message
+  } catch {}
+  return 'The browser action failed without a reason.'
 }
 
 export function extractToolPlainOutput(
@@ -2415,6 +2455,30 @@ export function isCodexReviewAbortNotice(item: AgentItem): boolean {
 }
 
 /** Items to render for a settled turn, dropping notices the turn outcome already explains. */
+// OpenAI models write web-search citations inline as private-use markers:
+// U+E200 "cite" U+E202 "turn0search1" ... U+E201. Codex's agentMessage item
+// carries no URL for them, so they are removed whole (also an unfinished one
+// at the end of a streaming message, and stray delimiters).
+const CITATION_MARKER = /[ \t]*\uE200[^\uE200\uE201]*\uE201/g
+// An unclosed marker (malformed, or still streaming) ends where its ids end.
+const UNCLOSED_CITATION_MARKER = /[ \t]*\uE200[\w\uE202-]*/g
+const CITATION_DELIMITER = /[\uE200-\uE202]/g
+
+export function stripCitationMarkers(text: string): string {
+  if (!/[\uE200-\uE202]/.test(text)) return text
+  return text
+    .replace(CITATION_MARKER, '')
+    .replace(UNCLOSED_CITATION_MARKER, '')
+    .replace(CITATION_DELIMITER, '')
+}
+
+/** The item with citation markers removed from assistant text; the same object when there are none. */
+export function withoutCitationMarkers(item: AgentItem): AgentItem {
+  if (item.type !== 'agentMessage') return item
+  const text = stripCitationMarkers(item.text)
+  return text === item.text ? item : { ...item, text }
+}
+
 export function visibleTurnItems(
   turn: Pick<AgentTurn, 'status' | 'items' | 'error'>
 ): AgentItem[] {

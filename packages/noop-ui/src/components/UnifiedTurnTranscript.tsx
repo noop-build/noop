@@ -37,6 +37,7 @@ import {
   summarizeTurnDiffs,
   unwrapLoginShellCommand,
   visibleTurnItems,
+  withoutCitationMarkers,
   type ActivityItem,
   type TurnRenderSegment,
 } from '../activity-model'
@@ -485,7 +486,9 @@ export function ConversationTurn({
   const interrupted = isInterruptedTurnStatus(turn.status)
   const turnError = !running && !interrupted ? turn.error : undefined
   const errorPresentation = turnError ? describeTurnError(turnError) : null
-  const items = running ? turn.items : visibleTurnItems(turn)
+  const items = (running ? turn.items : visibleTurnItems(turn)).map(
+    withoutCitationMarkers
+  )
   const skills = loadedSkills(items)
   const layout = buildTurnFoldLayout(items, {
     status: turn.status,

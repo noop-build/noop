@@ -6,7 +6,7 @@ import {
   Workflow,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { AgentThread } from '@noop-build/unified-chat-ui'
+import type { AgentThread } from 'noop-ui/agent'
 import { Button } from '@/components/ui/button'
 import {
   Tooltip,

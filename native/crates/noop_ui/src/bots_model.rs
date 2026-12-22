@@ -1,4 +1,4 @@
-//! The Bots page and bot editor's pure model, ported from unified-chat-ui `bots-ui-model.ts`
+//! The Bots page and bot editor's pure model, ported from noop-ui `bots-ui-model.ts`
 //! (form state, validation, create input, edit patch, origin label, charter summary),
 //! `bot-avatar.ts` (palettes) and Desktop `core/bots/default-bot-name.ts`, plus the harness
 //! display names of `catalog.ts`.

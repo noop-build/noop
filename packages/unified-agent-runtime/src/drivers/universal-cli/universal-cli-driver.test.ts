@@ -194,6 +194,25 @@ for (const line of ${JSON.stringify(options.stdoutLines)}) console.log(JSON.stri
 const INIT = { type: 'system', subtype: 'init', session_id: 'conv-main-1' }
 const RESULT = { type: 'result', subtype: 'success', result: 'ok', session_id: 'conv-main-1' }
 
+it('cursor: an empty exit or an error result fails before JSON repair', async () => {
+  for (const stdoutLines of [[], [INIT, { ...RESULT, is_error: true, result: 'Provider unavailable' }]]) {
+    const { events } = await runCursorTurn({ stdoutLines })
+    const end = events.find(e => e.payload.type === 'turn.completed')?.payload
+    assert.ok(end?.type === 'turn.completed')
+    assert.equal(end.turn.status, 'failed')
+    assert.equal(end.turn.error?.code, 'cursor_result_failed')
+    assert.match(end.turn.error!.message, stdoutLines.length ? /Provider unavailable/ : /before system\/init/)
+    assert.ok(!events.some(e => e.payload.type === 'item.completed' && e.payload.item.type === 'agentMessage'))
+  }
+})
+
+it('cursor: a successful result supplies the message when there were no deltas', async () => {
+  const { events } = await runCursorTurn({ stdoutLines: [INIT, RESULT] })
+  const replies = events.flatMap(({ payload }) =>
+    payload.type === 'item.completed' && payload.item.type === 'agentMessage' ? [payload.item.text] : [])
+  assert.deepEqual(replies, ['ok'])
+})
+
 it('passes the selected skill file to Cursor with the original task', async () => {
   const skillRef = '/local/skills/git review/SKILL.md'
   const { seen } = await runCursorTurn({ skillRef, stdoutLines: [INIT, RESULT] })

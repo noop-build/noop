@@ -1,1 +1,1 @@
-export { BotAvatar } from '@noop-build/unified-chat-ui'
+export { BotAvatar } from 'noop-ui/workspace'

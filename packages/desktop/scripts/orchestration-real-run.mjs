@@ -62,9 +62,6 @@ const flag = (name, fallback) => {
   return i >= 0 && i + 1 < args.length ? args[i + 1] : fallback
 }
 const account = flag('account')
-// The leader thread is started here, outside the app's model picker. The app's
-// App Server holds it to NOOP_TEST_MODEL_CAP like every thread (Codex on Luna),
-// so with no --model it runs on the capped default.
 const model = flag('model')
 const briefFileFlag = flag('dogfood')
 let taskName = flag('task') ?? (briefFileFlag ? undefined : 'random')

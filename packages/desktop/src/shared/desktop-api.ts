@@ -113,7 +113,6 @@ export type { DesktopLocalAgentId, DesktopThemeId } from './local-agents'
 export type DesktopCapabilities = {
   appVersion: string
   loginEnabled: boolean
-  testModelCap?: 'luna' | null
 }
 
 export type DesktopAgentInventory = {

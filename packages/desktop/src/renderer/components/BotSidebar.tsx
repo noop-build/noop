@@ -29,7 +29,7 @@ import {
   threadState,
   threadTitle,
   type ChatAccentId,
-} from '@noop-build/unified-chat-ui'
+} from 'noop-ui/workspace'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'

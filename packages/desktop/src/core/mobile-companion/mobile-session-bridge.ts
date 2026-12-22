@@ -441,7 +441,7 @@ export class MobileSessionBridge {
   }
 
   /** One row per visible desktop bot, its chats grouped as the desktop bot sidebar groups them
-   *  (unified-chat-ui groupBotSidebar without a query): open, unarchived, not a team member. */
+   *  (noop-ui groupBotSidebar without a query): open, unarchived, not a team member. */
   async #botsList() {
     const [{ bots, threadBots, sidebar, memberThreadIds }, threadIds, worktreeIds] = await Promise.all([
       this.#deps.botSidebar(),
@@ -965,7 +965,7 @@ function isTurnActive(thread: AgentThread): boolean {
   return Boolean(lastTurn && ACTIVE_TURN_STATUSES.includes(lastTurn.status))
 }
 
-// The rest mirrors @noop-build/unified-chat-ui (bot-sidebar-model, bot-avatar), which main's
+// The rest mirrors noop-ui (bot-sidebar-model, bot-avatar), which main's
 // CommonJS build cannot import (it ships TypeScript source).
 
 function activityAt(thread: AgentThread): string {

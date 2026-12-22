@@ -86,77 +86,37 @@ async function appServerRecordingCommands(driverId: string) {
   }
 }
 
-async function withTestModelCap<T>(value: string | undefined, work: () => Promise<T>) {
-  const previous = process.env.NOOP_TEST_MODEL_CAP
-  if (value === undefined) delete process.env.NOOP_TEST_MODEL_CAP
-  else process.env.NOOP_TEST_MODEL_CAP = value
-  try {
-    return await work()
-  } finally {
-    if (previous === undefined) delete process.env.NOOP_TEST_MODEL_CAP
-    else process.env.NOOP_TEST_MODEL_CAP = previous
-  }
-}
+test('the driver receives the selected thread model and any subsequent turn override', async () => {
+  const server = await appServerRecordingCommands('codex')
+  const threadId = await server.startThread({ modelRef: 'codex/openai/gpt-6.2-sol' })
+  assert.equal(server.sessionStartModelRef(), 'codex/openai/gpt-6.2-sol')
+  assert.equal(await server.threadModelRef(threadId), 'codex/openai/gpt-6.2-sol')
 
-test('a turn without a model runs on its thread model; a turn that names one changes it', () =>
-  withTestModelCap(undefined, async () => {
-    const server = await appServerRecordingCommands('codex')
-    const threadId = await server.startThread({ modelRef: 'codex/openai/gpt-6-luna' })
-    assert.equal(await server.threadModelRef(threadId), 'codex/openai/gpt-6-luna')
+  await server.startTurn(threadId)
+  await server.startTurn(threadId, 'codex/openai/gpt-6-luna')
+  await server.startTurn(threadId)
 
-    await server.startTurn(threadId)
-    await server.startTurn(threadId, 'codex/openai/gpt-6.2-sol')
-    await server.startTurn(threadId)
+  assert.deepEqual(server.turnModelRefs(), [
+    'codex/openai/gpt-6.2-sol',
+    'codex/openai/gpt-6-luna',
+    'codex/openai/gpt-6-luna',
+  ])
+  assert.equal(await server.threadModelRef(threadId), 'codex/openai/gpt-6-luna')
+})
 
-    assert.deepEqual(server.turnModelRefs(), [
-      'codex/openai/gpt-6-luna',
-      'codex/openai/gpt-6.2-sol',
-      'codex/openai/gpt-6.2-sol',
-    ])
-    assert.equal(await server.threadModelRef(threadId), 'codex/openai/gpt-6.2-sol')
-  }))
+test('a thread with no model sends its turns without one', async () => {
+  const server = await appServerRecordingCommands('codex')
+  const threadId = await server.startThread()
+  await server.startTurn(threadId)
+  assert.equal(server.sessionStartModelRef(), undefined)
+  assert.deepEqual(server.turnModelRefs(), [null])
+})
 
-test('without the test cap, a thread with no model sends its turns without one', () =>
-  withTestModelCap(undefined, async () => {
-    const server = await appServerRecordingCommands('codex')
-    const threadId = await server.startThread()
-    await server.startTurn(threadId)
-    assert.equal(server.sessionStartModelRef(), undefined)
-    assert.deepEqual(server.turnModelRefs(), [null])
-  }))
-
-test('under NOOP_TEST_MODEL_CAP=luna, every Codex thread and turn runs on Luna unless a cheaper model is asked for', () =>
-  withTestModelCap('luna', async () => {
-    const server = await appServerRecordingCommands('codex')
-    const expensive = await server.startThread({ modelRef: 'codex/openai/gpt-6.2-sol' })
-    assert.equal(server.sessionStartModelRef(), 'codex/openai/gpt-6-luna')
-    assert.equal(await server.threadModelRef(expensive), 'codex/openai/gpt-6-luna')
-
-    // A thread started with no model (a script, an old thread) still gets Luna.
-    const unset = await server.startThread()
-    assert.equal(server.sessionStartModelRef(), 'codex/openai/gpt-6-luna')
-
-    await server.startTurn(expensive, 'codex/openai/gpt-6.2-astra')
-    await server.startTurn(unset)
-    await server.startTurn(unset, 'codex/openai/gpt-6-luna-mini')
-    assert.deepEqual(server.turnModelRefs(), [
-      'codex/openai/gpt-6-luna',
-      'codex/openai/gpt-6-luna',
-      'codex/openai/gpt-6-luna-mini',
-    ])
-  }))
-
-test('under NOOP_TEST_MODEL_CAP=luna, a Claude thread never runs an opus/fable model or the CLI default', () =>
-  withTestModelCap('luna', async () => {
-    const server = await appServerRecordingCommands('claude')
-    const threadId = await server.startThread({ modelRef: 'claude/anthropic/opus' })
-    assert.equal(server.sessionStartModelRef(), 'claude/anthropic/haiku')
-    await server.startTurn(threadId, 'claude/anthropic/fable')
-    await server.startTurn(threadId, 'claude/anthropic/sonnet')
-    await server.startTurn(threadId)
-    assert.deepEqual(server.turnModelRefs(), [
-      'claude/anthropic/haiku',
-      'claude/anthropic/sonnet',
-      'claude/anthropic/sonnet',
-    ])
-  }))
+test('Claude receives the requested thread and turn models', async () => {
+  const server = await appServerRecordingCommands('claude')
+  const threadId = await server.startThread({ modelRef: 'claude/anthropic/opus' })
+  assert.equal(server.sessionStartModelRef(), 'claude/anthropic/opus')
+  await server.startTurn(threadId, 'claude/anthropic/fable')
+  await server.startTurn(threadId)
+  assert.deepEqual(server.turnModelRefs(), ['claude/anthropic/fable', 'claude/anthropic/fable'])
+})

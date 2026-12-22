@@ -34,7 +34,7 @@ The companion listener does not start with the app. It starts once a phone is pa
 lsof -nP -iTCP:6769 -sTCP:LISTEN
 ```
 
-The mobile chat embeds the shared `@noop-build/unified-chat-ui` workspace in a local WebView. Install the root dependencies first. Mobile postinstall builds the document. Run `pnpm build:chat` in `mobile/` after editing the shared chat components or styles.
+The mobile chat embeds the shared `noop-ui` workspace in a local WebView. Install the root dependencies first. Mobile postinstall builds the document. Run `pnpm build:chat` in `mobile/` after editing the shared chat components or styles.
 
 Restart `pnpm dev` after changing Electron main-process code. Metro hot reload only applies to the mobile JavaScript bundle.
 

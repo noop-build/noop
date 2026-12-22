@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import type { MemoryEvent } from '../../core/bots'
-import { mergeMemoryEvents } from '@noop-build/unified-chat-ui'
+import { mergeMemoryEvents } from 'noop-ui/workspace'
 
 /**
  * Recent memory writes (by bots or the user), newest first, shared by the

@@ -29,16 +29,16 @@ describe('@noop-build/unified-agent-runtime', () => {
     ]
     assert.deepEqual(getHarnessModelChoices('hermes'), [])
     assert.equal(
-      getHarnessModelChoices('hermes', { agentModels: { hermes: hermesModels }, testModelCap: 'luna' })[0]?.id,
-      'copilot:gpt-6-luna'
+      getHarnessModelChoices('hermes', { agentModels: { hermes: hermesModels } })[0]?.id,
+      'anthropic:claude-opus-5-5'
     )
     assert.equal(
       resolveAccountModelRef(
         'agent:hermes',
         { hermes: 'anthropic:claude-opus-5-5' },
-        { agentModels: { hermes: hermesModels }, testModelCap: 'luna' }
+        { agentModels: { hermes: hermesModels } }
       ),
-      'copilot:gpt-6-luna'
+      'anthropic:claude-opus-5-5'
     )
     // No list read and no pick: no model, so Hermes uses its own default.
     assert.equal(resolveAccountModelRef('agent:hermes', {}, {}), null)
@@ -63,15 +63,6 @@ describe('@noop-build/unified-agent-runtime', () => {
     ]
     const claudeChoices = getHarnessModelChoices('claude', { claudeModels })
     assert.equal(claudeChoices.find((choice) => choice.isDefault)?.id, 'default')
-    assert.deepEqual(
-      getHarnessModelChoices('claude', { claudeModels, testModelCap: 'luna' }).map(
-        (choice) => [choice.id, choice.isDefault]
-      ),
-      [
-        ['sonnet', false],
-        ['haiku', true],
-      ]
-    )
     assert.equal(
       resolveAccountModelRef('claude:acct-1', { claude: 'sonnet' }, { claudeModels }),
       'claude/anthropic/sonnet'
@@ -84,9 +75,9 @@ describe('@noop-build/unified-agent-runtime', () => {
       resolveAccountModelRef(
         'claude:acct-1',
         { claude: 'opus' },
-        { claudeModels, testModelCap: 'luna' }
+        { claudeModels }
       ),
-      'claude/anthropic/haiku'
+      'claude/anthropic/opus'
     )
     // Rows as main reads them from an agent CLI's list command (fixture, no model call).
     const piModels = [
@@ -98,12 +89,6 @@ describe('@noop-build/unified-agent-runtime', () => {
     assert.equal(
       getHarnessModelChoices('pi', { agentModels }).find((choice) => choice.isDefault)?.id,
       'github-copilot/gpt-6.2-sol'
-    )
-    assert.deepEqual(
-      getHarnessModelChoices('pi', { agentModels, testModelCap: 'luna' }).map(
-        (choice) => [choice.id, choice.isDefault]
-      ),
-      [['github-copilot/gpt-6-luna', true]]
     )
     assert.deepEqual(getHarnessModelChoices('grok', { agentModels }), [])
     assert.deepEqual(getHarnessModelChoices('opencode'), [])
@@ -119,9 +104,9 @@ describe('@noop-build/unified-agent-runtime', () => {
       resolveAccountModelRef(
         'agent:pi',
         { pi: 'github-copilot/claude-opus-5' },
-        { agentModels, testModelCap: 'luna' }
+        { agentModels }
       ),
-      'github-copilot/gpt-6-luna'
+      'github-copilot/gpt-6.2-sol'
     )
     // No list read: keep an earlier pick, else send no model (the CLI's default).
     assert.equal(resolveAccountModelRef('agent:grok', { grok: 'grok-4.7' }, { agentModels }), 'grok-4.7')

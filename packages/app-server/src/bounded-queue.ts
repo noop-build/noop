@@ -6,11 +6,16 @@ type QueueItem<T> = {
   reject(error: unknown): void
 }
 
+/**
+ * Runs tasks with one total capacity (running plus waiting). Tasks in the same lane run one
+ * at a time in FIFO order; different lanes run concurrently.
+ */
 export class BoundedTaskQueue {
-  readonly #items: QueueItem<unknown>[] = []
+  // A lane exists while it has tasks; its first task is the one running.
+  readonly #lanes = new Map<string, QueueItem<unknown>[]>()
   readonly #capacity: number
   readonly #name: string
-  #running = false
+  #size = 0
   #closed = false
 
   constructor(name: string, capacity: number) {
@@ -21,7 +26,7 @@ export class BoundedTaskQueue {
     this.#capacity = capacity
   }
 
-  run<T>(task: () => Promise<T>): Promise<T> {
+  run<T>(task: () => Promise<T>, lane = ''): Promise<T> {
     if (this.#closed) {
       return Promise.reject(
         new AgentProtocolError(
@@ -30,7 +35,7 @@ export class BoundedTaskQueue {
         )
       )
     }
-    if (this.#items.length + Number(this.#running) >= this.#capacity) {
+    if (this.#size >= this.#capacity) {
       return Promise.reject(
         new AgentProtocolError(
           'queue_overloaded',
@@ -39,12 +44,19 @@ export class BoundedTaskQueue {
       )
     }
     return new Promise<T>((resolve, reject) => {
-      this.#items.push({
+      const item = {
         task,
         resolve: resolve as (value: unknown) => void,
         reject,
-      })
-      void this.#drain()
+      }
+      this.#size += 1
+      const items = this.#lanes.get(lane)
+      if (items) {
+        items.push(item)
+        return
+      }
+      this.#lanes.set(lane, [item])
+      void this.#drain(lane)
     })
   }
 
@@ -55,24 +67,30 @@ export class BoundedTaskQueue {
       'connection_closed',
       `${this.#name} queue is closed.`
     )
-    for (const item of this.#items.splice(0)) item.reject(error)
+    // Running tasks finish; waiting ones are rejected.
+    for (const items of this.#lanes.values()) {
+      const waiting = items.splice(1)
+      this.#size -= waiting.length
+      for (const item of waiting) item.reject(error)
+    }
   }
 
-  async #drain() {
-    if (this.#running) return
-    this.#running = true
+  async #drain(lane: string) {
+    const items = this.#lanes.get(lane)!
     try {
-      while (!this.#closed) {
-        const item = this.#items.shift()
-        if (!item) break
+      while (items.length > 0) {
+        const item = items[0]!
         try {
           item.resolve(await item.task())
         } catch (error) {
           item.reject(error)
+        } finally {
+          items.shift()
+          this.#size -= 1
         }
       }
     } finally {
-      this.#running = false
+      this.#lanes.delete(lane)
     }
   }
 }

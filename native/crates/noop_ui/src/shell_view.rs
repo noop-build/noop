@@ -530,7 +530,7 @@ impl NoopApp {
                         .border_color(hex(t.line))
                         .bg(hex(t.bg_raised))
                         .t_xs()
-                        .font_weight(gpui::FontWeight::MEDIUM)
+                        .font_weight(crate::theme::medium())
                         .text_color(hex(t.text_secondary))
                         .child(harness_mark(&id, 20., hex(t.text), hex(t.bg_panel)))
                         .child(name.clone())
@@ -553,7 +553,7 @@ impl NoopApp {
                         .flex()
                         .flex_col()
                         .gap_1()
-                        .child(div().t_base().font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.text)).child("Create your first bot"))
+                        .child(div().t_base().font_weight(crate::theme::medium()).text_color(hex(t.text)).child("Create your first bot"))
                         .child(div().max_w(zpx(360.)).t_sm().text_color(hex(t.muted)).child("Every chat is with a bot. Pick the agent it runs on, then start chatting.")),
                 )
                 .when(!agents.is_empty(), |d| d.child(quick))
@@ -600,7 +600,7 @@ impl NoopApp {
                         .items_center()
                         .gap_2p5()
                         .child(crate::assets::bot_record_avatar(bot, 24., hex(t.text), hex(t.bg_panel)))
-                        .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().t_sm().font_weight(gpui::FontWeight::MEDIUM).child(bot.name.clone())),
+                        .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().t_sm().font_weight(crate::theme::medium()).child(bot.name.clone())),
                 )
                 .children(intro.clone().map(|intro| {
                     div()
@@ -641,7 +641,7 @@ impl NoopApp {
             .flex_col()
             .gap_2()
             .text_left()
-            .child(div().px_3().t_sm().font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child("Talk to"))
+            .child(div().px_3().t_sm().font_weight(crate::theme::medium()).text_color(hex(t.muted)).child("Talk to"))
             .child(rows)
             .child(
                 div().child(

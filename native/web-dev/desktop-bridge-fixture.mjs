@@ -11,6 +11,7 @@
 //   FIXTURE_LOGIN=signedOut|signedIn  turns `loginEnabled` on with that starting auth state.
 //   FIXTURE_CODEX_EXTRA=1    adds two more connected Codex accounts (one at its limit).
 //   FIXTURE_LINK=connected   starts Link's wallet connected (`connecting` shows a made-up phrase).
+//   FIXTURE_VAULT_EMPTY=1    starts with an empty Vault.
 //
 // Every request is appended to REQUEST_LOG_PATH as one JSON line, with key, token and code
 // arguments replaced by "[redacted]". The process exits when its stdin closes.
@@ -228,6 +229,7 @@ const writeAppearance = () => {
   return state.appearance
 }
 const THEMES = ['light', 'warm', 'dark', 'dim']
+if (process.env.FIXTURE_VAULT_EMPTY) state.vault = []
 if (process.env.FIXTURE_CODEX_EXTRA) {
   state.codex.accounts.push(
     { accountRef: 'codex:acct-3', kind: 'chatgpt', email: 'team@example.test', planType: 'team', status: 'connected', isLocal: false, accessTokenExpiresAt: null, isDefault: false, models: [],

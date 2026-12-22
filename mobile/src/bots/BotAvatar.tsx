@@ -1,10 +1,10 @@
 import { useMemo } from 'react'
 import { Text, View } from 'react-native'
 import { SvgXml } from 'react-native-svg'
-import { DRIVERS } from '../../../packages/unified-chat-ui/src/lib/bot-avatars/drivers'
-import { LOGOS } from '../../../packages/unified-chat-ui/src/lib/bot-avatars/geometry'
+import { DRIVERS } from '../../../packages/noop-ui/src/lib/bot-avatars/drivers'
+import { LOGOS } from '../../../packages/noop-ui/src/lib/bot-avatars/geometry'
 
-// Copied from packages/unified-chat-ui/src/bot-avatar.ts (BOT_AVATAR_PALETTES): [light, dark] tile stops.
+// Copied from packages/noop-ui/src/bot-avatar.ts (BOT_AVATAR_PALETTES): [light, dark] tile stops.
 // That file imports a workspace package mobile cannot resolve, so the table lives here.
 const BOT_AVATAR_PALETTES: Record<string, readonly [string, string]> = {
   coral: ['#FF8A73', '#F04E37'],
@@ -29,7 +29,7 @@ function tileMarkup(palette: string, mark: string): string {
   return `<svg viewBox="0 0 100 100"><defs><linearGradient id="pg${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${hi}"/><stop offset="1" stop-color="${lo}"/></linearGradient></defs><rect x="4" y="4" width="92" height="92" rx="30" fill="url(#pg${u})"/><g fill="#fff">${mark}</g></svg>`
 }
 
-// The desktop's static avatar (unified-chat-ui scheduler.ts `avatarMarkup`) without its motion: the
+// The desktop's static avatar (noop-ui scheduler.ts `avatarMarkup`) without its motion: the
 // harness logo from the same drivers and geometry, on the palette tile. Style attributes only carry
 // animation transform origins, so they are dropped.
 function logoMarkup(harness: string, palette: string): string | null {

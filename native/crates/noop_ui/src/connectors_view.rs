@@ -1187,7 +1187,7 @@ impl NoopApp {
                     .gap_0p5()
                     .cursor_pointer()
                     .on_click(cx.listener(move |this, _, window, cx| this.open_connector(id.clone(), window, cx)))
-                    .child(truncate(div().t_xs().font_weight(gpui::FontWeight::MEDIUM).child(server.name.clone())))
+                    .child(truncate(div().t_xs().font_weight(crate::theme::medium()).child(server.name.clone())))
                     .child(truncate(div().font_family(crate::MONO_FONT).text_size(zpx(11.)).text_color(hex(t.muted)).child(model::server_address(server))))
                     .child(truncate(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(model::audience_summary(server, agents, workspaces)))),
             )
@@ -1287,7 +1287,7 @@ impl NoopApp {
                                 .flex()
                                 .flex_col()
                                 .gap_0p5()
-                                .child(truncate(div().t_xs().font_weight(gpui::FontWeight::MEDIUM).child(row.name.clone())))
+                                .child(truncate(div().t_xs().font_weight(crate::theme::medium()).child(row.name.clone())))
                                 .child(truncate(div().font_family(crate::MONO_FONT).text_size(zpx(11.)).text_color(hex(t.muted)).child(row.transport_summary.clone())))
                                 .child(truncate(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(model::join_names(&harnesses)))),
                         )
@@ -1463,7 +1463,7 @@ impl NoopApp {
                                     .min_w_0()
                                     .flex_col()
                                     .gap_1()
-                                    .child(div().t_xs().font_weight(gpui::FontWeight::MEDIUM).child("Share one process across agents"))
+                                    .child(div().t_xs().font_weight(crate::theme::medium()).child("Share one process across agents"))
                                     .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child("Noop runs the command once and every agent connects to it, instead of each agent starting its own copy. The shared copy runs outside your workspaces and keeps one state for all agents, so leave this off for connectors that work on the current folder.")),
                             )
                             .child(
@@ -1560,7 +1560,7 @@ impl NoopApp {
     fn render_kv_editor(&self, t: &Tokens, label: &'static str, editor: &KvEditor, block: Block, disabled: bool, cx: &mut Context<Self>) -> AnyElement {
         let env = !editor.header;
         let tag = if block == Block::Page { "page" } else { "add" };
-        let mut out = div().flex().flex_col().gap_1p5().child(div().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child(label));
+        let mut out = div().flex().flex_col().gap_1p5().child(div().text_size(zpx(11.)).font_weight(crate::theme::medium()).text_color(hex(t.muted)).child(label));
         for (ix, row) in editor.rows.iter().enumerate() {
             let value: AnyElement = if row.saved {
                 div()
@@ -1707,7 +1707,7 @@ impl NoopApp {
                                         .flex()
                                         .flex_col()
                                         .min_w_0()
-                                        .child(div().font_weight(gpui::FontWeight::MEDIUM).child(candidate.name.clone()))
+                                        .child(div().font_weight(crate::theme::medium()).child(candidate.name.clone()))
                                         .child(truncate(div().font_family(crate::MONO_FONT).text_size(zpx(11.)).text_color(hex(t.muted)).child(model::candidate_address(candidate)))),
                                 )
                                 .on_click(cx.listener(move |this, on: &bool, _, cx| {
@@ -1841,7 +1841,7 @@ fn block(t: &Tokens, title: &'static str) -> gpui::Div {
 }
 
 fn field_label(t: &Tokens, text: &'static str) -> gpui::Div {
-    div().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child(text)
+    div().text_size(zpx(11.)).font_weight(crate::theme::medium()).text_color(hex(t.muted)).child(text)
 }
 
 fn labeled(t: &Tokens, label: &'static str, field: impl IntoElement) -> gpui::Div {

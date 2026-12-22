@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { buildRepairPrompt } from '@noop-build/agent-runtime-contracts/structured-output'
 import test from 'node:test'
 import type { BotRecord } from '../core/bots'
@@ -456,10 +457,23 @@ else process.exit(1)
     } },
   })
   await writeFile(path.join(state, 'thread-bots.json'), JSON.stringify({ abc: 'reviewer' }))
-  await writeFile(path.join(state, 'app-server-projection.json'), JSON.stringify({ threads: [
-    { thread: { accountRef: 'claude:claude-local', threadId: 'abc' }, events: [event(50, now - 90000000), event(20), event(30)] },
-    { thread: { accountRef: 'claude:other', threadId: 'other' }, events: [event(33)] },
-  ] }))
+  // The tables and columns of the App Server projection that recentUsage reads.
+  const projection = new DatabaseSync(path.join(state, 'app-server-projection.sqlite'))
+  projection.exec(`
+    CREATE TABLE threads (thread_id TEXT PRIMARY KEY, json TEXT NOT NULL);
+    CREATE TABLE events (thread_id TEXT, cursor INTEGER, type TEXT, occurred_at TEXT, json TEXT, PRIMARY KEY (thread_id, cursor));
+  `)
+  for (const [threadId, accountRef, events] of [
+    ['abc', 'claude:claude-local', [event(50, now - 90000000), event(20), event(30)]],
+    ['other', 'claude:other', [event(33)]],
+  ] as const) {
+    projection.prepare('INSERT INTO threads VALUES (?, ?)').run(threadId, JSON.stringify({ thread: { threadId, accountRef } }))
+    events.forEach((entry, index) => {
+      projection.prepare('INSERT INTO events VALUES (?, ?, ?, ?, ?)')
+        .run(threadId, index + 1, entry.event.type, entry.occurredAt, JSON.stringify(entry))
+    })
+  }
+  projection.close()
   process.env.NOOP_DESKTOP_CLAUDE_BINARY = binary
   const daemon = await startAppServerDaemon({ home })
   const client = await AppServerClient.connect(daemon.socketPath)

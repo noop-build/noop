@@ -1,6 +1,6 @@
 // The bot sidebar's stored layout (docs/design/bot-sidebar.md §5.2): main reads
 // and writes it (core/sidebar-store). The sidebar's view model lives in
-// @noop-build/unified-chat-ui (bot-sidebar-model). No Node or DOM imports.
+// noop-ui (bot-sidebar-model). No Node or DOM imports.
 
 import type {
   SidebarSection,

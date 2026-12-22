@@ -1,0 +1,130 @@
+/* A host app styled like Macey: Tailwind v4 without preflight, defaults switched off, its own tokens and
+ * element defaults. noop-ui's stylesheet is imported from main.tsx. */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+@theme static {
+  --color-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --font-*: initial;
+  --spacing: 4px;
+
+  --color-canvas: #f3f2f5;
+  --color-surface: #ffffff;
+  --color-surface-2: #f8f7fa;
+  --color-surface-3: #e7e5ea;
+  --color-line: #d7d4dc;
+  --color-line-2: #e4e2e8;
+  --color-fg: #16181b;
+  --color-fg-2: #33383d;
+  --color-muted: #565b61;
+  --color-primary: #5b3fd1;
+  --color-primary-soft: #efecfc;
+  --color-primary-line: #c7bdf3;
+  --color-on-primary: #ffffff;
+  --color-ok: #2f7d43;
+  --color-warn: #9a4a00;
+  --color-warn-soft: #fdf3dc;
+  --color-warn-line: #e9c77c;
+  --color-bad: #8e1a10;
+  --color-bad-soft: #fbeae8;
+  --color-bad-line: #edb9b2;
+
+  --text-sm: calc(12rem / 14);
+  --text-base: calc(13rem / 14);
+  --text-lg: calc(15rem / 14);
+  --radius-sm: 3px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --font-sans: Georgia, 'Times New Roman', serif;
+  --shadow-focus: 0 0 0 3px rgb(91 63 209 / 0.25);
+}
+
+@layer base {
+  :root {
+    font-family: var(--font-sans);
+    font-size: 87.5%;
+    line-height: 1.4;
+    color: var(--color-fg);
+    background: var(--color-canvas);
+  }
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+  input,
+  select,
+  textarea {
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    padding: 0 12px;
+    height: 38px;
+    background: var(--color-surface);
+  }
+  textarea {
+    height: auto;
+    padding: 10px 12px;
+  }
+  textarea:focus {
+    box-shadow: var(--shadow-focus);
+  }
+  button {
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    padding: 4px 10px;
+    cursor: pointer;
+  }
+}
+
+/* The chat in the host's palette: map the --chat-* contract onto host tokens. */
+[data-theme='host'] {
+  --chat-bg: var(--color-surface);
+  --chat-bg-raised: var(--color-surface);
+  --chat-bg-inset: var(--color-surface);
+  --chat-bg-muted: var(--color-surface-2);
+  --chat-bg-hover: var(--color-surface-3);
+  --chat-bg-composer: var(--color-surface);
+  --chat-bubble: var(--color-primary-soft);
+  --chat-bubble-fg: var(--color-fg);
+  --chat-line: var(--color-line);
+  --chat-line-soft: var(--color-line-2);
+  --chat-line-focus: var(--color-primary);
+  --chat-fg: var(--color-fg);
+  --chat-fg-secondary: var(--color-fg-2);
+  --chat-fg-muted: var(--color-muted);
+  --chat-accent: var(--color-primary);
+  --chat-accent-fg: var(--color-on-primary);
+  --chat-accent-soft: var(--color-primary-soft);
+  --chat-accent-line: var(--color-primary-line);
+  --chat-success: var(--color-ok);
+  --chat-warning: var(--color-warn);
+  --chat-warning-soft: var(--color-warn-soft);
+  --chat-warning-line: var(--color-warn-line);
+  --chat-danger: var(--color-bad);
+  --chat-danger-soft: var(--color-bad-soft);
+  --chat-danger-line: var(--color-bad-line);
+  --chat-danger-fg: var(--color-bad);
+  --chat-font-sans: system-ui, sans-serif;
+  /* rem-based, so the chat follows the host's (and the browser's) text size. */
+  --chat-text-md: var(--text-base);
+  --chat-text-sm: var(--text-sm);
+  --chat-radius-md: 3px;
+  --chat-radius-lg: 8px;
+  background: var(--chat-bg);
+}
+[data-theme='dark'] {
+  background: var(--chat-bg);
+}

@@ -135,7 +135,6 @@ before(async () => {
     SHELL: '/usr/bin/false',
     TMPDIR: os.tmpdir(),
     NOOP_HOME: root,
-    NOOP_TEST_MODEL_CAP: 'luna',
     FAKE_CURSOR_LOG: fakeLog,
   }
 })

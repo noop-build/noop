@@ -8,6 +8,7 @@
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { parseArgs } from 'node:util'
 
 const USAGE = `Usage: NOOP_HOME=<profile> node packages/desktop/scripts/noop-tasks.mjs [options]
@@ -50,7 +51,23 @@ if (!Number.isInteger(limit) || limit <= 0) {
 const stateDir = path.join(home, 'runtime/local-desktop/state')
 const readJson = (file, fallback) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : fallback)
 
-const projection = readJson(path.join(stateDir, 'app-server-projection.json'), { threads: [] })
+// The App Server projection, opened read-only: threads with their current turns.
+function readThreads(file) {
+  if (!existsSync(file)) return []
+  const db = new DatabaseSync(file, { readOnly: true })
+  try {
+    const turns = db.prepare('SELECT json FROM turns WHERE thread_id = ? ORDER BY position')
+    return db.prepare('SELECT thread_id, json FROM threads ORDER BY rowid').all().map((row) => {
+      const { thread } = JSON.parse(row.json)
+      if (thread.turns) thread.turns.data = turns.all(row.thread_id).map((turn) => JSON.parse(turn.json))
+      return thread
+    })
+  } finally {
+    db.close()
+  }
+}
+
+const threads = readThreads(path.join(stateDir, 'app-server-projection.sqlite'))
 const threadBots = readJson(path.join(stateDir, 'thread-bots.json'), {})
 const teams = readJson(path.join(stateDir, 'teams.json'), { teams: [] }).teams
 const recaps = readJson(path.join(stateDir, 'thread-recaps.v1.json'), { recaps: {} }).recaps
@@ -79,8 +96,7 @@ function firstUserPrompt(thread) {
   return thread.preview ?? ''
 }
 
-const tasks = projection.threads
-  .map(({ thread }) => thread)
+const tasks = threads
   .filter((thread) => threadBots[thread.threadId])
   .map((thread) => {
     const botId = threadBots[thread.threadId]

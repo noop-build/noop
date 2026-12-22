@@ -44,7 +44,7 @@ import type {
 } from '../../shared/desktop-api'
 import { ScreenshotMarkup } from './ScreenshotMarkup'
 import { PaneDialog } from './PaneDialog'
-import { ipcErrorMessage } from '@noop-build/unified-chat-ui'
+import { ipcErrorMessage } from 'noop-ui/workspace'
 
 const PROFILE_ID = 'default'
 

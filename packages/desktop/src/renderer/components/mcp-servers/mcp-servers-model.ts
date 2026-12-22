@@ -10,7 +10,7 @@ import {
   type HostMcpWorkspaces,
   type McpPasteRefusal,
 } from '../../../integrations'
-import { ipcErrorMessage } from '@noop-build/unified-chat-ui'
+import { ipcErrorMessage } from 'noop-ui/workspace'
 import { DESKTOP_LOCAL_AGENT_CATALOG } from '../../../shared/local-agents'
 
 export type McpWorkspace = { projectId: string; root: string; displayName: string }

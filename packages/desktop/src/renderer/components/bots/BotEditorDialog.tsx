@@ -2,10 +2,10 @@ import {
   BotEditorDialog as BotEditorDialogView,
   type BotAccountChoices,
   type BotEditorDialogProps,
-} from '@noop-build/unified-chat-ui'
+} from 'noop-ui/workspace'
 import { codexAccountBadge } from '../../../shared/codex-profile-copy'
 
-export type { BotEditorTarget } from '@noop-build/unified-chat-ui'
+export type { BotEditorTarget } from 'noop-ui/workspace'
 
 const ACCOUNT_STATUS_NOTE: Record<string, string> = {
   reauth_required: ' · needs sign-in',

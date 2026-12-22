@@ -3,12 +3,12 @@ const { getDefaultConfig } = require('expo/metro-config')
 
 const projectRoot = __dirname
 const sharedRoot = path.resolve(projectRoot, '..', 'src', 'shared')
-// Bot avatars draw the desktop's logo drivers and geometry (pure string builders) from unified-chat-ui.
+// Bot avatars draw the desktop's logo drivers and geometry (pure string builders) from noop-ui.
 const botAvatarsRoot = path.resolve(
   projectRoot,
   '..',
   'packages',
-  'unified-chat-ui',
+  'noop-ui',
   'src',
   'lib',
   'bot-avatars'

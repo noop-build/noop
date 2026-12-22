@@ -1,1 +1,1 @@
-export { confirmDialog } from '@noop-build/unified-chat-ui'
+export { confirmDialog } from 'noop-ui/workspace'

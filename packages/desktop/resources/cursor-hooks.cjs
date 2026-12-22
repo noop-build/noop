@@ -25,29 +25,64 @@ function fastContext(event) {
     }))
 }
 
-function beforeShell(event) {
-  const result = require('./cursor-hook.cjs').hook(event)
-  if (/(?:^|[\s;&|])agentic-(?:fast|preview)(?=\s|$)/.test(event.tool_input?.command)) {
-    const bin = fastBin.replaceAll("'", "'\\''")
-    return { updated_input: { ...event.tool_input, command: `export PATH='${bin}':"$PATH"; ${event.tool_input.command}` } }
+const fastCommand = /(?:^|[\s;&|])agentic-(?:fast|preview)(?=\s|$)/
+const nodeOutput = /(?:^|\s)(?:agentic-node cursor-output|AGENTIC_NODE_OUT=raw)(?=\s|$)/
+
+// Only independent displays can be shortened. Keep quoted separators inside
+// their arguments and leave compound shell syntax we cannot isolate alone.
+function shellParts(command) {
+  const plain = command.replace(/'[^']*'|"(?:[^"\\]|\\.)*"|\\[^\n]/g, s => 'x'.repeat(s.length))
+  if (/`|\\\n|\$\(|\$'/.test(command) || /['"\\#(){}\r]|<<|\|&?\s*\n/.test(plain)) return []
+  if (/(?:^|[\s;&|])(?:if|for|while|until|select|case|function)\b/.test(plain)) return []
+  const parts = []
+  let start = 0
+  for (const { index, 0: sep } of plain.matchAll(/&&|\|\||[;\n]|$/g)) {
+    const text = command.slice(start, index)
+    const syntax = plain.slice(start, index).replace(/\s2>\/dev\/null(?=\s|$)/g, '')
+    const display = /\S/.test(syntax) && !/[|&<>]/.test(syntax) && !fastCommand.test(text) && !nodeOutput.test(text)
+    parts.push({ text, sep, display })
+    start = index + sep.length
   }
-  const input = result.updated_input
-  if (input?.command.includes('agentic-node cursor-output')) {
-    const bin = path.join(__dirname, 'bin').replaceAll("'", "'\\''")
-    input.command = `export PATH='${bin}':"$PATH"; ${input.command}`
-  }
-  // Keep Agentic Node's summaries and explicit raw-output choices intact.
-  const rtk = process.argv[2]
-  if (input || !rtk || event.tool_name !== 'Shell') return result
-  const reply = JSON.parse(execFileSync(rtk, ['hook', 'cursor'], {
+  return parts
+}
+
+function rtkHook(event, rtk, parts) {
+  // Ask RTK once about the complete request, including its permission verdict.
+  const { updated_input: edit, ...verdict } = JSON.parse(execFileSync(rtk, ['hook', 'cursor'], {
     input: JSON.stringify(event), encoding: 'utf8', cwd: event.cwd || event.workspace_roots?.[0],
   }))
-  if (!reply.updated_input) return reply
-  reply.updated_input = { ...event.tool_input, ...reply.updated_input }
-  if (process.platform !== 'win32') {
-    // Cursor's login shell can replace the PATH inherited from Noop.
-    const dir = path.dirname(rtk).replaceAll("'", "'\\''")
-    reply.updated_input.command = `export PATH='${dir}':"$PATH"; ${reply.updated_input.command}`
+  if (!edit || !parts.length || verdict.permission === 'deny' || verdict.continue === false) return verdict
+  const rewritten = shellParts(edit.command)
+  if (rewritten.length !== parts.length || parts.some((p, i) => p.sep !== rewritten[i].sep)) return verdict
+  const changes = parts.map((p, i) => p.display && rewritten[i].display ? rewritten[i].text : p.text)
+  if (changes.every((text, i) => text === parts[i].text)) return verdict
+  const command = parts.map((p, i) => changes[i] + p.sep).join('')
+  return { ...verdict, updated_input: { ...edit, command } }
+}
+
+function beforeShell(event) {
+  const command = event.tool_input?.command
+  if (event.tool_name !== 'Shell' || !command) return {}
+  const fast = fastCommand.test(command)
+  const node = fast ? undefined : require('./cursor-hook.cjs').hook(event).updated_input
+  const rtk = process.argv[2]
+  const base = node?.command ?? command
+  let reply = {}
+  if (rtk && process.env.AGENTIC_NODE_OUT !== 'raw') {
+    const parts = shellParts(base)
+    // Preserve RTK's verdict even for a plain pipeline with no eligible rewrite.
+    if ((!fast && !node) || parts.some(p => p.display)) reply = rtkHook(event, rtk, parts)
+  }
+  if (reply.permission === 'deny' || reply.continue === false) return reply
+  const updated = reply.updated_input?.command ?? base
+  // Cursor's login shell can replace the PATH inherited from Noop.
+  const bins = []
+  if (fast) bins.push(fastBin)
+  if (node?.command.includes('agentic-node cursor-output')) bins.push(path.join(__dirname, 'bin'))
+  if (reply.updated_input && process.platform !== 'win32') bins.push(path.dirname(rtk))
+  if (bins.length || updated !== command) {
+    const prefix = bins.length ? `export PATH='${bins.join(':').replaceAll("'", "'\\''")}':"$PATH"; ` : ''
+    reply.updated_input = { ...event.tool_input, ...reply.updated_input, command: prefix + updated }
   }
   return reply
 }
@@ -61,7 +96,7 @@ function shellHook(event) {
   const reply = beforeShell(event)
   const input = { ...event.tool_input, ...reply.updated_input }
   const command = input.command
-  if (!dir || event.tool_name !== 'Shell' || !command || reply.permission === 'deny' ||
+  if (!dir || event.tool_name !== 'Shell' || !command || reply.permission === 'deny' || reply.continue === false ||
       command.includes(dir) || command.includes('NOOP_HEADROOM_DIR') ||
       process.env.AGENTIC_NODE_OUT === 'raw' || command.includes('AGENTIC_NODE_OUT=raw')) return reply
   const quote = value => "'" + value.replaceAll("'", "'\\''") + "'"

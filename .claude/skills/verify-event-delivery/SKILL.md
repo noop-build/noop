@@ -38,7 +38,7 @@ one process; Desktop main and the renderer talk to it over its socket):
 | `packages/desktop/src/app-server-daemon/orchestration-host.ts` | `#watch` (events/subscribe start cursor, `watchWithRetry` over the daemon's internal watch, `.catch` / `.finally`), `stopWatchers`, `resume` | `IwRead`, `IwWrite`, `IwWake`, `IwReadFail`, `IwRetry`, `Restart` |
 | `packages/desktop/src/app-server-daemon/protocol.ts` | `events/watch`, `events/watch-batch`, `events/watch-ended`, `WatchEndReason` | frames |
 | `packages/desktop/src/main.ts` | `desktop:agent-protocol-subscribe` handler (batch relay, normal end -> `ended: 'runtime-restarted'`, failure -> `error`), `rotateAgentProtocolConnection`, `notifyAgentProtocolSubscriptionsRestarted`; `watchMobileCompanionThread` (same `watchWithRetry` policy as `#watch`, not modeled separately) | `Subscribe`, `RecvEnded`, `RecvFailed`; `Iw*` |
-| `packages/unified-chat-ui/src/hooks/useUnifiedAgentChat.ts` | `hydrateThread` (events/read `metadataOnly`, then thread/read), the subscription effect (batch -> `applyEvents` + `cursorRef`, `onEnded`, `onError`) | `Hydrate1`, `Hydrate2`, `Recv`, `RecvEnded`, `RecvFailed` |
+| `packages/noop-ui/src/hooks/useUnifiedAgentChat.ts` | `hydrateThread` (events/read `metadataOnly`, then thread/read), the subscription effect (batch -> `applyEvents` + `cursorRef`, `onEnded`, `onError`) | `Hydrate1`, `Hydrate2`, `Recv`, `RecvEnded`, `RecvFailed` |
 
 Quick check: `git diff --stat <base> -- <files above>` (`<base>` is the commit
 your change started from) and then read the hunks: a hunk inside one of the listed functions (or that changes what they

@@ -2969,7 +2969,6 @@ export function resolveUnblockedModelRef(
 ): string | null {
   // Superseded (blocklisted) models are never sent: drop such a request and
   // such Claude rows, and fall back to the agent's first non-blocked default.
-  // (The NOOP_TEST_MODEL_CAP test cap is App Server's, on every thread/turn start.)
   const requestedModelRef = requested && !isBlockedModel(requested) ? requested : null
   if (requestedModelRef) return requestedModelRef
   if (agentId === 'claude') {

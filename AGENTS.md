@@ -20,6 +20,12 @@ attempt it silently as a side effect of unrelated work. Do not "fix" the private
 repo's copies as a byproduct of work done here, and do not backport this repo's
 changes into the private repo unless explicitly asked.
 
+The shared chat UI is different: its only source is `packages/noop-ui` here
+(packed as the npm package `noop-ui`). Desktop and mobile use its source from this
+workspace; the web client in the private repo consumes the packed tarball from its
+`vendor/` folder.
+UI used by two or more apps goes in `noop-ui`; UI used by one app stays in that app.
+
 # Language
 
 Reply to the user in Chinese, even when the user writes in English, unless they explicitly ask for another language in the current conversation.
@@ -63,8 +69,6 @@ file containing hi". They waste quota and prove nothing.
   never means calling `cursor-agent` with a personal login. Run the control
   arm alongside the test arm without asking; do not substitute historical
   baseline numbers.
-- Start every test instance with `NOOP_TEST_MODEL_CAP=luna` so any Codex
-  session runs on `gpt-6-luna` instead of its expensive default (Sol/Astra).
 - Toy prompts are acceptable only as fixtures in unit tests of app logic that do
   not reach a real model.
 

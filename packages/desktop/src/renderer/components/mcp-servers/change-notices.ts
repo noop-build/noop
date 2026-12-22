@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { NoticeToasterProps } from '@noop-build/unified-chat-ui'
+import type { NoticeToasterProps } from 'noop-ui/agent'
 
 type Notice = NoticeToasterProps['warnings'][number]
 

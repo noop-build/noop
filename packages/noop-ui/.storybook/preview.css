@@ -1,0 +1,45 @@
+@import "../src/styles/build.css";
+
+/* Storybook only: scan stories and this folder. */
+@source "../src/stories";
+@source "./*.tsx";
+
+body {
+  margin: 0;
+}
+/* "host": a host app mapping its own palette onto the contract (a Macey-like clinic app). */
+[data-theme="host"] {
+  --chat-bg: #f3f2f5;
+  --chat-bg-raised: #ffffff;
+  --chat-bg-inset: #ffffff;
+  --chat-bg-muted: #f8f7fa;
+  --chat-bg-hover: #e7e5ea;
+  --chat-bg-composer: #ffffff;
+  --chat-bubble: #efecfc;
+  --chat-bubble-fg: #16181b;
+  --chat-line: #d7d4dc;
+  --chat-line-soft: #e4e2e8;
+  --chat-line-strong: #c8c4ce;
+  --chat-line-composer: #d7d4dc;
+  --chat-line-focus: #5b3fd1;
+  --chat-fg: #16181b;
+  --chat-fg-secondary: #33383d;
+  --chat-fg-muted: #565b61;
+  --chat-fg-faint: #6f747a;
+  --chat-fg-code: #16181b;
+  --chat-fg-icon: #565b61;
+  --chat-accent: #5b3fd1;
+  --chat-accent-fg: #ffffff;
+  --chat-accent-soft: #efecfc;
+  --chat-accent-line: #c7bdf3;
+  --chat-success: #2f7d43;
+  --chat-warning: #9a4a00;
+  --chat-warning-soft: #fdf3dc;
+  --chat-warning-line: #e9c77c;
+  --chat-danger: #8e1a10;
+  --chat-danger-soft: #fbeae8;
+  --chat-danger-line: #edb9b2;
+  --chat-danger-fg: #8e1a10;
+  --chat-radius-md: 3px;
+  --chat-radius-lg: 8px;
+}

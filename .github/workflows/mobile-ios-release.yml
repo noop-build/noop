@@ -45,7 +45,7 @@ jobs:
         with:
           node-version: '24'
 
-      # Mobile's postinstall builds the chat WebView from packages/unified-chat-ui, which resolves
+      # Mobile's postinstall builds the chat WebView from packages/noop-ui, which resolves
       # its build tools from the root workspace, so the root install comes first.
       - name: Install root dependencies
         run: pnpm install --frozen-lockfile

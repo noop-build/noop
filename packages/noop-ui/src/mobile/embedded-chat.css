@@ -1,0 +1,45 @@
+html,
+body,
+#root,
+#root > main {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--chat-bg);
+  -webkit-text-size-adjust: 100%;
+}
+#root > p {
+  padding: 1rem;
+  color: var(--chat-fg-muted);
+}
+/* The native stack already supplies the title, tab switcher and back action. */
+#root > main > .ucu-root > header {
+  display: none;
+}
+@media (pointer: coarse) {
+  input,
+  textarea {
+    font-size: 16px;
+  }
+  [data-testid='chat-control-strip'] button {
+    min-width: 38px;
+    min-height: 38px;
+  }
+  [data-testid='chat-control-strip'] button > svg {
+    width: 17px;
+    height: 17px;
+  }
+  [data-slot='dropdown-menu-content'],
+  [data-slot='popover-content'] {
+    max-width: calc(100vw - 20px);
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+  }
+  [data-slot='dropdown-menu-radio-item'],
+  [data-testid^='chat-model-option-'] {
+    min-height: 42px;
+  }
+  [data-testid='prompt-input'] {
+    max-height: min(24dvh, 160px) !important;
+  }
+}

@@ -342,7 +342,9 @@ static EXTENSIONS: LazyLock<MarkdownExtensions> = LazyLock::new(|| {
 /// Streamdown's typography on the theme's colors: `space-y-4`, headings 30/24/20/18/16/14px
 /// semibold, inline code `rounded bg-muted px-1.5 py-0.5 font-mono text-sm`, blockquote
 /// `border-l-4 border-muted-foreground/30 pl-4 italic text-muted-foreground`.
-fn text_view_style(cx: &App) -> TextViewStyle {
+/// `text` is the surrounding font size in CSS px (the list marker box scales with it); `list_pl`
+/// is the lists' left padding (Streamdown's `[li_&]:pl-6` when the Markdown sits in an `li`).
+pub(crate) fn text_view_style(text: f32, list_pl: f32, cx: &App) -> TextViewStyle {
     let t = theme::active(cx);
     let muted = hex(t.muted);
     TextViewStyle::default()
@@ -373,10 +375,12 @@ fn text_view_style(cx: &App) -> TextViewStyle {
                 .px(zpx(6.))
                 .py(zpx(2.)),
         )
-        // Streamdown lists are `list-inside` under `[li_&]:pl-6`-style indents: the marker sits 24px
-        // in, in the text color, and the text follows the "• " marker box (~19px). TextView hangs
-        // wrapped lines at the text, not back at the marker.
-        .with_list_style(StyleRefinement::default().min_w(zpx(24. + 19.)).pl(zpx(24.)).pr(px(0.)).text_left().text_color(hex(t.text)))
+        // Streamdown lists are `list-inside list-disc` (`[li_&]:pl-6` indents lists inside an `li`):
+        // the marker sits at the list's padding edge, in the text color, and the text follows
+        // Chromium's inside "• " marker box (20.5px at 15px). TextView hangs wrapped lines at the text.
+        .with_list_style(
+            StyleRefinement::default().min_w(zpx(list_pl + text * 20.5 / 15.)).pl(zpx(list_pl)).pr(px(0.)).text_left().text_color(hex(t.text)),
+        )
         .with_blockquote_style(
             StyleRefinement::default().border_l_4().border_color(muted.opacity(0.3)).pl(zpx(16.)).italic().text_color(muted),
         )
@@ -387,8 +391,14 @@ fn text_view_style(cx: &App) -> TextViewStyle {
 
 /// `MessageResponse`: selectable Markdown with Streamdown's styling. A link to an absolute
 /// path reveals the file (`message.tsx`); any other link asks first (Streamdown link safety).
-pub(crate) fn markdown_view(state: &Entity<TextViewState>, fg: Option<gpui::Hsla>, app: WeakEntity<NoopApp>, cx: &App) -> TextView {
-    let style = text_view_style(cx);
+pub(crate) fn markdown_view(
+    state: &Entity<TextViewState>,
+    fg: Option<gpui::Hsla>,
+    text: f32,
+    app: WeakEntity<NoopApp>,
+    cx: &App,
+) -> TextView {
+    let style = text_view_style(text, 0., cx);
     TextView::new(state)
         .style(match fg {
             Some(fg) => style.with_foreground(fg),
@@ -707,7 +717,7 @@ fn table_surface(node: &MarkdownNode, data: &TableData, window: &mut Window, cx:
             .on_click(toggle(&fullscreen)),
     );
     let table = |id: String| {
-        TextView::markdown(SharedString::from(id), data.source.clone()).style(text_view_style(cx)).selectable(true)
+        TextView::markdown(SharedString::from(id), data.source.clone()).style(text_view_style(14., 0., cx)).selectable(true)
     };
     let full = *fullscreen.read(cx);
     let viewport = window.viewport_size();
@@ -856,7 +866,7 @@ impl NoopApp {
                             .px(zpx(16.))
                             .py(zpx(8.))
                             .t_sm()
-                            .font_weight(FontWeight::MEDIUM)
+                            .font_weight(crate::theme::medium())
                             .cursor_pointer()
                             .hover(move |s| s.bg(panel))
                             .child(icon(if copied { "check" } else { "copy" }).size(zpx(14.)))
@@ -877,7 +887,7 @@ impl NoopApp {
                             .px(zpx(16.))
                             .py(zpx(8.))
                             .t_sm()
-                            .font_weight(FontWeight::MEDIUM)
+                            .font_weight(crate::theme::medium())
                             .cursor_pointer()
                             .hover(|s| s.opacity(0.9))
                             .child(icon("external-link").size(zpx(14.)))

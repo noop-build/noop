@@ -1,5 +1,5 @@
 //! The workspace attention card's model, ported from
-//! `packages/unified-chat-ui/src/attention-summary.ts` (`deriveWorkspaceAttentionSummary`,
+//! `packages/noop-ui/src/attention-summary.ts` (`deriveWorkspaceAttentionSummary`,
 //! `inferThreadAgentId`, `getAgentShortDisplayName`). The per-thread parts
 //! (`cleanAttentionSessionTitle`, the question checks) are precomputed by the host into
 //! [`ChatSummary`] (`noop_client::summary`). The uncommitted file count is Desktop main's git
@@ -172,7 +172,7 @@ pub fn derive_attention_summary(input: &AttentionInput) -> AttentionSummary {
 
 #[cfg(test)]
 mod tests {
-    //! Mirrors `packages/unified-chat-ui/src/attention-summary.test.ts`.
+    //! Mirrors `packages/noop-ui/src/attention-summary.test.ts`.
     use super::*;
     use noop_client::protocol::Thread;
     use serde_json::json;

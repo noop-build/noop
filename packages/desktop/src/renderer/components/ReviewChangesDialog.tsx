@@ -18,7 +18,7 @@ import {
   projectRelativePath,
 } from '../../shared/review-ui-model'
 import { LocalAgentIcon } from './LocalAgentIcon'
-import { ipcErrorMessage } from '@noop-build/unified-chat-ui'
+import { ipcErrorMessage } from 'noop-ui/workspace'
 
 export type ReviewChangesTarget = {
   projectId: string

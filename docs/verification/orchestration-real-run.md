@@ -89,23 +89,15 @@ their results are recorded.
    ```bash
    source ~/.noop-profiles/.env
    export NOOP_HOME=~/.noop-profiles/dev
-   export NOOP_TEST_MODEL_CAP=luna
    pnpm build:runtime
    cd packages/desktop
    pnpm run build:main
    node scripts/dev.mjs --remote-debugging-port=9339
    ```
 
-   `NOOP_TEST_MODEL_CAP=luna` is required for every test instance. Without it
-   a Codex thread started with no model runs on Codex's own default (the
-   account's `config.toml`, or Codex's built-in default for device-login
-   homes), which is an expensive model such as Sol or Astra. The App Server
-   enforces the cap on every `thread/start` and `turn/start`, whichever client
-   sent it (the app, a leader, `noop`, or this harness): Codex runs on
-   `gpt-6-luna` when no model is given or the model is expensive (Sol, Astra,
-   Terra, Opus, Fable), and Claude runs on `haiku` instead of Opus or Fable. A
-   turn sent without a model runs on the thread's recorded model, so follow-up
-   turns never fall back to the harness default.
+   Use `--model` to select the leader's model. Follow-up turns inherit the
+   thread's model unless they specify another one.
+
    For a Codex account the harness also attaches the `recruit-bots` skill to
    the leader's first turn as an explicit Codex `skill` input (the `SKILL.md`
    the app writes under `$NOOP_HOME/runtime/local-desktop/state/orchestration-skills`),

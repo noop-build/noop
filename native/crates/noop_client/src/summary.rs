@@ -1,5 +1,5 @@
 //! Per-thread one-liners the sidebar and the attention card read, ported from
-//! `packages/unified-chat-ui/src/bot-sidebar-model.ts` (`plainTextPreview`,
+//! `packages/noop-ui/src/bot-sidebar-model.ts` (`plainTextPreview`,
 //! `latestMessagePreview`), `team-message.ts` (`teamMessageBatchCount`,
 //! `quietReplyIndex`) and `attention-summary.ts` (`cleanAttentionSessionTitle`,
 //! `lastTurnAskedQuestionInText`, `lastTurnHasPendingQuestionItem`).

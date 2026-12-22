@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import type { BotRecord, BotTemplate } from '../../core/bots'
 import type { DesktopBotsSnapshot } from '../../shared/desktop-api'
-import { ipcErrorMessage } from '@noop-build/unified-chat-ui'
+import { ipcErrorMessage } from 'noop-ui/workspace'
 
 /**
  * One shared bots snapshot for every component (Bots page, chat header,

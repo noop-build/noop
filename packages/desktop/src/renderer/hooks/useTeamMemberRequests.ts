@@ -3,8 +3,10 @@ import type {
   AgentApproval,
   AgentProtocolEvent,
   AgentUserInput,
+} from 'noop-ui/agent'
+import type {
   UnifiedAgentProtocolClient,
-} from '@noop-build/unified-chat-ui'
+} from 'noop-ui/workspace'
 
 /**
  * Pending approvals and questions of a team's member threads, for the leader

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { DesktopCloudProjectsStatus } from '../../shared/desktop-api'
-import { ipcErrorMessage } from '@noop-build/unified-chat-ui'
+import { ipcErrorMessage } from 'noop-ui/workspace'
 
 const INITIAL_CLOUD_STATUS: DesktopCloudProjectsStatus = {
   available: false,

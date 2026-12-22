@@ -85,7 +85,12 @@ export class NoopAppServer {
     try {
       await this.#processor.flushProjection()
     } finally {
-      await this.#runtime.shutdown(reason)
+      try {
+        await this.#runtime.shutdown(reason)
+      } finally {
+        // After the runtime, so requests still in flight during its shutdown can save.
+        this.#processor.closeProjection()
+      }
     }
     this.#state = 'stopped'
   }

@@ -12,18 +12,6 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src/renderer'),
-      '@noop-build/unified-chat-ui/model': path.resolve(
-        repoRoot,
-        'packages/unified-chat-ui/src/activity-model.ts'
-      ),
-      '@noop-build/unified-chat-ui/transport': path.resolve(
-        repoRoot,
-        'packages/unified-chat-ui/src/transport.ts'
-      ),
-      '@noop-build/unified-chat-ui': path.resolve(
-        repoRoot,
-        'packages/unified-chat-ui/src/index.ts'
-      ),
       '@noop-build/unified-agent-runtime/catalog': path.resolve(
         repoRoot,
         'packages/unified-agent-runtime/src/catalog.ts'

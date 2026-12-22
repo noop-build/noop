@@ -1,7 +1,7 @@
 //! A `noop-orch` team command an agent ran in its shell, read from its output
 //! (`team-command.ts`), and the transcript's `renderTeamCommand` (`TeamCommandCard.tsx`).
 
-use gpui::{AnyElement, App, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{AnyElement, App, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
 use noop_client::protocol::{Item, ItemBody, Party, Team, TeamMessage};
 use regex::Regex;
 use serde_json::{Map, Value};
@@ -267,7 +267,7 @@ fn message_row(message: &TeamMessage, title: String, pending: Option<String>, cx
         .t_sm()
         .text_color(hex(t.muted))
         .child(crate::assets::icon("send").size(zpx(14.)).flex_none())
-        .child(div().flex_none().font_weight(FontWeight::MEDIUM).text_color(hex(t.text).opacity(0.8)).child(title))
+        .child(div().flex_none().font_weight(crate::theme::medium()).text_color(hex(t.text).opacity(0.8)).child(title))
         .when(!first_line.is_empty(), |d| {
             d.child(div().min_w_0().flex_1().overflow_hidden().whitespace_nowrap().text_ellipsis().child(format!("· {first_line}")))
         })
@@ -304,7 +304,7 @@ fn command_card(key: &str, title: String, failure: Option<String>, cx: &App) -> 
                         .whitespace_nowrap()
                         .text_ellipsis()
                         .line_height(zpx(24.))
-                        .font_weight(FontWeight::MEDIUM)
+                        .font_weight(crate::theme::medium())
                         .when(failure.is_some(), |d| d.text_color(danger))
                         .child(title),
                 ),

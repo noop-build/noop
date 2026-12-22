@@ -1,0 +1,483 @@
+/* Stylesheet for noop-ui, built to dist/styles.css. Utilities carry the `ucu:` prefix and there is
+ * no global reset, so the package does not restyle the host page.
+ *
+ * Public contract: the --chat-* custom properties below. Set them anywhere (a host's :root,
+ * a wrapper, ChatRoot's `accent`), or put data-theme="dark|light|dim|warm" on any element. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) prefix(ucu);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "tw-animate-css";
+@import "./streamdown-safelist.css";
+
+/* Not ../stories: Storybook adds those itself, and an exclusion here would override it. */
+@source "../components";
+@source "../lib";
+@source "../mobile";
+@source "../*.ts";
+@source not "../*.test.ts";
+
+/* Streamdown emits dark: classes. Dark scopes turn them on; a light scope nested in a dark one turns them off again. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dim"], [data-chat-scheme="dark"], [data-theme="dark"] *, [data-theme="dim"] *, [data-chat-scheme="dark"] *):not(:where([data-theme="dark"] [data-theme="light"], [data-theme="dark"] [data-theme="warm"], [data-theme="dark"] [data-chat-scheme="light"], [data-theme="dim"] [data-theme="light"], [data-theme="dim"] [data-theme="warm"], [data-theme="dim"] [data-chat-scheme="light"], [data-chat-scheme="dark"] [data-theme="light"], [data-chat-scheme="dark"] [data-theme="warm"], [data-chat-scheme="dark"] [data-chat-scheme="light"], [data-theme="dark"] [data-theme="light"] *, [data-theme="dark"] [data-theme="warm"] *, [data-theme="dark"] [data-chat-scheme="light"] *, [data-theme="dim"] [data-theme="light"] *, [data-theme="dim"] [data-theme="warm"] *, [data-theme="dim"] [data-chat-scheme="light"] *, [data-chat-scheme="dark"] [data-theme="light"] *, [data-chat-scheme="dark"] [data-theme="warm"] *, [data-chat-scheme="dark"] [data-chat-scheme="light"] *)));
+
+/* In the theme layer, so a host's own rules (layered or not) can override any token. */
+@layer theme {
+  /* Defaults (light). Re-declared on every scope element (any data-theme or data-chat-scheme), so a
+   * nested scope starts from the defaults and only its own theme's values apply. Plain values instead
+   * of light-dark(): Tailwind's build rewrites light-dark() into variables that resolve only where
+   * color-scheme is declared, which breaks nested scopes. */
+  :where(:root, [data-theme], [data-chat-scheme]) {
+    --chat-bg: #ffffff;
+    --chat-bg-raised: #ffffff;
+    --chat-bg-inset: #ffffff;
+    --chat-bg-muted: #f5f5f5;
+    --chat-bg-subtle: #fcfcfc;
+    --chat-bg-hover: #f2f2f3;
+    --chat-bg-composer: #ffffff;
+    --chat-bubble: var(--chat-bg-hover);
+    --chat-bubble-fg: var(--chat-fg);
+
+    --chat-line: #e9e9e9;
+    --chat-line-soft: #f0f0f0;
+    --chat-line-strong: #d4d4d5;
+    --chat-line-composer: #e6e6e6;
+    --chat-line-focus: #c9c9ca;
+
+    --chat-fg: #212327;
+    --chat-fg-secondary: #404145;
+    --chat-fg-muted: #5f6064;
+    --chat-fg-faint: #8e8f92;
+    --chat-fg-code: #2b2c30;
+    --chat-fg-icon: #5f6064;
+
+    --chat-accent: #c83d2e;
+    --chat-accent-fg: #ffffff;
+    --chat-accent-strong: #b33325;
+
+    --chat-success: #1b7d5b;
+    --chat-success-soft: rgba(27, 125, 91, 0.1);
+    --chat-success-line: rgba(27, 125, 91, 0.4);
+    --chat-warning: #8f5c0c;
+    --chat-warning-soft: rgba(143, 92, 12, 0.1);
+    --chat-warning-line: rgba(143, 92, 12, 0.4);
+    --chat-danger: #b83b33;
+    --chat-danger-soft: rgba(184, 59, 51, 0.08);
+    --chat-danger-line: rgba(184, 59, 51, 0.36);
+    --chat-danger-fg: #962923;
+
+    --chat-font-sans: Inter, Geist, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --chat-font-mono: "SFMono-Regular", "Cascadia Code", "Roboto Mono", Consolas, ui-monospace, monospace;
+    --chat-text-2xs: 10px;
+    --chat-text-xs: 11px;
+    --chat-text-sm: 12px;
+    --chat-text-base: 13px;
+    --chat-text-md: 14px;
+    --chat-radius-sm: 6px;
+    --chat-radius-md: 8px;
+    --chat-radius-lg: 10px;
+    --ucu-accent-soft-pct: 11%;
+    --ucu-accent-line-pct: 42%;
+    --chat-shadow-popover: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+
+    /* Fixed brand colours of the agent icons and bot avatars. */
+    --ucu-brand-codex-start: #9084ff;
+    --ucu-brand-codex-end: #3941ff;
+    --ucu-brand-claude: #d97757;
+    --ucu-white-surface: #ffffff;
+    --ucu-icon-claude-bg: #f6f0ea;
+    --ucu-icon-ring-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+    --ucu-icon-opencode-bg: #f3efec;
+    --ucu-icon-opencode-fg: #211e1e;
+    --ucu-icon-opencode-well: #cfcecd;
+  }
+
+  /* Dark values for dark, dim (which then softens surfaces) and any data-chat-scheme="dark" host theme. */
+  :where([data-theme="dark"], [data-theme="dim"], [data-chat-scheme="dark"]) {
+    --chat-bg: #202020;
+    --chat-bg-raised: #2c2c2c;
+    --chat-bg-inset: #262626;
+    --chat-bg-muted: #1c1c1c;
+    --chat-bg-subtle: #2c2c2c;
+    --chat-bg-hover: #363636;
+    --chat-bg-composer: #383838;
+    --chat-line: #3f3f3f;
+    --chat-line-soft: #333333;
+    --chat-line-strong: #5a5a5a;
+    --chat-line-composer: #4c4c4c;
+    --chat-line-focus: #686868;
+    --chat-fg: #f2f2f2;
+    --chat-fg-secondary: #d0d0d0;
+    --chat-fg-muted: #ababab;
+    --chat-fg-faint: #8a8a8a;
+    --chat-fg-code: #ececec;
+    --chat-fg-icon: #bdbdbd;
+    --chat-accent: #ff695a;
+    --chat-accent-fg: #202020;
+    --chat-accent-strong: #ff7c6e;
+    --chat-success: #8fe0bd;
+    --chat-success-soft: rgba(143, 224, 189, 0.12);
+    --chat-success-line: rgba(143, 224, 189, 0.45);
+    --chat-warning: #f4b955;
+    --chat-warning-soft: rgba(244, 185, 85, 0.12);
+    --chat-warning-line: rgba(244, 185, 85, 0.45);
+    --chat-danger: #ff7168;
+    --chat-danger-soft: rgba(255, 113, 104, 0.1);
+    --chat-danger-line: rgba(255, 113, 104, 0.38);
+    --chat-danger-fg: #ffaaa4;
+    --ucu-accent-soft-pct: 14%;
+    --ucu-accent-line-pct: 44%;
+    --ucu-icon-opencode-bg: #211e1e;
+    --ucu-icon-opencode-fg: #f1ecec;
+    --ucu-icon-opencode-well: #4b4646;
+  }
+
+  :where([data-theme="dark"], [data-chat-scheme="dark"]) {
+    color-scheme: dark;
+  }
+
+  :where([data-theme="light"], [data-chat-scheme="light"]) {
+    color-scheme: light;
+  }
+
+  /* A softer, lighter dark. */
+  :where([data-theme="dim"]) {
+    color-scheme: dark;
+    --chat-bg: #2e2f33;
+    --chat-bg-raised: #36373b;
+    --chat-bg-inset: #313236;
+    --chat-bg-muted: #2a2b2e;
+    --chat-bg-subtle: #323337;
+    --chat-bg-hover: #3e3f44;
+    --chat-bg-composer: #393a3f;
+    --chat-line: #47484d;
+    --chat-line-soft: #3c3d42;
+    --chat-line-strong: #5d5e64;
+    --chat-line-composer: #505157;
+    --chat-line-focus: #6c6d73;
+    --chat-fg: #e4e4e7;
+    --chat-fg-secondary: #c3c4c8;
+    --chat-fg-muted: #9d9ea3;
+    --chat-fg-faint: #7f8085;
+    --chat-fg-icon: #b1b2b6;
+    --chat-fg-code: #dcdce0;
+    --chat-accent-fg: #2a2b2e;
+  }
+
+  /* Beige surfaces. */
+  :where([data-theme="warm"]) {
+    color-scheme: light;
+    --chat-fg: #1c1e1d;
+    --chat-fg-secondary: #3f4342;
+    --chat-fg-muted: #555a58;
+    --chat-fg-faint: #767b79;
+    --chat-fg-icon: #555a58;
+    --chat-fg-code: #2a2e2d;
+    --chat-bg: #fbfaf7;
+    --chat-bg-raised: #fdfcf9;
+    --chat-bg-inset: #fdfcf9;
+    --chat-bg-muted: #f7f5f0;
+    --chat-bg-subtle: #f4f1eb;
+    --chat-bg-hover: #ece9e2;
+    --chat-bg-composer: #fdfcf9;
+    --chat-line: #ddd8ce;
+    --chat-line-soft: #e7e2d8;
+    --chat-line-strong: #c4beb3;
+    --chat-line-composer: #d4cfc4;
+    --chat-line-focus: #b7b1a6;
+    --chat-accent-fg: #fdfcf9;
+  }
+}
+
+/* Utilities read the tokens where they are used, so a token set on any element applies below it.
+ * --chat-accent-soft / --chat-accent-line default to tints of --chat-accent. */
+@theme inline {
+  --font-sans: var(--chat-font-sans);
+  --font-mono: var(--chat-font-mono);
+
+  --color-background: var(--chat-bg);
+  --color-foreground: var(--chat-fg);
+  --color-card: var(--chat-bg-raised);
+  --color-card-foreground: var(--chat-fg);
+  --color-popover: var(--chat-bg-raised);
+  --color-popover-foreground: var(--chat-fg);
+  --color-primary: var(--chat-accent);
+  --color-primary-foreground: var(--chat-accent-fg);
+  --color-secondary: var(--chat-bg-hover);
+  --color-secondary-foreground: var(--chat-fg);
+  --color-muted: var(--chat-bg-muted);
+  --color-muted-foreground: var(--chat-fg-muted);
+  --color-accent: var(--chat-bg-hover);
+  --color-accent-foreground: var(--chat-fg);
+  --color-destructive: var(--chat-danger);
+  --color-destructive-foreground: var(--chat-danger-fg);
+  --color-border: var(--chat-line);
+  --color-border-subtle: var(--chat-line-soft);
+  --color-border-strong: var(--chat-line-strong);
+  --color-input: var(--chat-line);
+  --color-ring: var(--chat-accent);
+
+  /* Streamdown's code-block and table chrome, and the bot sidebar. */
+  --color-sidebar: var(--chat-bg-subtle);
+  --color-sidebar-foreground: var(--chat-fg-secondary);
+  --color-sidebar-accent: var(--chat-bg-hover);
+  --color-sidebar-accent-foreground: var(--chat-fg);
+  --color-sidebar-border: var(--chat-line);
+  --color-inset: var(--chat-bg-inset);
+  --color-field: var(--chat-bg-inset);
+  --color-composer: var(--chat-bg-composer);
+  --color-composer-border: var(--chat-line-composer);
+  --color-composer-focus: var(--chat-line-focus);
+  --color-faint: var(--chat-fg-faint);
+  --color-ink-secondary: var(--chat-fg-secondary);
+  --color-ink-icon: var(--chat-fg-icon);
+  --color-ink-code: var(--chat-fg-code);
+  --color-bubble: var(--chat-bubble);
+  --color-bubble-foreground: var(--chat-bubble-fg);
+
+  --color-success: var(--chat-success);
+  --color-success-soft: var(--chat-success-soft);
+  --color-success-border: var(--chat-success-line);
+  --color-warning: var(--chat-warning);
+  --color-warning-soft: var(--chat-warning-soft);
+  --color-warning-border: var(--chat-warning-line);
+  --color-coral-soft: var(--chat-accent-soft, color-mix(in srgb, var(--chat-accent) var(--ucu-accent-soft-pct), transparent));
+  --color-coral-border: var(--chat-accent-line, color-mix(in srgb, var(--chat-accent) var(--ucu-accent-line-pct), transparent));
+  --color-coral-strong: var(--chat-accent-strong);
+  --color-danger-soft: var(--chat-danger-soft);
+  --color-danger-border: var(--chat-danger-line);
+
+  --text-xs: var(--chat-text-sm);
+  --text-xs--line-height: calc(1 / 0.75);
+  /* Every size reads a token: text-sm is the message / composer body (--chat-text-md); Markdown
+   * headings scale from it (16/18/20/24/30px at the 14px default). */
+  --text-sm: var(--chat-text-md);
+  --text-sm--line-height: calc(1.25 / 0.875);
+  --text-base: calc(var(--chat-text-md) * 8 / 7);
+  --text-lg: calc(var(--chat-text-md) * 9 / 7);
+  --text-xl: calc(var(--chat-text-md) * 10 / 7);
+  --text-2xl: calc(var(--chat-text-md) * 12 / 7);
+  --text-3xl: calc(var(--chat-text-md) * 15 / 7);
+  --spacing: 4px;
+
+  --radius-xs: 4px;
+  --radius-sm: var(--chat-radius-sm);
+  --radius-md: var(--chat-radius-md);
+  --radius-lg: var(--chat-radius-lg);
+  --radius-xl: 12px;
+
+  --shadow-popover: var(--chat-shadow-popover);
+
+  --animate-shimmer: shimmer 2s linear infinite;
+  @keyframes shimmer {
+    0% {
+      background-position: 100% center;
+    }
+    100% {
+      background-position: 0% center;
+    }
+  }
+
+  --animate-indeterminate: indeterminate 1.1s ease-in-out infinite;
+  @keyframes indeterminate {
+    0% {
+      transform: translateX(-120%);
+    }
+    100% {
+      transform: translateX(280%);
+    }
+  }
+}
+
+/* In the components layer: after a host's base layer (its element defaults, e.g. `input { height: 38px }`,
+ * which would otherwise beat these zero-specificity rules) and before utilities, so utilities always win.
+ * Unlayered host element rules still win; layer them or scope them away from .ucu-root. */
+@layer components {
+  /* Base for the outermost package element only (nested components inherit). */
+  :where(.ucu-root:not(.ucu-root *)) {
+    font-family: var(--chat-font-sans);
+    font-size: var(--chat-text-base);
+    line-height: 1.5;
+    tab-size: 4;
+    color: var(--chat-fg);
+    caret-color: var(--chat-accent);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* A themed root nested in another picks its own text colour. */
+  :where(.ucu-root:is([data-theme], [data-chat-scheme])) {
+    color: var(--chat-fg);
+  }
+
+  /* Tailwind's preflight, scoped to the package's elements (zero specificity). Host content inside
+   * [data-chat-slot] keeps the host's own styles; a package component rendered there marks itself
+   * [data-chat-ui] to get the reset back. */
+  :where(.ucu-root, .ucu-root *):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *))),
+  :where(.ucu-root, .ucu-root *):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *)))::before,
+  :where(.ucu-root, .ucu-root *):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *)))::after,
+  :where(.ucu-root, .ucu-root *):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *)))::backdrop,
+  :where(.ucu-root, .ucu-root *):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *)))::file-selector-button {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+  }
+  :where(.ucu-root :is(hr)):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *))) {
+    height: 0;
+    color: inherit;
+    border-top-width: 1px;
+  }
+  :where(.ucu-root :is(h1, h2, h3, h4, h5, h6)):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *))) {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  :where(.ucu-root :is(a)):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *))) {
+    color: inherit;
+    text-decoration: inherit;
+  }
+  :where(.ucu-root :is(b, strong)):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *))) {
+    font-weight: bolder;
+  }
+  :where(.ucu-root :is(code, kbd, samp, pre)):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *))) {
+    font-size: 1em;
+  }
+  :where(.ucu-root :is(small)):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *))) {
+    font-size: 80%;
+  }
+  :where(.ucu-root :is(table)):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *))) {
+    text-indent: 0;
+    border-color: inherit;
+    border-collapse: collapse;
+  }
+  :where(.ucu-root :is(ol, ul, menu)):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *))) {
+    list-style: none;
+  }
+  :where(.ucu-root :is(img, svg, video, canvas, audio, iframe, embed, object)):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *))) {
+    display: block;
+    vertical-align: middle;
+  }
+  :where(.ucu-root :is(img, video)):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *))) {
+    max-width: 100%;
+    height: auto;
+  }
+  :where(.ucu-root :is(button, input, select, optgroup, textarea)):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *))),
+  :where(.ucu-root, .ucu-root *):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *)))::file-selector-button {
+    font: inherit;
+    font-feature-settings: inherit;
+    font-variation-settings: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    border-radius: 0;
+    background-color: transparent;
+    opacity: 1;
+  }
+  /* Host focus rules (e.g. `textarea:focus { box-shadow }`) stay off package controls; their own
+   * focus styles are utilities and still apply. Text fields show focus with their border. */
+  :where(.ucu-root :is(button, input, select, textarea)):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *))) {
+    box-shadow: none;
+  }
+  :where(.ucu-root :is(textarea, input:not([type="checkbox"], [type="radio"]))):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *))) {
+    outline: none;
+  }
+  :where(.ucu-root, .ucu-root *):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *)))::placeholder {
+    opacity: 1;
+    color: color-mix(in oklab, currentcolor 50%, transparent);
+  }
+  :where(.ucu-root :is(textarea)):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *))) {
+    resize: vertical;
+  }
+  :where(.ucu-root :is(summary)):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *))) {
+    display: list-item;
+  }
+  :where(.ucu-root [hidden]:not([hidden="until-found"])):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *))) {
+    display: none !important;
+  }
+
+  :where(.ucu-root, .ucu-root *):not(:where([data-chat-slot] *:not([data-chat-ui], [data-chat-ui] *))) {
+    border-color: var(--chat-line);
+    outline-color: color-mix(in oklab, var(--chat-accent) 50%, transparent);
+  }
+
+  :where(.ucu-root) ::selection {
+    background: var(--ucu-color-coral-soft);
+    color: var(--chat-fg);
+  }
+
+  :where(.ucu-root) :where(h1, h2, h3) {
+    text-wrap: balance;
+  }
+
+  :where(.ucu-root) :where(code, pre, kbd) {
+    font-family: var(--chat-font-mono);
+  }
+}
+
+/* Electron hosts: the workspace header is a window drag region; its controls and fixed overlays
+ * (the notice stack) stay clickable. Plain classes, so a host's own app-drag utilities match them too;
+ * browsers ignore the property. */
+@layer utilities {
+  .app-drag {
+    -webkit-app-region: drag;
+  }
+  .app-no-drag {
+    -webkit-app-region: no-drag;
+  }
+}
+
+/* Bot logo avatars (lib/bot-avatars). The ring shows only with data-ring: running and selected. */
+.av {
+  position: relative;
+  display: inline-block;
+  width: var(--s);
+  height: var(--s);
+  flex: none;
+  vertical-align: middle;
+}
+.av svg {
+  display: block;
+  overflow: visible;
+}
+.av svg * {
+  transform-box: view-box;
+}
+.av-ring {
+  position: absolute;
+  inset: calc(var(--s) * 0.04 - 4px);
+  border-radius: calc(var(--s) * 0.3 + 4px);
+  padding: 2px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.av[data-ring] .av-ring {
+  opacity: 1;
+  background: conic-gradient(from var(--ucu-av-angle), transparent 0 55%, var(--hi) 80%, var(--lo));
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: avring 1.6s linear infinite;
+}
+@property --ucu-av-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes avring {
+  to {
+    --ucu-av-angle: 360deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .av-ring {
+    animation: none !important;
+  }
+}
+
+/* Streamdown's code line numbers use a fixed 13px; read the token instead (13px by default). */
+@layer utilities {
+  :where(.ucu-root) [class~="ucu:before:text-[13px]"]::before {
+    font-size: var(--chat-text-base);
+  }
+}

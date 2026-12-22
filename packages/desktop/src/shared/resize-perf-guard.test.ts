@@ -18,7 +18,7 @@ import test from 'node:test'
 const desktopSrc = path.resolve(__dirname, '..')
 const roots = [
   path.join(desktopSrc, 'renderer'),
-  path.resolve(desktopSrc, '../../unified-chat-ui/src'),
+  path.resolve(desktopSrc, '../../noop-ui/src'),
 ]
 const allowedWindowResizeListener = path.join(
   desktopSrc,
@@ -38,7 +38,7 @@ function sourceFiles(dir: string): string[] {
 
 const files = roots.flatMap(sourceFiles)
 
-test('resize guard scans the renderer and unified-chat-ui sources', () => {
+test('resize guard scans the renderer and noop-ui sources', () => {
   assert.ok(files.length > 20, `expected renderer sources, found ${files.length}`)
   assert.ok(files.includes(allowedWindowResizeListener))
 })

@@ -2,8 +2,8 @@
 // SVGs for the native UI: crates/noop_ui/assets/avatar-marks/<harness>.svg.
 // Run from the repo root: packages/desktop/node_modules/.bin/tsx native/scripts/gen-avatar-marks.mts
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { DRIVERS } from '../../packages/unified-chat-ui/src/lib/bot-avatars/drivers/index.ts'
-import { LOGOS } from '../../packages/unified-chat-ui/src/lib/bot-avatars/geometry.ts'
+import { DRIVERS } from '../../packages/noop-ui/src/lib/bot-avatars/drivers/index.ts'
+import { LOGOS } from '../../packages/noop-ui/src/lib/bot-avatars/geometry.ts'
 
 const out = new URL('../crates/noop_ui/assets/avatar-marks/', import.meta.url)
 mkdirSync(out, { recursive: true })

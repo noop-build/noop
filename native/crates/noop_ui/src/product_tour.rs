@@ -612,7 +612,7 @@ impl NoopApp {
                     .flex()
                     .flex_col()
                     .gap_1p5()
-                    .child(div().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child(format!("{} of {}", index + 1, STEPS.len())))
+                    .child(div().text_size(zpx(11.)).font_weight(crate::theme::medium()).text_color(hex(t.muted)).child(format!("{} of {}", index + 1, STEPS.len())))
                     .child(div().t_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(title))
                     .child(
                         div()
@@ -623,7 +623,7 @@ impl NoopApp {
                             .t_xs()
                             .line_height(relative(1.625))
                             .when(show, |d| d.text_color(hex(t.text_secondary)))
-                            .when(!show, |d| d.font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.text)))
+                            .when(!show, |d| d.font_weight(crate::theme::medium()).text_color(hex(t.text)))
                             .children(scroll_icon)
                             .child(div().flex_1().min_w_0().child(body)),
                     ),

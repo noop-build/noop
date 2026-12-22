@@ -46,7 +46,7 @@ const BOT_AVATAR_PALETTES: Record<BotAvatarPalette, true> = {
   graphite: true,
 }
 
-/** Main's palette check for stored and patched bots; the UI's palettes live in @noop-build/unified-chat-ui. */
+/** Main's palette check for stored and patched bots; the UI's palettes live in noop-ui. */
 export function isBotAvatarPalette(value: unknown): value is BotAvatarPalette {
   return typeof value === 'string' && Object.hasOwn(BOT_AVATAR_PALETTES, value)
 }

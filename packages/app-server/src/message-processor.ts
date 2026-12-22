@@ -64,7 +64,6 @@ import {
   structuredOutputMode,
   type StructuredOutputMode,
 } from '@noop-build/agent-runtime-contracts/structured-output'
-import { isLunaOrBelowAgentModel } from '@noop-build/agent-runtime-contracts/harness-catalog'
 import { runtimeProtocolError } from '@noop-build/agent-runtime-contracts'
 import { successResponse } from './jsonrpc-processing.js'
 import {
@@ -151,6 +150,7 @@ export class AppServerMessageProcessor {
   readonly #projectionStore: AppServerProjectionStore | undefined
   #refreshing: Promise<void> | null = null
   #projectionSaveTimer: ReturnType<typeof setTimeout> | null = null
+  #projectionClosed = false
   readonly #mutations: Map<string, DurableMutationIntent>
   readonly #eventWaiters = new Set<() => void>()
   // Worker event sequences restart at 1 with every boot, so the cursor is never persisted.
@@ -191,11 +191,8 @@ export class AppServerMessageProcessor {
         projection.thread.threadId,
         {
           thread: projection.thread,
-          // Logs written before #emit dropped superseded snapshots hold one full item
-          // copy per streamed delta; keep only the last of each consecutive run.
-          events: projection.events.filter(
-            (event, index, events) => !supersedesItemSnapshot(event, events[index + 1])
-          ),
+          events: projection.events,
+          journalTurns: projection.journalTurns,
           approvals: new Map(projection.approvals),
           userInputRequests: new Map(projection.userInputRequests),
           actualModelRef: latestUsageModelRef(projection.events),
@@ -247,18 +244,6 @@ export class AppServerMessageProcessor {
 
   #resolveProject(projectId: string): AppServerProject | undefined {
     return this.#projects.get(projectId)
-  }
-
-  /** `modelRef` held to the test cap for the Driver `thread` runs on (its project's, or the first project's, profile). */
-  #testCappedThreadModelRef(thread: AgentThread, modelRef: string | undefined) {
-    if (!testModelCapIsLuna()) return modelRef
-    const project =
-      this.#projects.get(thread.projectId) ?? this.#projects.values().next().value
-    const profile = project ? accountExecutionProfile(project, thread.accountRef) : undefined
-    return testCappedModelRef(
-      profile && !(profile instanceof Error) ? profile.driver.driverId : undefined,
-      modelRef
-    )
   }
 
   /**
@@ -404,7 +389,7 @@ export class AppServerMessageProcessor {
           failed.thread.status = { state: 'closed', blockers: [] }
           failed.thread.updatedAt = new Date().toISOString()
           this.#emit(failed, { type: 'thread.changed', thread: failed.thread })
-          await this.#persistProjection()
+          this.#persistProjection()
           return success(request.id, 'thread/close', { accepted: true as const })
         }
         return failure(request.id, 'runtime_unavailable', acceptance.error.message)
@@ -468,9 +453,6 @@ export class AppServerMessageProcessor {
       if (mutation.kind === 'new' && accountProfile instanceof Error) {
         return failure(request.id, 'resource_not_found', accountProfile.message)
       }
-      // The model the thread starts on, held to the test cap. Per-session
-      // instructions (a Noop bot's digest) and the bot's ai-memory env ride on
-      // the profile to the Driver.
       const executionProfile = accountProfile && !(accountProfile instanceof Error)
         ? withModelRef(
             {
@@ -479,10 +461,7 @@ export class AppServerMessageProcessor {
               ...(params.harnessConfig ? { harnessConfig: params.harnessConfig } : {}),
               ...(params.aiMemoryEnv ? { aiMemoryEnv: params.aiMemoryEnv } : {}),
             },
-            testCappedModelRef(
-              accountProfile.driver.driverId,
-              params.modelRef?.trim() || accountProfile.modelRef
-            )
+            params.modelRef?.trim() || accountProfile.modelRef
           )
         : undefined
       const result =
@@ -506,7 +485,7 @@ export class AppServerMessageProcessor {
               },
             }
       if (mutation.kind === 'new') {
-        await this.#recordMutation(
+        this.#recordMutation(
           params.idempotencyKey,
           request.method,
           mutation.payloadDigest,
@@ -537,8 +516,9 @@ export class AppServerMessageProcessor {
           ? command.command.executionProfile.modelRef
           : undefined
       if (startedModelRef) this.#threads.get(result.threadId)!.thread.modelRef = startedModelRef
-      // Spawning the harness takes seconds and every request shares one ingress
-      // queue, so the start runs in the background; reads of the thread work
+      this.#projectionStore?.markThread(result.threadId)
+      // Spawning the harness takes seconds and every thread/start shares one ingress
+      // lane, so the start runs in the background; reads of the thread work
       // at once and requests that need the session wait at the top of this method.
       const start = this.#dispatch(command)
       this.#sessionStarts.set(result.threadId, start)
@@ -637,7 +617,7 @@ export class AppServerMessageProcessor {
               },
             }
       if (mutation.kind === 'new') {
-        await this.#recordMutation(
+        this.#recordMutation(
           params.idempotencyKey,
           request.method,
           mutation.payloadDigest,
@@ -663,7 +643,7 @@ export class AppServerMessageProcessor {
         this.#emit(resumed, { type: 'thread.changed', thread: resumed.thread })
       }
       this.#acceptMutation(params.idempotencyKey)
-      await this.#persistProjection()
+      this.#persistProjection()
       return success(request.id, 'thread/resume', result)
     }
     if (request.method === 'thread/fork') {
@@ -724,7 +704,7 @@ export class AppServerMessageProcessor {
               },
             }
       if (mutation.kind === 'new') {
-        await this.#recordMutation(
+        this.#recordMutation(
           params.idempotencyKey,
           request.method,
           mutation.payloadDigest,
@@ -766,9 +746,10 @@ export class AppServerMessageProcessor {
           userInputRequests: new Map(),
           ...(source.workspaceRoot ? { workspaceRoot: source.workspaceRoot } : {}),
         })
+        this.#projectionStore?.markThread(result.threadId)
       }
       this.#acceptMutation(params.idempotencyKey)
-      await this.#persistProjection()
+      this.#persistProjection()
       return success(request.id, 'thread/fork', result)
     }
     if (request.method === 'thread/close') {
@@ -810,7 +791,7 @@ export class AppServerMessageProcessor {
               },
             }
       if (mutation.kind === 'new') {
-        await this.#recordMutation(
+        this.#recordMutation(
           params.idempotencyKey,
           request.method,
           mutation.payloadDigest,
@@ -833,7 +814,7 @@ export class AppServerMessageProcessor {
         thread: projection.thread,
       })
       this.#acceptMutation(params.idempotencyKey)
-      await this.#persistProjection()
+      this.#persistProjection()
       return success(request.id, 'thread/close', result)
     }
     if (request.method === 'thread/unsubscribe') {
@@ -896,7 +877,7 @@ export class AppServerMessageProcessor {
                   : { kind: 'session.goalClear', sessionId: params.threadId },
             }
       if (mutation.kind === 'new') {
-        await this.#recordMutation(
+        this.#recordMutation(
           params.idempotencyKey,
           request.method,
           mutation.payloadDigest,
@@ -909,7 +890,7 @@ export class AppServerMessageProcessor {
         return failure(request.id, 'runtime_unavailable', acceptance.error.message)
       }
       this.#acceptMutation(params.idempotencyKey)
-      await this.#persistProjection()
+      this.#persistProjection()
       return success(request.id, request.method, result)
     }
     if (request.method === 'turn/start') {
@@ -938,18 +919,13 @@ export class AppServerMessageProcessor {
         mutation.kind === 'pending'
           ? (mutation.result as { turnId: string; accepted: true })
           : { turnId: `turn_${randomUUID()}`, accepted: true as const }
-      // A turn that names no model runs on its thread's model; either way the
-      // test cap applies before the Driver sees it.
       const threadRecord = this.#threads.get(params.threadId)!.thread
       const options =
         mutation.kind === 'pending'
           ? undefined
           : withModelRef(
               params.options ?? {},
-              this.#testCappedThreadModelRef(
-                threadRecord,
-                params.options?.modelRef?.trim() || threadRecord.modelRef
-              )
+              params.options?.modelRef?.trim() || threadRecord.modelRef
             )
       const command: RuntimeCommandIntent =
         mutation.kind === 'pending'
@@ -966,7 +942,7 @@ export class AppServerMessageProcessor {
               },
             }
       if (mutation.kind === 'new') {
-        await this.#recordMutation(
+        this.#recordMutation(
           params.idempotencyKey,
           request.method,
           mutation.payloadDigest,
@@ -996,6 +972,7 @@ export class AppServerMessageProcessor {
       // The first prompt titles the thread; later turns (Noop team messages
       // among them) never replace it.
       if (!thread.thread.preview) thread.thread.preview = previewInput(params.input.parts)
+      this.#projectionStore?.markThread(params.threadId)
       // A Driver's turn.started (or Codex's native echo of the prompt) can be
       // projected while dispatch is still in flight, so the turn may exist already.
       let turn = thread.thread.turns.data.find(
@@ -1037,7 +1014,7 @@ export class AppServerMessageProcessor {
         })
       }
       this.#acceptMutation(params.idempotencyKey)
-      await this.#persistProjection()
+      this.#persistProjection()
       return success(request.id, 'turn/start', result)
     }
     if (request.method === 'turn/steer') {
@@ -1079,7 +1056,7 @@ export class AppServerMessageProcessor {
               },
             }
       if (mutation.kind === 'new') {
-        await this.#recordMutation(
+        this.#recordMutation(
           params.idempotencyKey,
           request.method,
           mutation.payloadDigest,
@@ -1096,7 +1073,7 @@ export class AppServerMessageProcessor {
         )
       }
       this.#acceptMutation(params.idempotencyKey)
-      await this.#persistProjection()
+      this.#persistProjection()
       return success(request.id, 'turn/steer', result)
     }
     if (request.method === 'turn/interrupt') {
@@ -1163,7 +1140,7 @@ export class AppServerMessageProcessor {
               },
             }
       if (mutation.kind === 'new') {
-        await this.#recordMutation(
+        this.#recordMutation(
           params.idempotencyKey,
           request.method,
           mutation.payloadDigest,
@@ -1183,7 +1160,7 @@ export class AppServerMessageProcessor {
       turn.completedAt = new Date().toISOString()
       this.#emit(projection, { type: 'turn.changed', turn })
       this.#acceptMutation(params.idempotencyKey)
-      await this.#persistProjection()
+      this.#persistProjection()
       return success(request.id, 'turn/interrupt', result)
     }
     if (request.method === 'review/start') {
@@ -1238,7 +1215,7 @@ export class AppServerMessageProcessor {
               },
             }
       if (mutation.kind === 'new') {
-        await this.#recordMutation(
+        this.#recordMutation(
           params.idempotencyKey,
           request.method,
           mutation.payloadDigest,
@@ -1255,7 +1232,7 @@ export class AppServerMessageProcessor {
         )
       }
       this.#acceptMutation(params.idempotencyKey)
-      await this.#persistProjection()
+      this.#persistProjection()
       return success(request.id, 'review/start', result)
     }
     if (request.method === 'approval/respond') {
@@ -1365,7 +1342,7 @@ export class AppServerMessageProcessor {
         },
             }
       if (mutation.kind === 'new') {
-        await this.#recordMutation(
+        this.#recordMutation(
           params.idempotencyKey,
           request.method,
           mutation.payloadDigest,
@@ -1399,7 +1376,7 @@ export class AppServerMessageProcessor {
         thread: projection.thread,
       })
       this.#acceptMutation(params.idempotencyKey)
-      await this.#persistProjection()
+      this.#persistProjection()
       return success(request.id, 'approval/respond', { accepted: true })
     }
     if (request.method === 'user-input/respond') {
@@ -1463,7 +1440,7 @@ export class AppServerMessageProcessor {
         },
             }
       if (mutation.kind === 'new') {
-        await this.#recordMutation(
+        this.#recordMutation(
           params.idempotencyKey,
           request.method,
           mutation.payloadDigest,
@@ -1497,7 +1474,7 @@ export class AppServerMessageProcessor {
         thread: projection.thread,
       })
       this.#acceptMutation(params.idempotencyKey)
-      await this.#persistProjection()
+      this.#persistProjection()
       return success(request.id, 'user-input/respond', { accepted: true })
     }
     if (request.method === 'tool/respond') {
@@ -1562,7 +1539,7 @@ export class AppServerMessageProcessor {
               },
             }
       if (mutation.kind === 'new') {
-        await this.#recordMutation(
+        this.#recordMutation(
           params.idempotencyKey,
           request.method,
           mutation.payloadDigest,
@@ -1579,7 +1556,7 @@ export class AppServerMessageProcessor {
         )
       }
       this.#acceptMutation(params.idempotencyKey)
-      await this.#persistProjection()
+      this.#persistProjection()
       return success(request.id, 'tool/respond', { accepted: true })
     }
     if (request.method === 'item/read') {
@@ -1654,14 +1631,21 @@ export class AppServerMessageProcessor {
         return failure(request.id, 'invalid_request', 'Thread does not exist.')
       }
       const after = Number.parseInt(params.cursor ?? '0', 10) || 0
-      const events = projection.events.filter(
-        (entry) => (Number.parseInt(entry.cursor, 10) || 0) > after && (
+      // Cursors only increase: scan back from the newest event to the first one already read.
+      const events: AgentProtocolEvent[] = []
+      for (let index = projection.events.length - 1; index >= 0; index -= 1) {
+        const entry = projection.events[index]!
+        if ((Number.parseInt(entry.cursor, 10) || 0) <= after) break
+        if (
           !params.metadataOnly ||
           (entry.event.type !== 'thread.changed' &&
             entry.event.type !== 'turn.changed' &&
             entry.event.type !== 'item.changed')
-        )
-      )
+        ) {
+          events.push(entry)
+        }
+      }
+      events.reverse()
       return success(request.id, 'events/read', {
         cursor: projection.events.at(-1)?.cursor ?? '0',
         events,
@@ -1701,7 +1685,8 @@ export class AppServerMessageProcessor {
         }
   }
 
-  async #recordMutation(
+  // Saved before dispatch, so a crash after the runtime accepted it is retried with the same command.
+  #recordMutation(
     idempotencyKey: string,
     method: string,
     payloadDigest: string,
@@ -1716,7 +1701,8 @@ export class AppServerMessageProcessor {
       status: 'pending',
       result,
     })
-    await this.#persistProjection()
+    this.#projectionStore?.markMutation(idempotencyKey)
+    this.#persistProjection()
   }
 
   #acceptMutation(idempotencyKey: string) {
@@ -1726,7 +1712,9 @@ export class AppServerMessageProcessor {
         `app_server_mutation_missing: ${idempotencyKey}`
       )
     }
-    mutation.status = 'accepted'
+    const { command: _command, ...accepted } = mutation as Extract<DurableMutationIntent, { status: 'pending' }>
+    this.#mutations.set(idempotencyKey, { ...accepted, status: 'accepted' })
+    this.#projectionStore?.markMutation(idempotencyKey)
   }
 
   #settleSessionStart(threadId: string, idempotencyKey: string, acceptance: RuntimeAcceptance) {
@@ -1753,9 +1741,7 @@ export class AppServerMessageProcessor {
         },
       })
     }
-    this.#persistProjection().catch((error: unknown) => {
-      console.error('app_server_projection_save_failed', error)
-    })
+    this.#saveInBackground()
   }
 
   async #dispatch(
@@ -1806,30 +1792,35 @@ export class AppServerMessageProcessor {
     }
   }
 
-  // events/read, events/subscribe and waitForEvents all await this refresh, so awaiting a
-  // whole-projection write here (tens of MB, ~30 ms of JSON.stringify alone) stalled the live
-  // stream on every item boundary. Boundaries instead trigger one trailing save at most every
-  // PROJECTION_SAVE_THROTTLE_MS that snapshots the newest state when it fires. A crash loses at
+  // events/read, events/subscribe and waitForEvents all await this refresh, so it does not
+  // save itself. Boundaries trigger one trailing save at most every
+  // PROJECTION_SAVE_THROTTLE_MS that writes what changed by the time it fires. A crash loses at
   // most that window; turns left in progress are marked interrupted on reload by
   // #interruptStaleTurns, and shutdown calls flushProjection.
   #scheduleProjectionSave() {
     if (this.#projectionSaveTimer) return
     this.#projectionSaveTimer = setTimeout(() => {
       this.#projectionSaveTimer = null
-      this.#persistProjection().catch((error: unknown) => {
-        console.error('app_server_projection_save_failed', error)
-      })
+      this.#saveInBackground()
     }, PROJECTION_SAVE_THROTTLE_MS)
     this.#projectionSaveTimer.unref?.()
   }
 
-  /**
-   * Writes the newest state and waits for it; hosts call it on shutdown. Unconditional, so it
-   * also covers a throttled save whose timer already fired and whose write is still in flight.
-   */
+  /** Projects the runtime's pending events and saves; hosts call it on shutdown. */
   async flushProjection(): Promise<void> {
     await this.#refreshProjection()
-    await this.#persistProjection()
+    this.#persistProjection()
+  }
+
+  /**
+   * Saves what requests still in flight changed, then closes the store. Hosts call it after
+   * the runtime shut down; later saves are skipped.
+   */
+  closeProjection() {
+    if (this.#projectionClosed) return
+    this.#saveInBackground()
+    this.#projectionClosed = true
+    this.#projectionStore?.close()
   }
 
   async waitForEvents(input: {
@@ -1841,11 +1832,9 @@ export class AppServerMessageProcessor {
       await this.#refreshProjection()
       const projection = this.#threads.get(input.threadId)
       const after = Number.parseInt(input.cursor, 10) || 0
-      const hasEvents =
-        projection?.events.some(
-          (event) => (Number.parseInt(event.cursor, 10) || 0) > after
-        ) ?? false
-      if (hasEvents) return
+      // Cursors only increase, so the last event alone says whether any is newer.
+      const last = projection?.events.at(-1)
+      if (last && (Number.parseInt(last.cursor, 10) || 0) > after) return
       const version = this.#eventSignalVersion
       const runtimeWait = (this.runtime as EventSignalRuntime).waitForEvents?.(
         { value: this.#runtimeCursor },
@@ -1866,25 +1855,23 @@ export class AppServerMessageProcessor {
     this.#signalEvents()
   }
 
-  // Mutation paths (turn/start, interrupt, approvals) still await this directly. It writes the
-  // newest full state, so a pending throttled save is redundant.
+  // Synchronous and incremental: writes only what changed since the last save, so mutation
+  // paths call it directly. It covers everything a pending throttled save would write.
   #persistProjection() {
     if (this.#projectionSaveTimer) {
       clearTimeout(this.#projectionSaveTimer)
       this.#projectionSaveTimer = null
     }
-    return (
-      this.#projectionStore?.save({
-        threads: [...this.#threads.values()].map((projection) => ({
-          thread: projection.thread,
-          events: projection.events,
-          approvals: [...projection.approvals.entries()],
-          userInputRequests: [...projection.userInputRequests.entries()],
-          ...(projection.workspaceRoot ? { workspaceRoot: projection.workspaceRoot } : {}),
-        })),
-        mutations: [...this.#mutations.values()],
-      }) ?? Promise.resolve()
-    )
+    if (this.#projectionClosed) return
+    this.#projectionStore?.save(this.#threads, this.#mutations)
+  }
+
+  #saveInBackground() {
+    try {
+      this.#persistProjection()
+    } catch (error) {
+      console.error('app_server_projection_save_failed', error)
+    }
   }
 
   /**
@@ -2208,16 +2195,27 @@ export class AppServerMessageProcessor {
     if (item && last?.event.type === 'item.changed' && last.event.item.itemId === item.itemId) {
       projection.events.pop()
     }
-    // Only metadata changes in most thread.changed events. Immutable turn
-    // snapshots can be shared by consecutive revisions of the same thread.
+    // Every in-place change to a turn is followed by a turn.changed or item.changed for it,
+    // so this is where its journal snapshot and its saved row go stale.
+    const cache = projection.journalTurns ??= new JournalTurnCache()
+    const changedTurnId = turn?.turnId ?? item?.turnId
+    if (changedTurnId) {
+      cache.invalidate(changedTurnId)
+      this.#projectionStore?.markTurn(projection.thread.threadId, changedTurnId)
+    } else {
+      this.#projectionStore?.markThread(projection.thread.threadId)
+    }
+    // Only metadata changes in most thread.changed events. Immutable turn snapshots are
+    // shared by consecutive revisions of the thread and by the turn's own turn.changed.
     let snapshot: AgentProtocolEvent['event']
     if (event.type === 'thread.changed' && event.thread.turns) {
       const { turns, ...metadata } = event.thread
-      const cache = projection.journalTurns ??= new JournalTurnCache()
       snapshot = { type: 'thread.changed', thread: {
         ...JSON.parse(JSON.stringify(metadata)),
         turns: { ...turns, data: turns.data.map((turn) => cache.capture(turn)) },
       } }
+    } else if (event.type === 'turn.changed') {
+      snapshot = { type: 'turn.changed', turn: cache.capture(event.turn) }
     } else {
       snapshot = JSON.parse(JSON.stringify(event)) as AgentProtocolEvent['event']
     }
@@ -2414,40 +2412,6 @@ function createThread(
 function withModelRef<T extends { modelRef?: string }>(value: T, modelRef: string | undefined): T {
   const { modelRef: _previous, ...rest } = value
   return (modelRef ? { ...rest, modelRef } : rest) as T
-}
-
-function testModelCapIsLuna() {
-  return process.env.NOOP_TEST_MODEL_CAP?.trim().toLowerCase() === 'luna'
-}
-
-/**
- * The one place the `NOOP_TEST_MODEL_CAP=luna` test cap is enforced: every
- * thread/start and turn/start model passes here (after a turn is given its
- * thread's model), whichever client sent it. Without the cap, `modelRef` is
- * returned unchanged. Under it, Codex runs on Luna unless a cheaper model was
- * asked for; Claude never runs an opus/fable-class model (haiku instead, also
- * when none was asked for, so the CLI default is never used); other agents
- * drop an above-Luna model and use their Driver's configured default, which
- * Desktop already picks from the Luna-capped CLI list.
- */
-function testCappedModelRef(driverId: string | undefined, modelRef: string | undefined) {
-  if (!testModelCapIsLuna()) return modelRef
-  const lower = modelRef?.toLowerCase() ?? ''
-  const isExpensive =
-    lower.includes('astra') ||
-    lower.includes('-sol') ||
-    lower.includes('/sol') ||
-    lower.includes('-terra') ||
-    lower.includes('/terra') ||
-    lower.includes('opus') ||
-    lower.includes('fable')
-  if (driverId === 'codex') {
-    return !modelRef || isExpensive ? 'codex/openai/gpt-6-luna' : modelRef
-  }
-  if (driverId === 'claude') {
-    return !modelRef || isExpensive ? 'claude/anthropic/haiku' : modelRef
-  }
-  return modelRef && isLunaOrBelowAgentModel(modelRef) ? modelRef : undefined
 }
 
 function accountExecutionProfile(
@@ -2706,18 +2670,6 @@ function normalizeChangeKind(
     return kind
   }
   return 'unknown'
-}
-
-/** Whether `next` is a newer snapshot of the same item as `event`, making `event` redundant. */
-function supersedesItemSnapshot(
-  event: AgentProtocolEvent,
-  next: AgentProtocolEvent | undefined
-) {
-  return (
-    event.event.type === 'item.changed' &&
-    next?.event.type === 'item.changed' &&
-    next.event.item.itemId === event.event.item.itemId
-  )
 }
 
 function latestUsageModelRef(events: AgentProtocolEvent[]) {

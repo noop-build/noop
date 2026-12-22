@@ -1160,8 +1160,6 @@ export async function runExecSession(
   await initializeExecClient(client)
   const bot = command.bot ? await readBot(client, command.bot) : null
   const agent = bot ? toLocalAgent(bot.harness) : command.agent
-  // A superseded model is never sent. The daemon's App Server applies the
-  // NOOP_TEST_MODEL_CAP test cap to this thread like any other.
   const modelRef = resolveUnblockedModelRef(
     agent,
     normalizeModelRef(agent, command.model) ?? bot?.modelRef ?? null,

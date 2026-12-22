@@ -593,7 +593,7 @@ impl NoopApp {
                 // One run: "<actor> <verb>[ · <text>]", the time after it.
                 let mut run = format!("{} {}", view.actor, view.verb.to_lowercase());
                 let actor_end = view.actor.len();
-                let mut highlights = vec![(0..actor_end, gpui::HighlightStyle { color: Some(hex(t.text)), font_weight: Some(gpui::FontWeight::MEDIUM), ..Default::default() })];
+                let mut highlights = vec![(0..actor_end, gpui::HighlightStyle { color: Some(hex(t.text)), font_weight: Some(crate::theme::medium()), ..Default::default() })];
                 if !view.text.is_empty() {
                     run.push_str(" · ");
                     let start = run.len();
@@ -693,7 +693,7 @@ impl NoopApp {
                                 div()
                                     .flex()
                                     .flex_row()
-                                    .child(div().font_weight(gpui::FontWeight::MEDIUM).child(view.verb))
+                                    .child(div().font_weight(crate::theme::medium()).child(view.verb))
                                     .child(div().text_color(hex(t.muted)).child(format!(" · {}", view.layer_label))),
                             )
                             .when(!view.text.is_empty(), |d| {
@@ -743,7 +743,7 @@ pub(crate) fn party_memory(entries: &[MemoryEntry], t: &Tokens) -> Option<AnyEle
             .mt_1()
             .text_size(zpx(11.))
             .text_color(hex(t.muted))
-            .child(div().font_weight(gpui::FontWeight::MEDIUM).child(format!("Remembers {n} {}", if n == 1 { "thing" } else { "things" })))
+            .child(div().font_weight(crate::theme::medium()).child(format!("Remembers {n} {}", if n == 1 { "thing" } else { "things" })))
             .child(list)
             .into_any_element(),
     )

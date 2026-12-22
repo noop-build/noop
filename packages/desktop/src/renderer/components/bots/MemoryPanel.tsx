@@ -10,7 +10,7 @@ import {
   memoryEventIndicator,
   projectedMemoryChars,
   undoableMemoryEventIds,
-} from '@noop-build/unified-chat-ui'
+} from 'noop-ui/workspace'
 import { useMemoryEvents } from '../../hooks/useMemoryEvents'
 import { confirmDialog } from '@/lib/confirm-dialog'
 

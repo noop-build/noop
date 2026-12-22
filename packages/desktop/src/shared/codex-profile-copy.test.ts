@@ -6,8 +6,6 @@ import {
   codexPlanTierLabel,
   codexProfileKindLabel,
   codexProfileLabel,
-  defaultLunaCodexModel,
-  filterLunaOrBelowCodexModels,
   topCodexModelName,
 } from './codex-profile-copy.ts'
 
@@ -82,38 +80,21 @@ test('account badge maps plan types and non-ChatGPT kinds to a tier + label', ()
   })
 })
 
-test('model order puts GPT-6 Astra, Sol, and Luna ahead of GPT-5.6', () => {
+test('model order ranks Astra, Sol, Terra and Luna in the current catalog', () => {
   const models = [
-    { model: 'gpt-5.6-terra', displayName: 'GPT-5.6-Terra' },
+    { model: 'gpt-6.1-terra', displayName: 'GPT-6.1-Terra' },
     { model: 'gpt-6-luna', displayName: 'GPT-6-Luna' },
-    { model: 'gpt-5.6-sol', displayName: 'GPT-5.6-Sol' },
-    { model: 'gpt-6-astra', displayName: 'GPT-6-Astra' },
-    { model: 'gpt-6-sol', displayName: 'GPT-6-Sol' },
+    { model: 'gpt-6.3-astra', displayName: 'GPT-6.3-Astra' },
+    { model: 'gpt-6.2-sol', displayName: 'GPT-6.2-Sol' },
   ]
-  assert.equal(topCodexModelName(models), 'GPT-6-Astra')
+  assert.equal(topCodexModelName(models), 'GPT-6.3-Astra')
   assert.deepEqual(
     [...models].sort(compareCodexModels).map((model) => model.displayName),
-    ['GPT-6-Astra', 'GPT-6-Sol', 'GPT-6-Luna', 'GPT-5.6-Sol', 'GPT-5.6-Terra']
+    ['GPT-6.3-Astra', 'GPT-6.2-Sol', 'GPT-6.1-Terra', 'GPT-6-Luna']
   )
 })
 
 test('plan labels hide internal ChatGPT plan slugs', () => {
   assert.equal(codexPlanTierLabel('prolite'), 'Pro 5x')
   assert.equal(codexPlanTierLabel('pro'), 'Pro 20x')
-})
-
-test('Luna model budget filter excludes Astra, Sol, and Terra and defaults to GPT-6-Luna', () => {
-  const models = [
-    { id: 'gpt-6-astra', model: 'gpt-6-astra', displayName: 'GPT-6-Astra', isDefault: true },
-    { id: 'gpt-6-sol', model: 'gpt-6-sol', displayName: 'GPT-6-Sol', isDefault: false },
-    { id: 'gpt-6-luna', model: 'gpt-6-luna', displayName: 'GPT-6-Luna', isDefault: false },
-    { id: 'gpt-5.6-terra', model: 'gpt-5.6-terra', displayName: 'GPT-5.6-Terra', isDefault: false },
-    { id: 'gpt-5.6-luna', model: 'gpt-5.6-luna', displayName: 'GPT-5.6-Luna', isDefault: false },
-  ]
-  const filtered = filterLunaOrBelowCodexModels(models)
-  assert.deepEqual(
-    filtered.map((m) => m.id),
-    ['gpt-6-luna', 'gpt-5.6-luna']
-  )
-  assert.equal(defaultLunaCodexModel(models)?.id, 'gpt-6-luna')
 })

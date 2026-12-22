@@ -824,7 +824,7 @@ impl NoopApp {
                             .items_center()
                             .gap_1p5()
                             .t_xs()
-                            .font_weight(gpui::FontWeight::MEDIUM)
+                            .font_weight(crate::theme::medium())
                             .text_color(hex(t.muted))
                             .cursor_pointer()
                             .hover(|s| s.text_color(hex(t.text)))
@@ -1054,7 +1054,7 @@ fn account_row(t: &Tokens, row: Row, cx: &mut Context<NoopApp>) -> AnyElement {
             .whitespace_nowrap()
             .text_ellipsis()
             .t_xs()
-            .font_weight(gpui::FontWeight::MEDIUM)
+            .font_weight(crate::theme::medium())
             .child(row.label.clone())
             .tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(label_title.clone()).build(window, cx)),
     );
@@ -1257,7 +1257,7 @@ fn labeled(t: &Tokens, label: &'static str, field: impl IntoElement) -> gpui::Di
         .flex()
         .flex_col()
         .gap_1p5()
-        .child(div().t_xs().line_height(gpui::relative(1.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.text_secondary)).child(label))
+        .child(div().t_xs().line_height(gpui::relative(1.)).font_weight(crate::theme::medium()).text_color(hex(t.text_secondary)).child(label))
         .child(field)
 }
 

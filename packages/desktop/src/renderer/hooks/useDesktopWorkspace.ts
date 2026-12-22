@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { DesktopWorkspaceStatus } from '../../shared/desktop-api'
-import { ipcErrorMessage } from '@noop-build/unified-chat-ui'
+import { ipcErrorMessage } from 'noop-ui/workspace'
 
 export function useDesktopWorkspace() {
   const [status, setStatus] = useState<DesktopWorkspaceStatus | null>(null)

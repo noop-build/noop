@@ -324,7 +324,7 @@ impl NoopApp {
                     .border_color(hex(t.line_soft))
                     .bg(hex(t.bg_inset))
                     .text_size(zpx(11.5))
-                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .font_weight(crate::theme::medium())
                     .text_color(hex(t.text))
                     .cursor_pointer()
                     .hover(move |s| s.border_color(line).bg(hover_bg))
@@ -533,12 +533,12 @@ impl NoopApp {
                     .child(
                         div()
                             .flex_none()
-                            .font_weight(gpui::FontWeight::MEDIUM)
+                            .font_weight(crate::theme::medium())
                             .text_color(hex(if primary.waiting { t.amber } else { t.mint }))
                             .child(if primary.waiting { "Waiting" } else { "Working" }),
                     )
                     .child(harness_mark(&primary.agent_id, 14., hex(t.text), hex(t.bg_panel)))
-                    .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.text)).child(primary.title.clone()))
+                    .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(crate::theme::medium()).text_color(hex(t.text)).child(primary.title.clone()))
                     .child(
                         div()
                             .flex_none()
@@ -599,7 +599,7 @@ impl NoopApp {
                             .text_size(zpx(12.5))
                             .line_height(gpui::relative(1.375))
                             .child(harness_mark(&session.agent_id, 14., hex(t.text), hex(t.bg_panel)))
-                            .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.text)).child(session.title.clone()))
+                            .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(crate::theme::medium()).text_color(hex(t.text)).child(session.title.clone()))
                             .child(div().flex_none().t_xs().text_color(hex(t.muted)).child(session.reason))
                             .on_click({
                                 let id = session.thread_id.clone();
@@ -833,7 +833,7 @@ impl NoopApp {
                     div()
                         .flex_1()
                         .child(div().text_color(hex(t.muted)).child(label))
-                        .child(div().mt_0p5().font_weight(gpui::FontWeight::MEDIUM).child(token_count(format!("usage-sum-{label}"), sum(f)))),
+                        .child(div().mt_0p5().font_weight(crate::theme::medium()).child(token_count(format!("usage-sum-{label}"), sum(f)))),
                 );
             }
             body = body
@@ -872,7 +872,7 @@ impl NoopApp {
                     .items_center()
                     .gap_1()
                     .cursor_pointer()
-                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .font_weight(crate::theme::medium())
                     .child(icon(if open { "chevron-down" } else { "chevron-right" }).size(zpx(12.)))
                     .child(format!("Model calls ({})", calls.len()))
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -912,7 +912,7 @@ impl NoopApp {
                 .flex()
                 .flex_col()
                 .gap_1()
-                .child(div().font_weight(gpui::FontWeight::MEDIUM).child("Model calls by tool"))
+                .child(div().font_weight(crate::theme::medium()).child("Model calls by tool"))
                 .child(row(["Tool", "Calls", "Tokens", "Share"].map(|s| text(s.to_string())).into(), Some(false)));
             for (name, count, tokens) in groups {
                 let share = if total > 0 { format!("{}%", (100.0 * tokens as f64 / total as f64).round()) } else { "—".into() };
@@ -944,7 +944,7 @@ impl NoopApp {
                             .flex()
                             .flex_row()
                             .gap_1()
-                            .child(div().font_weight(gpui::FontWeight::MEDIUM).child("Tool calls"))
+                            .child(div().font_weight(crate::theme::medium()).child("Tool calls"))
                             .child(div().text_color(hex(t.muted)).child("· tokens estimated from text size")),
                     )
                     .child(row(["Tool", "Calls", "Args", "Result", "Carried", "Share"].map(|s| text(s.to_string())).into(), true));
@@ -1038,7 +1038,7 @@ impl NoopApp {
                     .rounded(zpx(theme::RADIUS_MD))
                     .border_1()
                     .t_xs()
-                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .font_weight(crate::theme::medium())
                     .cursor_pointer()
                     .when(chosen, |d| d.border_color(hex(t.coral)).bg(hexa(t.coral_soft)).text_color(hex(t.text)))
                     .when(!chosen, |d| {
@@ -1056,7 +1056,7 @@ impl NoopApp {
         }
         let (lead, title) = ("Creates a child node under ", dialog.from_thread_title.as_str());
         let tail = if dialog.from_turn_id.is_some() { " inheriting context up to this response." } else { " inheriting the latest conversation context." };
-        let strong = gpui::HighlightStyle { color: Some(hex(t.text)), font_weight: Some(gpui::FontWeight::MEDIUM), ..Default::default() };
+        let strong = gpui::HighlightStyle { color: Some(hex(t.text)), font_weight: Some(crate::theme::medium()), ..Default::default() };
         let description = gpui::StyledText::new(format!("{lead}{title}{tail}")).with_highlights([(lead.len()..lead.len() + title.len(), strong)]);
         let disabled = dialog.submitting || dialog.to_bot.is_none();
         let submit = Button::new("handoff-submit")
@@ -1067,7 +1067,7 @@ impl NoopApp {
             .disabled(disabled)
             .on_click(cx.listener(|this, _, _, cx| this.submit_handoff(cx)));
         let submitting = dialog.submitting;
-        let label = |text: &'static str| div().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child(text);
+        let label = |text: &'static str| div().text_size(zpx(11.)).font_weight(crate::theme::medium()).text_color(hex(t.muted)).child(text);
         Some(modal(
             480.,
             div()

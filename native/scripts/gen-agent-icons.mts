@@ -15,21 +15,21 @@ registerHooks({
 })
 
 // React resolves from the chat UI package (this script lives outside the workspace).
-const require = createRequire(new URL('../../packages/unified-chat-ui/package.json', import.meta.url))
+const require = createRequire(new URL('../../packages/noop-ui/package.json', import.meta.url))
 const { createElement } = require('react') as typeof import('react')
 const { renderToStaticMarkup } = require('react-dom/server') as typeof import('react-dom/server')
 // tsx compiles JSX with the classic runtime, which reads a global `React`.
 Object.assign(globalThis, { React: require('react') })
-const { LocalAgentIcon } = await import('../../packages/unified-chat-ui/src/components/LocalAgentIcon.tsx')
+const { LocalAgentIcon } = await import('../../packages/noop-ui/src/components/LocalAgentIcon.tsx')
 
 const IDS = ['opencode', 'pi', 'omp', 'hermes', 'gemini', 'droid', 'kilo', 'aider', 'copilot', 'grok', 'goose', 'amp']
 const VARS: Record<string, string> = {
-  '--bg-raised': '#ffffff',
-  '--bg-hover': '#f2f2f3',
-  '--line': '#e9e9e9',
-  '--text': '#212327',
-  '--amber': '#8f5c0c',
-  '--icon-opencode-fg': '#211e1e',
+  '--chat-bg-raised': '#ffffff',
+  '--chat-bg-hover': '#f2f2f3',
+  '--chat-line': '#e9e9e9',
+  '--chat-fg': '#212327',
+  '--chat-warning': '#8f5c0c',
+  '--ucu-icon-opencode-fg': '#211e1e',
 }
 const out = new URL('../crates/noop_ui/assets/agent-icons/', import.meta.url)
 const tinted: string[] = []
@@ -45,7 +45,7 @@ for (const id of IDS) {
   if (!svg.includes('xmlns=')) svg = svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"')
   const onlyCurrent = !/#[0-9a-f]{3,8}\b/i.test(svg.replace(/xmlns="[^"]*"/, ''))
   if (onlyCurrent) tinted.push(id)
-  else svg = svg.replace(/currentColor/g, id === 'opencode' ? VARS['--icon-opencode-fg']! : VARS['--text']!)
+  else svg = svg.replace(/currentColor/g, id === 'opencode' ? VARS['--ucu-icon-opencode-fg']! : VARS['--chat-fg']!)
   writeFileSync(new URL(`${id}.svg`, out), `${svg}\n`)
 }
 console.log(`tinted: ${tinted.join(' ')}`)

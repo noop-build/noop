@@ -39,15 +39,6 @@
       ],
       "@noop-build/unified-agent-runtime/catalog": [
         "../unified-agent-runtime/src/catalog.ts"
-      ],
-      "@noop-build/unified-chat-ui": [
-        "../unified-chat-ui/src/index.ts"
-      ],
-      "@noop-build/unified-chat-ui/model": [
-        "../unified-chat-ui/src/activity-model.ts"
-      ],
-      "@noop-build/unified-chat-ui/transport": [
-        "../unified-chat-ui/src/transport.ts"
       ]
     }
   },

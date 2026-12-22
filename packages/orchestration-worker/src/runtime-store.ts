@@ -1452,9 +1452,18 @@ function pruneAcceptances(state: StoredRuntimeState, capacity: number) {
   }
 }
 
+// Records below are copied one level deep: the store only replaces their nested values
+// (commandPayload, acceptance, ambiguity, executionProfile) and never mutates them in place,
+// and snapshot readers only read them. Outbox events stay deep copies because the App Server
+// keeps their items and mutates them.
 function publicSnapshot(state: StoredRuntimeState): RuntimeStoreSnapshot {
   return {
-    acceptances: structuredClone(state.acceptances),
+    acceptances: Object.fromEntries(
+      Object.entries(state.acceptances).map(([commandId, acceptance]) => [
+        commandId,
+        { ...acceptance },
+      ])
+    ),
     outbox: structuredClone(
       state.events.filter(
         (event) => event.sequence > state.acknowledgedThrough
@@ -1473,19 +1482,19 @@ function publicSnapshot(state: StoredRuntimeState): RuntimeStoreSnapshot {
     turnResults: Object.fromEntries(
       Object.entries(state.turnResults).map(([sessionId, results]) => [
         sessionId,
-        Object.values(results).map((result) => structuredClone(result)),
+        Object.values(results).map((result) => ({ ...result })),
       ])
     ),
-    turnBindings: Object.values(state.turnBindings).map((binding) =>
-      structuredClone(binding)
-    ),
+    turnBindings: Object.values(state.turnBindings).map((binding) => ({
+      ...binding,
+    })),
     turnQueue: Object.values(state.turnQueue)
       .sort((left, right) => left.commandSequence - right.commandSequence)
-      .map((entry) => structuredClone(entry)),
+      .map((entry) => ({ ...entry })),
     quarantinedSessions: structuredClone(state.quarantinedSessions),
     sessionBindings: Object.values(state.sessionBindings)
       .filter((binding) => binding.status === 'active')
-      .map(({ status: _status, ...binding }) => structuredClone(binding)),
+      .map(({ status: _status, ...binding }) => binding),
     lifecycle: state.lifecycle,
     drainReason: state.drainReason,
     driverIncarnation: state.driverIncarnation,

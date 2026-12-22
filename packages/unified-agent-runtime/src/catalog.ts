@@ -1,5 +1,5 @@
 // The harness catalog lives in agent-runtime-contracts (shared with
-// unified-chat-ui); this entry is bundled to dist/catalog.{mjs,cjs} so Desktop's
+// noop-ui); this entry is bundled to dist/catalog.{mjs,cjs} so Desktop's
 // CJS main process can use it at runtime.
 export * from '@noop-build/agent-runtime-contracts/harness-catalog'
 

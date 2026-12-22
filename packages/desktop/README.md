@@ -195,10 +195,19 @@ in TypeScript errors and inferred types after native edits. The edit hook
 uses the project's TypeScript compiler and tsconfig. Both hooks work without
 Memory or any setup. They leave other agents and global CLI settings alone.
 
+In workspaces with `data/` and `output/`, Cursor also runs the built-in Fast
+review on completed turns. If a supported JSON settlement still conflicts
+with the original billing and posting records, Fast asks for a correction
+up to twice. Direct writes stay on disk. Fast's own `save()` rejects the
+same conflict before writing.
+
 Set `NOOP_RTK=1` when starting Desktop or the `noop` daemon to enable
 [RTK](https://github.com/rtk-ai/rtk) for Cursor, Claude Code, Codex, Copilot,
 Pi and OpenCode. Noop rewrites supported shell commands before execution.
-Cursor keeps Agentic Node's existing summaries for commands it handles.
+In Cursor, RTK can shorten independent commands in the same shell request
+as Agentic Fast or Preview. Noop keeps Fast, Preview and Agentic Node
+output handlers intact and skips RTK rewrites inside pipelines, file
+redirects and shell expressions it cannot safely separate.
 Packaged builds include RTK OSS. Source runs need `rtk` on `PATH`.
 Noop does not run `rtk init` or install global hooks.
 
@@ -271,8 +280,6 @@ Exit codes: 0 means the turn ran to completion, not that the task succeeded
 error; 3 the final message was not valid JSON (for the schema) after the
 repair turns (JSON-only mode). Headless runs use the harness's own configuration as an interactive run
 would: `~/.codex` (AGENTS.md, MCP servers, hooks), `~/.claude`, and so on.
-Under `NOOP_TEST_MODEL_CAP=luna`, `exec` caps the model the same way Desktop
-does (Codex runs `gpt-6-luna`).
 
 ### Headless acceptance suite
 

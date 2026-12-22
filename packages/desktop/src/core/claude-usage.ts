@@ -1,7 +1,9 @@
 import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { promisify } from 'node:util'
 import type { AgentProtocolEvent } from '@noop-build/agent-runtime-contracts' with { 'resolution-mode': 'import' }
 import type { NoopHome } from './noop-home'
@@ -52,24 +54,35 @@ function windowUsage(value: CachedWindow | undefined, now: number): Window | nul
 }
 
 // Count a Claude result once. usage.total already includes previous turns on resumed threads.
-async function recentUsage(state: string, botIds: Record<string, string>, now: number): Promise<ClaudeUsage['recent']> {
-  type Thread = { thread: { accountRef: string; threadId: string }; events: AgentProtocolEvent[] }
-  const projection = await readJson<{ threads: Thread[] }>(path.join(state, 'app-server-projection.json'))
+function recentUsage(state: string, botIds: Record<string, string>, now: number): ClaudeUsage['recent'] {
   const since = now - 24 * 60 * 60 * 1000
   const byBot = new Map<string | null, BotUsage>()
   let totalTokens = 0
-  for (const { thread, events } of projection?.threads ?? []) {
-    if (thread.accountRef !== `claude:${LOCAL_CLAUDE_CLI_ACCOUNT_REF}`) continue
-    const botId = botIds[thread.threadId] ?? null
-    for (const { event, occurredAt } of events) {
-      if (event.type !== 'usage.updated' || Date.parse(occurredAt) < since) continue
-      const { last } = event.usage
-      const row = byBot.get(botId) ?? { botId, totalTokens: 0, cachedInputTokens: 0, outputTokens: 0 }
-      row.totalTokens += last.totalTokens
-      row.cachedInputTokens += last.cachedInputTokens
-      row.outputTokens += last.outputTokens
-      byBot.set(botId, row)
-      totalTokens += last.totalTokens
+  const file = path.join(state, 'app-server-projection.sqlite')
+  if (existsSync(file)) {
+    const db = new DatabaseSync(file, { readOnly: true })
+    try {
+      const rows = db.prepare(`
+        SELECT events.thread_id AS threadId, events.json AS json FROM events
+        JOIN threads ON threads.thread_id = events.thread_id
+        WHERE events.type = 'usage.updated' AND events.occurred_at >= ?
+          AND json_extract(threads.json, '$.thread.accountRef') = ?
+      `).iterate(new Date(since).toISOString(), `claude:${LOCAL_CLAUDE_CLI_ACCOUNT_REF}`)
+      for (const row of rows) {
+        const { threadId, json } = row as { threadId: string; json: string }
+        const { event } = JSON.parse(json) as AgentProtocolEvent
+        if (event.type !== 'usage.updated') continue
+        const botId = botIds[threadId] ?? null
+        const { last } = event.usage
+        const entry = byBot.get(botId) ?? { botId, totalTokens: 0, cachedInputTokens: 0, outputTokens: 0 }
+        entry.totalTokens += last.totalTokens
+        entry.cachedInputTokens += last.cachedInputTokens
+        entry.outputTokens += last.outputTokens
+        byBot.set(botId, entry)
+        totalTokens += last.totalTokens
+      }
+    } finally {
+      db.close()
     }
   }
   return { since: new Date(since).toISOString(), totalTokens, bots: [...byBot.values()].sort((a, b) => b.totalTokens - a.totalTokens) }
@@ -85,7 +98,7 @@ export async function readClaudeUsage(
   expectedEmail?: string
 ): Promise<ClaudeUsage> {
   const limits = await readClaudeLimits(binary, expectedEmail)
-  return { ...limits, recent: await recentUsage(home.runtime.localDesktop.state, botIds, Date.now()) }
+  return { ...limits, recent: recentUsage(home.runtime.localDesktop.state, botIds, Date.now()) }
 }
 
 /** A bot can check the local reset time without reading other chats' usage. */

@@ -1,1 +1,1 @@
-export { renderTeamCommand } from '@noop-build/unified-chat-ui'
+export { renderTeamCommand } from 'noop-ui/workspace'

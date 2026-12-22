@@ -15,8 +15,8 @@ use gpui::{
 };
 use gpui_component::{
     input::{Enter, Escape, IndentInline, InputEvent, MoveDown, MoveUp, RopeExt as _, Textarea, TextareaState},
-    text::{TextView, TextViewState},
 };
+use gpui_base::text::{TextView, TextViewState};
 use noop_client::{
     host::{now_ms, parse_iso_ms},
     protocol::{Party, Team},
@@ -484,7 +484,7 @@ impl NoopApp {
             .items_center()
             .min_w_0()
             .child(crate::assets::party_avatar(self.sidebar.bot(&party.bot_id), &party.bot_id, &party.agent_id, 18., hex(t.text), hex(t.bg_panel)))
-            .child(div().max_w(zpx(160.)).overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(gpui::FontWeight::MEDIUM).child(party.name.clone()))
+            .child(div().max_w(zpx(160.)).overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(crate::theme::medium()).child(party.name.clone()))
             .children(party_badges(party, t))
             .children(status.map(|s| div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().text_size(zpx(11.)).text_color(hex(status_color)).child(s)));
         if let Some(thread) = thread {
@@ -575,7 +575,7 @@ impl NoopApp {
                         this.close_add_bots(cx);
                     }
                 }))
-                .child(div().px_2().py_1p5().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child("Add bots to this chat"));
+                .child(div().px_2().py_1p5().text_size(zpx(11.)).font_weight(crate::theme::medium()).text_color(hex(t.muted)).child("Add bots to this chat"));
             let mut list = div().flex().flex_col();
             if bots.is_empty() {
                 list = list.child(div().px_2().py_1p5().opacity(0.5).child("No other bots"));
@@ -601,7 +601,7 @@ impl NoopApp {
                             d.child(div().absolute().left_2().size(zpx(14.)).flex().items_center().justify_center().child(icon("check").size(zpx(16.))))
                         })
                         .child(crate::assets::bot_record_avatar(bot, 16., hex(t.text), hex(t.bg_panel)))
-                        .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(gpui::FontWeight::MEDIUM).child(match bot.emoji.as_deref().filter(|e| !e.is_empty()) {
+                        .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(crate::theme::medium()).child(match bot.emoji.as_deref().filter(|e| !e.is_empty()) {
                             Some(emoji) => format!("{emoji} {}", bot.name),
                             None => bot.name.clone(),
                         }))
@@ -679,7 +679,7 @@ impl NoopApp {
                             d.cursor_pointer().on_click(cx.listener(move |this, _, window, cx| this.pick_mention(name.clone(), window, cx)))
                         })
                         .child(crate::assets::harness_mark(&party.agent_id, 13., hex(t.text), hex(t.bg_panel)))
-                        .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(gpui::FontWeight::MEDIUM).child(party.name.clone()))
+                        .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(crate::theme::medium()).child(party.name.clone()))
                         .children(party_badges(party, t))
                         .children(unavailable.as_ref().map(|reason| {
                             div()
@@ -727,7 +727,7 @@ impl NoopApp {
                     .bg(hex(t.bg_hover))
                     .text_color(hex(t.text))
                     .text_size(zpx(11.))
-                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .font_weight(crate::theme::medium())
                     .child(format!("@{name}")),
             );
         }
@@ -791,7 +791,7 @@ impl NoopApp {
             );
         }
         if parties.len() > 3 {
-            cluster = cluster.child(div().ml(zpx(-4.)).px_1().rounded_full().bg(hex(t.bg_panel)).text_size(zpx(10.)).font_weight(gpui::FontWeight::MEDIUM).font_features(theme::tabular_nums()).text_color(hex(t.muted)).child(format!("+{}", parties.len() - 3)));
+            cluster = cluster.child(div().ml(zpx(-4.)).px_1().rounded_full().bg(hex(t.bg_panel)).text_size(zpx(10.)).font_weight(crate::theme::medium()).font_features(theme::tabular_nums()).text_color(hex(t.muted)).child(format!("+{}", parties.len() - 3)));
         }
         let mut roster = div().flex().flex_row().flex_wrap().gap_1p5();
         for party in &parties {
@@ -890,7 +890,7 @@ impl NoopApp {
                                 .overflow_hidden()
                                 .whitespace_nowrap()
                                 .text_ellipsis()
-                                .child(div().flex().flex_row().child(div().font_weight(gpui::FontWeight::MEDIUM).child(party.name.clone())).child(format!(" · {what}"))),
+                                .child(div().flex().flex_row().child(div().font_weight(crate::theme::medium()).child(party.name.clone())).child(format!(" · {what}"))),
                         ),
                 );
             }
@@ -924,7 +924,11 @@ impl NoopApp {
     fn render_group_message(&mut self, row: &group_model::GroupRow, first: bool, parties: &[Party], t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let message = &row.message;
         let body = self.group_markdown(&message.message_id, &message.body, cx);
-        let body = body.map(|state| TextView::new(&state).selectable(true).into_any_element()).unwrap_or_else(|| div().child(message.body.clone()).into_any_element());
+        // `MessageResponse`: Streamdown's typography at the row's `text-sm`; the message is an `li`,
+        // so its lists get `[li_&]:pl-6`.
+        let style = crate::code_view::text_view_style(14., 24., cx);
+        let style = if group_model::kind_of(message) == "assignment" { style.with_foreground(hex(t.muted)) } else { style };
+        let body = body.map(|state| TextView::new(&state).style(style).selectable(true).into_any_element()).unwrap_or_else(|| div().child(message.body.clone()).into_any_element());
         let mut meta = div().flex().flex_row().gap_2().items_center().min_w_0();
         if let Some(label) = row.kind_label {
             meta = meta.child(div().flex_none().px_1p5().rounded_sm().bg(hex(t.bg_panel)).text_size(zpx(11.)).text_color(hex(t.muted)).child(label));
@@ -1180,7 +1184,7 @@ impl NoopApp {
                 .items_center()
                 .min_w_0()
                 .child(div().flex_none().text_color(hex(t.muted)).child(icon("inbox").size(zpx(14.))))
-                .child(div().flex_none().font_weight(gpui::FontWeight::MEDIUM).child(sender.clone()))
+                .child(div().flex_none().font_weight(crate::theme::medium()).child(sender.clone()))
                 .child(div().flex_none().text_color(hex(t.muted)).child(group_model::kind_of(&message).to_string()))
                 .child({
                     let body = message.body.clone();
@@ -1406,7 +1410,7 @@ impl NoopApp {
             return None;
         }
         let t = theme::active(cx);
-        let label = |name: String| div().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child(name);
+        let label = |name: String| div().text_size(zpx(11.)).font_weight(crate::theme::medium()).text_color(hex(t.muted)).child(name);
         // `mx-2 mb-2 max-h-80 space-y-2`; each card sits 4px under its member's name.
         let mut strip = div().id("member-requests").mx_2().mb_2().max_h(zpx(320.)).overflow_y_scroll().flex().flex_col().gap_2();
         for approval in &approvals {

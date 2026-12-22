@@ -292,7 +292,7 @@ async function workspaceRuntimePackages() {
     'app-server',
     'orchestration-worker',
     'unified-agent-runtime',
-    'unified-chat-ui',
+    'noop-ui',
     'local-runtime-host',
   ]
   const workspaceRoot = fileURLToPath(new URL('../../..', import.meta.url))

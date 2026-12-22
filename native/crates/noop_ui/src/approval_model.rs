@@ -316,7 +316,7 @@ pub fn enrich_approval_from_turns(approval: &Approval, turns: &[Turn]) -> Approv
 
 #[cfg(test)]
 mod tests {
-    //! Mirrors `packages/unified-chat-ui/src/approval-model.test.ts`.
+    //! Mirrors `packages/noop-ui/src/approval-model.test.ts`.
     use super::*;
     use crate::composer_model::{PermissionMode, resolve_auto_approval_choice_id};
 

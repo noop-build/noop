@@ -2,7 +2,7 @@
 //! - `icons/<name>.svg`: the Lucide icons the TS UI uses (`lucide-react`), plus the ones
 //!   gpui-component draws itself (checkmarks, chevrons, close). ISC, `assets/icons/LICENSE-LUCIDE.txt`.
 //! - `agent-icons/<harness>.svg`: harness brand marks. The long-tail marks are the files in
-//!   `packages/unified-chat-ui/src/assets/agent-icons/`; Codex, Claude and Cursor are drawn
+//!   `packages/noop-ui/src/assets/agent-icons/`; Codex, Claude and Cursor are drawn
 //!   inline in the TS `LocalAgentIcon.tsx` and were copied out of it into `assets/agent-icons/`.
 //! - `avatar-marks/<harness>.svg`: the still bot avatar logos (`BotAvatar`, white on the palette
 //!   tile), written from the TS avatar drivers by `native/scripts/gen-avatar-marks.mts`.
@@ -51,7 +51,7 @@ const ICONS: &[(&str, &[u8])] = lucide![
 macro_rules! package_marks {
     ($($id:literal => $tint:literal),* $(,)?) => {
         &[$(($id, $tint, include_bytes!(concat!(
-            "../../../../packages/unified-chat-ui/src/assets/agent-icons/", $id, ".svg"
+            "../../../../packages/noop-ui/src/assets/agent-icons/", $id, ".svg"
         )) as &[u8])),*]
     };
 }

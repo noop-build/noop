@@ -1,1 +1,1 @@
-export { LocalAgentIcon } from '@noop-build/unified-chat-ui'
+export { LocalAgentIcon } from 'noop-ui/workspace'

@@ -1,6 +1,6 @@
 // A Noop team-message batch: the turn input Noop sends into a bot team chat to
 // deliver team messages (core/orchestration-prompts formatTeamBatch). Main
-// writes the banner; the UI (@noop-build/unified-chat-ui team-message) parses
+// writes the banner; the UI (noop-ui team-message) parses
 // it. Main's CommonJS build cannot import that TypeScript-source package, so
 // main keeps this copy of the banner, the quiet marker and the batch count;
 // team-message.test.ts checks both sides agree. No Node or DOM imports.

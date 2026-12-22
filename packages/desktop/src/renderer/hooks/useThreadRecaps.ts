@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { AgentThread } from '@noop-build/unified-chat-ui'
+import type { AgentThread } from 'noop-ui/agent'
 import type {
   DesktopLocalAgentId,
   OrchestrationSnapshot,
   ThreadRecapSnapshot,
   ThreadRecapSyncRequest,
 } from '../../shared/desktop-api'
-import { teamSenderName } from '@noop-build/unified-chat-ui'
+import { teamSenderName } from 'noop-ui/workspace'
 import {
   computeThreadRecapMilestone,
   filterThreadForRecap,

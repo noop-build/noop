@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parseTeamMessages, quietReplyIndex } from '@noop-build/unified-chat-ui/team-message'
+import { parseTeamMessages, quietReplyIndex } from 'noop-ui/team-message'
 import { formatTeamBatch } from '../core/orchestration-prompts'
 import { teamMessageBatchCount } from './team-message'
 

@@ -1,5 +1,5 @@
 //! The bot sidebar's pure view model, ported from
-//! `packages/unified-chat-ui/src/bot-sidebar-model.ts` (`groupBotSidebar`,
+//! `packages/noop-ui/src/bot-sidebar-model.ts` (`groupBotSidebar`,
 //! `groupTeamSidebar`, `teamGroupTitle`, `teamSenderName`, `teamPartiesInOrder`,
 //! `moveBotInSidebar`, `moveSectionInSidebar`, `dropSectionInSidebar`,
 //! `isThreadUnread`), plus `threadState`, `isThreadActiveOrBlocked` and
@@ -685,7 +685,7 @@ impl Sidebar {
 
 #[cfg(test)]
 mod tests {
-    //! Mirrors `packages/unified-chat-ui/src/bot-sidebar-model.test.ts`, test by test.
+    //! Mirrors `packages/noop-ui/src/bot-sidebar-model.test.ts`, test by test.
     use super::*;
     use noop_client::{protocol::Thread, summary::team_message_banner};
     use serde_json::json;

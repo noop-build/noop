@@ -23,7 +23,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type WheelEvent as ReactWheelEvent,
 } from 'react'
-import type { AgentThread } from '@noop-build/unified-chat-ui'
+import type { AgentThread } from 'noop-ui/agent'
 import { Button } from '@/components/ui/button'
 import {
   Tooltip,

@@ -1,3 +1,5 @@
+// noop-ui's stylesheet first: Desktop's own utilities (tailwind.css) come later and win on equal specificity.
+import 'noop-ui/styles.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserDock } from './components/BrowserDock'

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Dialog } from 'radix-ui'
 import { ArrowUpRight, ChevronLeft, X } from 'lucide-react'
-import { ipcErrorMessage } from '@noop-build/unified-chat-ui'
+import { ipcErrorMessage } from 'noop-ui/workspace'
 import { Button } from '@/components/ui/button'
 import type { LinkWalletStatus } from '../../../integrations'
 import { LinkMark } from './model'

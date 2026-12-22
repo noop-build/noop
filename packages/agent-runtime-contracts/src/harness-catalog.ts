@@ -3,7 +3,7 @@
 // - `@noop-build/unified-agent-runtime/catalog` re-exports it and bundles it to
 //   dist/catalog.{mjs,cjs} for Desktop's CJS main process (this package ships
 //   TypeScript source only, so main must never value-import it directly).
-// - `@noop-build/unified-chat-ui/catalog` re-exports it for the renderer.
+// - `noop-ui/workspace` re-exports it for the renderer.
 // Keep this file free of imports so it stays isomorphic.
 
 export const AGENT_HARNESS_IDS = [

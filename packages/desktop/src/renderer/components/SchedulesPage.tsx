@@ -1,7 +1,7 @@
 import { Clock3, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { DesktopLocalAgentId } from '../../shared/local-agents'
-import { agentEffortOptions, ipcErrorMessage } from '@noop-build/unified-chat-ui'
+import { agentEffortOptions, ipcErrorMessage } from 'noop-ui/workspace'
 import { confirmDialog } from '@/lib/confirm-dialog'
 import { Button } from './ui/button'
 import { Input } from './ui/input'

@@ -925,7 +925,7 @@ mod daemon {
         serde_json::from_str::<Value>(&text).ok()?["driverId"].as_str().map(str::to_string)
     }
 
-    /// `threadTitle` (unified-chat-ui BotSidebar): the thread's title, else its generated
+    /// `threadTitle` (noop-ui BotSidebar): the thread's title, else its generated
     /// recap title, else its preview. The user's rename (`threadTitles`) is applied by the UI.
     fn thread_title(thread: &Thread, recaps: &Value) -> String {
         let recap = recaps[&thread.thread_id]["title"].as_str().map(str::trim).filter(|t| !t.is_empty());

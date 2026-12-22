@@ -1,7 +1,7 @@
 import {
   createUnifiedAgentProtocolClient,
   type UnifiedAgentProtocolClient,
-} from '@noop-build/unified-chat-ui/transport'
+} from 'noop-ui/transport'
 
 export type DesktopAgentProtocolClient = UnifiedAgentProtocolClient
 

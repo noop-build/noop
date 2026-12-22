@@ -36,7 +36,7 @@
     "@noop-build/agent-runtime-contracts": "workspace:*",
     "@noop-build/local-runtime-host": "workspace:*",
     "@noop-build/unified-agent-runtime": "workspace:*",
-    "@noop-build/unified-chat-ui": "workspace:*",
+    "noop-ui": "workspace:*",
     "@openfeature/ofrep-provider": "0.2.5",
     "@openfeature/server-sdk": "1.23.0",
     "@radix-ui/react-use-controllable-state": "^1.3.0",

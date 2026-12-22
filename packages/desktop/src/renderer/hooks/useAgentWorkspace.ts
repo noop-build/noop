@@ -1,6 +1,10 @@
 import { useRef } from 'react'
 import {
   useUnifiedAgentChat,
+  type ComposerSkill,
+  type HarnessModelChoice,
+} from 'noop-ui/workspace'
+import {
   type AgentApproval,
   type AgentItem,
   type AgentProtocolEvent,
@@ -10,9 +14,7 @@ import {
   type AgentUsage,
   type AgentUserInput,
   type AgentWarning,
-  type ComposerSkill,
-  type HarnessModelChoice,
-} from '@noop-build/unified-chat-ui'
+} from 'noop-ui/agent'
 import type {
   DesktopClaudeAuthStatus,
   DesktopCodexAuthStatus,

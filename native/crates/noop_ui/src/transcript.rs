@@ -1,5 +1,5 @@
 //! The transcript model of the TypeScript UI, ported from
-//! `packages/unified-chat-ui/src/activity-model.ts` (segments, activity run
+//! `packages/noop-ui/src/activity-model.ts` (segments, activity run
 //! titles, item labels, diffs, turn folding, turn outcome) and the parts of
 //! `team-message.ts`, `UnifiedTurnTranscript.tsx` and `AgentItemView.tsx`
 //! that decide what a turn shows. Pure functions over protocol items: no GPUI,

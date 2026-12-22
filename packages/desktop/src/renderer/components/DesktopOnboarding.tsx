@@ -15,7 +15,7 @@ import { applyRendererTheme } from '../theme'
 import { LocalAgentRow, LocalAgentSwitch } from './LocalAgentRow'
 import { NoopMark } from './NoopMark'
 import { AI_MEMORY_NOTICE } from './ai-memory-notice'
-import { ipcErrorMessage } from '@noop-build/unified-chat-ui'
+import { ipcErrorMessage } from 'noop-ui/workspace'
 
 export function DesktopOnboarding({
   appearance,

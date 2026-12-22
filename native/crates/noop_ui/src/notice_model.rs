@@ -1,4 +1,4 @@
-//! Runtime notice routing, ported from `packages/unified-chat-ui/src/notice-model.ts`.
+//! Runtime notice routing, ported from `packages/noop-ui/src/notice-model.ts`.
 //! `warning.raised` notices are either an inline provider-retry banner, a dismissible
 //! toast, or a developer diagnostic that is never shown.
 
@@ -321,7 +321,7 @@ pub fn persist_dismissed_notice(storage: Option<&dyn KeyValueStorage>, key: &str
 
 #[cfg(test)]
 mod tests {
-    //! Mirrors `packages/unified-chat-ui/src/notice-model.test.ts`.
+    //! Mirrors `packages/noop-ui/src/notice-model.test.ts`.
     use std::{cell::RefCell, collections::HashMap, collections::HashSet};
 
     use super::*;

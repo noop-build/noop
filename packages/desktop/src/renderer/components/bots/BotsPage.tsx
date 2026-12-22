@@ -30,11 +30,11 @@ import type {
   DesktopLocalAgentId,
   DesktopLocalAgentStatus,
 } from '../../../shared/desktop-api'
-import { botOriginLabel, charterSummary, ipcErrorMessage } from '@noop-build/unified-chat-ui'
+import { botOriginLabel, charterSummary, ipcErrorMessage } from 'noop-ui/workspace'
 import { useBots } from '../../hooks/useBots'
 import { getSidebarState, updateSidebar, useSidebarState } from '../../hooks/useSidebarState'
 import { LocalAgentIcon } from '../LocalAgentIcon'
-import { botAccentColor } from '@noop-build/unified-chat-ui'
+import { botAccentColor } from 'noop-ui/workspace'
 import { BotAvatar } from './BotAvatar'
 import { BotEditorDialog, type BotEditorTarget } from './BotEditorDialog'
 import { MemoryPanel } from './MemoryPanel'

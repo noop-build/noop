@@ -1,1 +1,1 @@
-export { MemberRequestsStrip, PendingTeamMessages } from '@noop-build/unified-chat-ui'
+export { MemberRequestsStrip, PendingTeamMessages } from 'noop-ui/workspace'

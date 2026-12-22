@@ -3,10 +3,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@source "../../../../unified-chat-ui/src/**/*.{ts,tsx}";
-@source "../../../node_modules/streamdown/dist/*.js";
-@source "../../../node_modules/@streamdown/code/dist/*.js";
-
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *, [data-theme="dim"], [data-theme="dim"] *));
 
 :root {
@@ -175,6 +171,49 @@ html[data-theme="warm"] {
   --text-on-accent: #fdfcf9;
 }
 
+/* noop-ui (loaded before this file, see main.tsx) reads --chat-* tokens. Point them at Desktop's tokens
+ * here, unlayered, so they beat noop-ui's own theme layer and follow every Desktop theme and the OS
+ * default. Set on :root, so portalled menus and dialogs inherit them too. Tokens not listed here
+ * (fonts, text sizes, radii, brand colours) already match. */
+:root {
+  --chat-bg: var(--bg-canvas);
+  --chat-bg-raised: var(--bg-raised);
+  --chat-bg-inset: var(--bg-inset);
+  --chat-bg-muted: var(--bg-panel);
+  --chat-bg-subtle: var(--bg-sidebar);
+  --chat-bg-hover: var(--bg-hover);
+  --chat-bg-composer: var(--bg-composer);
+  --chat-line: var(--line);
+  --chat-line-soft: var(--line-soft);
+  --chat-line-strong: var(--line-strong);
+  --chat-line-composer: var(--line-composer);
+  --chat-line-focus: var(--line-composer-focus);
+  --chat-fg: var(--text);
+  --chat-fg-secondary: var(--text-secondary);
+  --chat-fg-muted: var(--muted);
+  --chat-fg-faint: var(--faint);
+  --chat-fg-code: var(--text-code);
+  --chat-fg-icon: var(--text-icon);
+  --chat-accent: var(--coral);
+  --chat-accent-fg: var(--text-on-accent);
+  --chat-accent-strong: var(--coral-strong);
+  --chat-accent-soft: var(--coral-soft);
+  --chat-accent-line: var(--coral-border);
+  --chat-success: var(--mint);
+  --chat-success-soft: var(--mint-soft);
+  --chat-success-line: var(--mint-border);
+  --chat-warning: var(--amber);
+  --chat-warning-soft: var(--amber-soft);
+  --chat-warning-line: var(--amber-border);
+  --chat-danger: var(--danger);
+  --chat-danger-soft: var(--danger-soft);
+  --chat-danger-line: var(--danger-border);
+  --chat-danger-fg: var(--danger-foreground);
+  --ucu-icon-opencode-bg: var(--icon-opencode-bg);
+  --ucu-icon-opencode-fg: var(--icon-opencode-fg);
+  --ucu-icon-opencode-well: var(--icon-opencode-well);
+}
+
 @theme inline {
   --font-sans: Inter, Geist, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "SFMono-Regular", "Cascadia Code", "Roboto Mono", Consolas, ui-monospace, monospace;
@@ -288,56 +327,5 @@ html[data-theme="warm"] {
   ::selection {
     background: var(--coral-soft);
     color: var(--text);
-  }
-}
-
-/* Bot logo avatars (unified-chat-ui lib/bot-avatars; mirrors its stylesheet). The ring shows only with data-ring: running and selected. */
-.av {
-  position: relative;
-  display: inline-block;
-  width: var(--s);
-  height: var(--s);
-  flex: none;
-  vertical-align: middle;
-}
-.av svg {
-  display: block;
-  overflow: visible;
-}
-.av svg * {
-  transform-box: view-box;
-}
-.av-ring {
-  position: absolute;
-  inset: calc(var(--s) * 0.04 - 4px);
-  border-radius: calc(var(--s) * 0.3 + 4px);
-  padding: 2px;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.4s;
-}
-.av[data-ring] .av-ring {
-  opacity: 1;
-  background: conic-gradient(from var(--a), transparent 0 55%, var(--hi) 80%, var(--lo));
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  animation: avring 1.6s linear infinite;
-}
-@property --a {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-@keyframes avring {
-  to {
-    --a: 360deg;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .av-ring {
-    animation: none !important;
   }
 }

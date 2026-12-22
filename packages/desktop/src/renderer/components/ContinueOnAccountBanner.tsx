@@ -10,7 +10,7 @@ import {
 import { cn } from '@/lib/utils'
 import type { BotRecord } from '../../core/bots'
 import type { DesktopCodexAuthStatus } from '../../shared/desktop-api'
-import { formatReset, ipcErrorMessage } from '@noop-build/unified-chat-ui'
+import { formatReset, ipcErrorMessage } from 'noop-ui/workspace'
 import { codexAccountBadge } from '../../shared/codex-profile-copy'
 import type { AgentThread } from '../hooks/useAgentWorkspace'
 

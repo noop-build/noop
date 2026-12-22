@@ -1,4 +1,4 @@
-//! Expected values come from `packages/unified-chat-ui/src/activity-model.test.ts`;
+//! Expected values come from `packages/noop-ui/src/activity-model.test.ts`;
 //! each test names the TS test it mirrors.
 
 use noop_client::protocol::{AgentError, Item, Turn};

@@ -1,4 +1,4 @@
-//! The pure composer logic, ported from `packages/unified-chat-ui/src/composer-model.ts`
+//! The pure composer logic, ported from `packages/noop-ui/src/composer-model.ts`
 //! (permission modes and auto-approval, send/stop/steer state, slash commands, context
 //! usage), the model-list rules of `agent-runtime-contracts/src/harness-catalog.ts`
 //! (`isBlockedModel`, `getAgentCliModelChoices`) and `harness-model-catalog.ts`, and the
@@ -853,7 +853,7 @@ pub fn filter_models<'a>(models: &'a [ModelChoice], query: &str) -> Vec<&'a Mode
 
 #[cfg(test)]
 mod tests {
-    //! Mirrors `packages/unified-chat-ui/src/composer-model.test.ts` (and the blocklist cases of
+    //! Mirrors `packages/noop-ui/src/composer-model.test.ts` (and the blocklist cases of
     //! `model-blocklist.test.ts`).
     use serde_json::json;
 

@@ -1,7 +1,7 @@
 import { useState, type ReactElement, type ReactNode } from 'react'
 import { Dialog } from 'radix-ui'
 import { ArrowUpRight, Check, Copy, X } from 'lucide-react'
-import { ipcErrorMessage } from '@noop-build/unified-chat-ui'
+import { ipcErrorMessage } from 'noop-ui/workspace'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { VaultCard, VaultDraft, VaultItem, VaultKind } from '../../../shared/vault'

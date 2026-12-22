@@ -15,7 +15,7 @@ const packageNames = [
   'app-server',
   'orchestration-worker',
   'unified-agent-runtime',
-  'unified-chat-ui',
+  'noop-ui',
   'local-runtime-host',
 ]
 

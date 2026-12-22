@@ -63,7 +63,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import {
   getHarnessModelChoices,
   type ComposerFollowUpBehavior,
-} from '@noop-build/unified-chat-ui'
+} from 'noop-ui/workspace'
 import { cn } from '@/lib/utils'
 import type {
   DesktopAgentInventory,
@@ -87,7 +87,7 @@ import {
   type DesktopLocalAgentId,
   type DesktopThemeId,
 } from '../../shared/local-agents'
-import { ipcErrorMessage } from '@noop-build/unified-chat-ui'
+import { ipcErrorMessage } from 'noop-ui/workspace'
 import {
   codexAccountBadge,
   codexProfileKindLabel,

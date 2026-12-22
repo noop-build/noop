@@ -1,6 +1,6 @@
-import { ThreadMemoryNotes as ThreadMemoryNotesView, type ThreadMemoryNotesProps } from '@noop-build/unified-chat-ui'
+import { ThreadMemoryNotes as ThreadMemoryNotesView, type ThreadMemoryNotesProps } from 'noop-ui/workspace'
 
-export { BotChatChip, BotPickerRow } from '@noop-build/unified-chat-ui'
+export { BotChatChip, BotPickerRow } from 'noop-ui/workspace'
 
 const undoMemoryEvent = (eventId: string) => window.noopDesktop.memory.undo(eventId)
 

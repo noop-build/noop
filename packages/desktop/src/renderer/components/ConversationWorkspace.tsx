@@ -1,3 +1,3 @@
 export {
   ConversationWorkspace,
-} from '@noop-build/unified-chat-ui'
+} from 'noop-ui/workspace'

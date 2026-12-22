@@ -19,11 +19,13 @@ import {
   defaultChatAccentForThread,
   getHarnessModelChoices,
   mergeAgentModels,
-  NoticeToaster,
   type ComposerFollowUpBehavior,
   type HarnessModelChoice,
+} from 'noop-ui/workspace'
+import {
+  NoticeToaster,
   type TranscriptCommand,
-} from '@noop-build/unified-chat-ui'
+} from 'noop-ui/agent'
 import { useAgentWorkspace } from '../hooks/useAgentWorkspace'
 import { useHarnessModelCatalog } from '../hooks/useHarnessModelCatalog'
 import type { AgentThread, AgentToolCall } from '../hooks/useAgentWorkspace'
@@ -101,11 +103,11 @@ import { BotChatChip, BotPickerRow, ThreadMemoryNotes } from './bots/ChatBotPart
 import { getSidebarState, updateSidebar, useSidebarState } from '../hooks/useSidebarState'
 import { findBot, useBots } from '../hooks/useBots'
 import { useMemoryEvents } from '../hooks/useMemoryEvents'
-import { ipcErrorMessage, resolveThreadBotId } from '@noop-build/unified-chat-ui'
+import { ipcErrorMessage, resolveThreadBotId } from 'noop-ui/workspace'
 import { BotEditorDialog, type BotEditorTarget } from './bots/BotEditorDialog'
 import { useMcpChangeNotices } from './mcp-servers/change-notices'
-import { parseTeamMessages } from '@noop-build/unified-chat-ui'
-import { teamGroupTitle, teamPartiesInOrder } from '@noop-build/unified-chat-ui'
+import { parseTeamMessages } from 'noop-ui/workspace'
+import { teamGroupTitle, teamPartiesInOrder } from 'noop-ui/workspace'
 import { renderTeamCommand } from './TeamCommandCard'
 import { useVaultCards } from './VaultSaveCard'
 import { openChatInProject } from '../../shared/open-chat'

@@ -1,11 +1,13 @@
 import { useMemo } from "react";
 import {
   describeTurnWorkingStatus,
-  GroupChatView as GroupChatViewBase,
   type AgentThread,
+} from "noop-ui/agent";
+import {
+  GroupChatView as GroupChatViewBase,
   type GroupChatViewProps,
   type SubscribeBotMemory,
-} from "@noop-build/unified-chat-ui";
+} from "noop-ui/workspace";
 import { useBots } from "../hooks/useBots";
 
 /** The bot's own memory entries from main, reloaded whenever the bot or the user writes to it. */

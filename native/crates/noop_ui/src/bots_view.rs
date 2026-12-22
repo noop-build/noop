@@ -128,7 +128,8 @@ impl NoopApp {
         });
         let charter = cx.new(|cx| {
             // The placeholder is drawn by the editor (wrapped); the textarea's own does not wrap.
-            let mut s = TextareaState::new(window, cx).auto_grow(4, 20);
+            // `field-sizing-content min-h-28`: the content's height, at least 112px (`min_h` below).
+            let mut s = TextareaState::new(window, cx).auto_grow(1, 20);
             s.set_value(form.charter.clone(), window, cx);
             s
         });
@@ -1010,7 +1011,7 @@ impl NoopApp {
             .child(
                 div()
                     .min_w_0()
-                    .child(div().t_xs().font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.text)).child(title.to_string()))
+                    .child(div().t_xs().font_weight(crate::theme::medium()).text_color(hex(t.text)).child(title.to_string()))
                     .child(div().mt_0p5().text_size(zpx(11.)).text_color(hex(t.muted)).child(body)),
             )
             .child(control)
@@ -1158,7 +1159,7 @@ impl NoopApp {
                             div()
                                 .id(SharedString::from(format!("bot-field-label-{key}")))
                                 .text_size(zpx(11.))
-                                .font_weight(gpui::FontWeight::MEDIUM)
+                                .font_weight(crate::theme::medium())
                                 .text_color(hex(t.muted))
                                 .child(label.to_string())
                                 .when_some(focus, |d, focus| d.on_click(move |_, window, cx| window.focus(&focus, cx))),
@@ -1184,7 +1185,7 @@ impl NoopApp {
                 .rounded(zpx(theme::RADIUS_MD))
                 .border_1()
                 .t_xs()
-                .font_weight(gpui::FontWeight::MEDIUM)
+                .font_weight(crate::theme::medium())
                 .cursor_pointer()
                 .tab_index(0)
                 .focus_visible(move |s| s.shadow(vec![gpui::BoxShadow::new(gpui::px(0.), gpui::px(0.), ring.opacity(0.5)).spread_radius(zpx(2.))]))
@@ -1274,7 +1275,7 @@ impl NoopApp {
                         .items_baseline()
                         .justify_between()
                         .gap_2()
-                        .child(div().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child("Avatar"))
+                        .child(div().text_size(zpx(11.)).font_weight(crate::theme::medium()).text_color(hex(t.muted)).child("Avatar"))
                         .child(shuffle),
                 )
                 .child(
@@ -1508,7 +1509,7 @@ impl NoopApp {
                     .rounded_full()
                     .bg(hex(t.bg_hover))
                     .text_size(zpx(11.))
-                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .font_weight(crate::theme::medium())
                     .text_color(hex(t.text_secondary))
                     .child(cap.clone())
                     .child(
@@ -1564,7 +1565,7 @@ impl NoopApp {
                 .child(
                     div()
                         .min_w_0()
-                        .child(div().t_xs().font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.text)).child(title.to_string()))
+                        .child(div().t_xs().font_weight(crate::theme::medium()).text_color(hex(t.text)).child(title.to_string()))
                         .child(div().mt_0p5().text_size(zpx(11.)).text_color(hex(t.muted)).child(body.to_string())),
                 )
                 .child(Switch::new(SharedString::from(format!("{id}-switch"))).checked(checked))
@@ -1735,7 +1736,7 @@ fn harness_badge(harness: &str, name: &str, t: &Tokens) -> AnyElement {
         .border_color(hex(t.line_soft))
         .bg(hex(t.bg_inset))
         .text_size(zpx(11.))
-        .font_weight(gpui::FontWeight::MEDIUM)
+        .font_weight(crate::theme::medium())
         .text_color(hex(t.text_secondary))
         .child(harness_mark(harness, 12., hex(t.text), hex(t.bg_panel)))
         .child(name.to_string())

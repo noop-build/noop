@@ -492,7 +492,7 @@ impl NoopApp {
                             .flex()
                             .flex_col()
                             .gap_1p5()
-                            .child(div().t_sm().font_weight(gpui::FontWeight::MEDIUM).overflow_hidden().whitespace_nowrap().text_ellipsis().child(title))
+                            .child(div().t_sm().font_weight(crate::theme::medium()).overflow_hidden().whitespace_nowrap().text_ellipsis().child(title))
                             .child(div().t_xs().line_height(zpx(20.)).text_color(hex(t.muted)).line_clamp(3).text_ellipsis().child(row.text.clone()))
                             .children(status.map(|(text, error)| div().t_xs().text_color(if error { hex(t.danger) } else { hex(t.muted) }).child(text))),
                     )

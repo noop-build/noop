@@ -331,7 +331,9 @@ fn build_menu(
     window: &mut Window,
     cx: &mut Context<PopupMenu>,
 ) -> PopupMenu {
-    for entry in entries.iter() {
+    let edge = |ix: Option<usize>| ix.and_then(|ix| entries.get(ix)).is_none_or(|e| matches!(e, Entry::Separator));
+    for (ix, entry) in entries.iter().enumerate() {
+        let (top, bottom) = (edge(ix.checked_sub(1)), edge(Some(ix + 1)));
         menu = match entry.clone() {
             Entry::Separator => menu.separator(),
             Entry::Item { label, icon: name, disabled, danger, action } => {
@@ -340,8 +342,9 @@ fn build_menu(
                 // goes through `run_action`).
                 let link = matches!(action, Action::OpenUrl(_));
                 let danger_icon = theme::hex(theme::active(cx).danger);
-                let row = crate::controls::menu_row(label, danger, link)
-                    .icon(if danger { icon(name).text_color(danger_icon) } else { icon(name) })
+                let row = crate::controls::menu_row_edges(label, danger, link, top, bottom)
+                    // TS `gap-2` after the icon; PopupMenu puts 4px there.
+                    .icon(if danger { icon(name).text_color(danger_icon) } else { icon(name) }.mr(zpx(4.)))
                     .disabled(disabled)
                     .on_click(move |_, window, cx| {
                         let action = action.clone();
@@ -352,7 +355,7 @@ fn build_menu(
             Entry::Sub { label, icon: name, entries } => {
                 let (entries, app) = (Rc::new(entries), app.clone());
                 menu.submenu_with_icon(Some(icon(name)), label, window, cx, move |m, window, cx| {
-                    build_menu(m.min_w(zpx(176.)).max_w(zpx(176.)), &entries, &app, window, cx)
+                    build_menu(m.min_w(zpx(176.) - gpui::px(2.)).max_w(zpx(176.) - gpui::px(2.)), &entries, &app, window, cx)
                 })
             }
         };
@@ -1105,7 +1108,7 @@ impl NoopApp {
             .icon_xs()
             .size(zpx(20.))
             .icon(icon("ellipsis"))
-            .dropdown_menu(move |menu, window, cx| build_menu(menu.min_w(zpx(width)).max_w(zpx(width)), &entries, &app, window, cx))
+            .dropdown_menu(move |menu, window, cx| build_menu(menu.min_w(zpx(width) - gpui::px(2.)).max_w(zpx(width) - gpui::px(2.)), &entries, &app, window, cx))
             .on_open_change(move |open, _, cx| {
                 let (app, key, open) = (open_app.clone(), open_key.clone(), *open);
                 cx.defer(move |cx| {
@@ -1252,7 +1255,7 @@ impl NoopApp {
             .child(self.menu_button(menu_id, menu, 208., cx));
         // `text-[12.5px] leading-5`, medium (semibold while unread).
         let name = trunc(div().flex_1().text_size(zpx(12.5)).line_height(zpx(20.)))
-            .font_weight(if entry.unread { gpui::FontWeight::SEMIBOLD } else { gpui::FontWeight::MEDIUM })
+            .font_weight(if entry.unread { gpui::FontWeight::SEMIBOLD } else { crate::theme::medium() })
             .child(entry.bot.name.clone());
         let title: SharedString = if entry.hidden { format!("{} (hidden from sidebar)", entry.bot.name).into() } else { entry.bot.name.clone().into() };
         let main = div()
@@ -1405,7 +1408,7 @@ impl NoopApp {
                 let weight = if chat.unread {
                     gpui::FontWeight::SEMIBOLD
                 } else if active {
-                    gpui::FontWeight::MEDIUM
+                    crate::theme::medium()
                 } else {
                     gpui::FontWeight::NORMAL
                 };
@@ -1458,7 +1461,7 @@ impl NoopApp {
                                         .border_1()
                                         .border_color(hex(t.line))
                                         .text_size(zpx(9.5))
-                                        .font_weight(gpui::FontWeight::MEDIUM)
+                                        .font_weight(crate::theme::medium())
                                         .text_color(hex(t.muted))
                                         .child("Archived"),
                                 )
@@ -1543,7 +1546,7 @@ impl NoopApp {
                     .bg(hex(t.bg_hover))
                     .px_1()
                     .text_size(zpx(10.))
-                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .font_weight(crate::theme::medium())
                     .text_color(hex(t.muted))
                     .child(format!("+{extra}"))
                     .into_any_element(),
@@ -1612,7 +1615,7 @@ impl NoopApp {
                             .flex_row()
                             .gap_1p5()
                             .items_center()
-                            .child(trunc(div().flex_1().text_size(zpx(12.5)).line_height(zpx(20.)).font_weight(gpui::FontWeight::MEDIUM)).child(group.title.clone()))
+                            .child(trunc(div().flex_1().text_size(zpx(12.5)).line_height(zpx(20.)).font_weight(crate::theme::medium())).child(group.title.clone()))
                             .child(div().flex_none().text_size(zpx(10.)).text_color(hex(t.muted).opacity(0.75)).child(self.sidebar.relative_time(&group.latest_at))),
                     )
                     .child(trunc(div().text_size(zpx(11.5)).line_height(zpx(16.)).text_color(hex(t.muted))).child(preview)),
@@ -1886,7 +1889,7 @@ impl NoopApp {
                     .bg(hex(t.bg_raised))
                     .shadow_md()
                     .text_size(zpx(11.))
-                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .font_weight(crate::theme::medium())
                     .cursor_pointer()
                     .hover(|s| s.bg(hex(t.bg_hover)))
                     .child(format!("{} More unreads", if next_below.is_some() { "↓" } else { "↑" }))
@@ -1909,7 +1912,7 @@ impl NoopApp {
                 .px_1()
                 .py(zpx(1.))
                 .text_size(zpx(9.5))
-                .font_weight(gpui::FontWeight::MEDIUM)
+                .font_weight(crate::theme::medium())
                 .text_color(hex(t.muted).opacity(0.7))
                 .when(!search_focused, |d| d.hidden().group_hover("sidebar-search", |s| s.flex()))
                 .child(format!("{m}K"))
@@ -2056,7 +2059,7 @@ impl NoopApp {
                 window.blur(cx);
             }))
             .child(icon("search").size(zpx(14.)).text_color(hex(t.muted).opacity(0.7)))
-            .child(div().flex_1().min_w_0().child(Input::new(&self.sidebar_ui.search).appearance(false).text_size(zpx(13.)).font_weight(gpui::FontWeight::MEDIUM).p_0()))
+            .child(div().flex_1().min_w_0().child(Input::new(&self.sidebar_ui.search).appearance(false).text_size(zpx(13.)).font_weight(crate::theme::medium()).p_0()))
             .child(search_suffix);
         let upper_nav = div().flex_none().flex().flex_col().gap_0p5().px_2().pt_2p5().pb_1().child(search).child(self.render_navigation(&t, cx));
         // `sidebar-titlebar-drag` (macOS): clears the traffic lights over the transparent title bar
@@ -2083,7 +2086,7 @@ impl NoopApp {
             .items_center()
             .rounded(zpx(theme::RADIUS_MD))
             .text_size(zpx(12.))
-            .font_weight(gpui::FontWeight::MEDIUM)
+            .font_weight(crate::theme::medium())
             .cursor_pointer()
             .map(|d| {
                 if on_archived {
@@ -2305,7 +2308,7 @@ impl NoopApp {
                 .gap_2p5()
                 .items_center()
                 .text_size(zpx(13.))
-                .font_weight(gpui::FontWeight::MEDIUM)
+                .font_weight(crate::theme::medium())
                 .cursor_pointer()
                 .when(active, |d| d.bg(hex(t.bg_hover)).text_color(hex(t.text)))
                 .when(!active, |d| d.text_color(hex(t.text_secondary).opacity(0.75)).hover(|s| s.bg(hex(t.text).opacity(0.06)).text_color(hex(t.text))))

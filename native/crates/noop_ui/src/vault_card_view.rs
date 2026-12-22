@@ -371,7 +371,7 @@ impl NoopApp {
             .items_center()
             .gap_2()
             .t_sm()
-            .font_weight(FontWeight::MEDIUM)
+            .font_weight(crate::theme::medium())
             .child(crate::assets::icon("vault").size(zpx(17.)).text_color(hex(t.text_icon)))
             .child(if card.wait_for_save { "Save to Vault to continue" } else { "Save to Vault?" })
             .child(
@@ -482,7 +482,7 @@ impl NoopApp {
                             .text_color(muted)
                             .child(title)
                             .when(!card.label.is_empty(), |d| {
-                                d.child(div().text_size(zpx(13.)).font_weight(FontWeight::MEDIUM).text_color(fg).child(card.label.clone()))
+                                d.child(div().text_size(zpx(13.)).font_weight(crate::theme::medium()).text_color(fg).child(card.label.clone()))
                             })
                             .children(card.name.clone())
                             .children(card.email.clone()),
@@ -499,7 +499,7 @@ impl NoopApp {
                     .when(card.wait_for_save, |d| {
                         d.child(
                             div()
-                                .font_weight(FontWeight::MEDIUM)
+                                .font_weight(crate::theme::medium())
                                 .text_color(fg)
                                 .child("Your agent is waiting. Saving resumes this task automatically."),
                         )
@@ -711,7 +711,7 @@ impl NoopApp {
                 .child(
                     div()
                         .min_w_0()
-                        .font_weight(FontWeight::MEDIUM)
+                        .font_weight(crate::theme::medium())
                         .child(heading.to_string())
                         .child(div().mt_1().t_xs().font_weight(FontWeight::NORMAL).text_color(muted).child(detail)),
                 )

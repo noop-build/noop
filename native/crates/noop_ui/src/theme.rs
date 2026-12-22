@@ -289,6 +289,13 @@ pub fn shadow_xl() -> Vec<BoxShadow> {
 pub fn shadow_2xl() -> Vec<BoxShadow> {
     vec![BoxShadow::new(px(0.), zpx(25.), hsla(0., 0., 0., 0.25)).blur_radius(zpx(50.)).spread_radius(zpx(-12.))]
 }
+/// Tailwind `font-medium` (500). font-kit reports the macOS system font's Medium face at 530-540,
+/// so CSS matching for 500 lands on Regular; ask for just above 500 instead (Chromium
+/// draws SF Pro Medium). Inter, Geist and the bundled fonts keep 500.
+pub fn medium() -> gpui::FontWeight {
+    if crate::ui_font().starts_with('.') { gpui::FontWeight(510.) } else { gpui::FontWeight::MEDIUM }
+}
+
 /// Tailwind `tabular-nums` (`font-variant-numeric: tabular-nums`): pass to `font_features`.
 pub fn tabular_nums() -> gpui::FontFeatures {
     gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]))

@@ -122,7 +122,7 @@ pub(crate) fn settings_section(
                     div()
                         .flex_1()
                         .min_w_0()
-                        .child(div().t_sm().font_weight(gpui::FontWeight::MEDIUM).child(title))
+                        .child(div().t_sm().font_weight(crate::theme::medium()).child(title))
                         .child(div().mt_1().t_xs().line_height(gpui::relative(1.625)).text_color(hex(t.muted)).child(description)),
                 )
                 .children(action),
@@ -320,7 +320,7 @@ impl NoopApp {
                 .flex_col()
                 .gap_1()
                 .min_w_0()
-                .child(div().t_xs().font_weight(gpui::FontWeight::MEDIUM).child(title))
+                .child(div().t_xs().font_weight(crate::theme::medium()).child(title))
                 .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(body))
         };
         // A section that needs Electron main and has no native port (or its capability is off).
@@ -526,7 +526,7 @@ impl NoopApp {
         let header = div()
             .mb_7()
             .pr_10()
-            .child(div().text_size(zpx(22.)).font_weight(gpui::FontWeight::MEDIUM).child(title))
+            .child(div().text_size(zpx(22.)).font_weight(crate::theme::medium()).child(title))
             .children(description.map(|d| div().mt_1p5().text_size(zpx(13.)).line_height(gpui::relative(1.625)).text_color(hex(t.muted)).child(d)));
         let back = Button::new("settings-back").ghost().icon_pill().icon(icon("close")).text_color(hex(t.muted)).absolute().top_4().right_4().on_click(cx.listener(|this, _, _, cx| {
             this.sidebar_ui.page = Page::Chat;
@@ -602,7 +602,7 @@ impl NoopApp {
                 .flex_col()
                 .gap_1()
                 .min_w_0()
-                .child(div().t_xs().font_weight(gpui::FontWeight::MEDIUM).child(title))
+                .child(div().t_xs().font_weight(crate::theme::medium()).child(title))
                 .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(body))
         };
         let mut bots = settings_section(t, "settings-bots-memory".into(), "Bots & memory".into(), "What every bot knows about you, and each bot's own notes.", None);
@@ -710,7 +710,7 @@ impl NoopApp {
                                     .flex_col()
                                     .gap_0p5()
                                     .min_w_0()
-                                    .child(div().font_family(crate::MONO_FONT).font_weight(gpui::FontWeight::MEDIUM).overflow_hidden().whitespace_nowrap().text_ellipsis().child(rule.prefix.clone()))
+                                    .child(div().font_family(crate::MONO_FONT).font_weight(crate::theme::medium()).overflow_hidden().whitespace_nowrap().text_ellipsis().child(rule.prefix.clone()))
                                     .child({
                                         let root = rule.project_root.clone().map(SharedString::from);
                                         div()

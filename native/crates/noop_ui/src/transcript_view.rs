@@ -108,9 +108,10 @@ fn chevron(open: bool) -> gpui_component::Icon {
 fn markdown_view(
     state: &gpui::Entity<gpui_component::text::TextViewState>,
     fg: Option<Hsla>,
+    text: f32,
     cx: &Context<NoopApp>,
 ) -> gpui_base::text::TextView {
-    crate::code_view::markdown_view(state, fg, cx.entity().downgrade(), cx)
+    crate::code_view::markdown_view(state, fg, text, cx.entity().downgrade(), cx)
 }
 
 /// The transcript's centered column (`w-[min(720px,calc(100%-48px))]`); the composer's is 16px wider
@@ -276,7 +277,7 @@ impl NoopApp {
             .t_xs()
             .font_features(theme::tabular_nums())
             .text_color(status_color)
-            .child(div().flex_none().font_weight(gpui::FontWeight::MEDIUM).child(status.label.clone()));
+            .child(div().flex_none().font_weight(crate::theme::medium()).child(status.label.clone()));
         if running {
             if let Some(live) = &status.live_activity_text {
                 bar = bar.child(
@@ -510,7 +511,7 @@ impl NoopApp {
             .pb_1p5()
             .text_color(p.muted)
             .child(crate::assets::icon("pencil").flex_none())
-            .child(div().font_weight(gpui::FontWeight::MEDIUM).text_color(p.fg).child(if count == 1 {
+            .child(div().font_weight(crate::theme::medium()).text_color(p.fg).child(if count == 1 {
                 "1 changed file".to_string()
             } else {
                 format!("{count} changed files")
@@ -679,7 +680,7 @@ impl NoopApp {
                                 .text_size(zpx(if narrow { 15. } else { 14. }))
                                 .line_height(gpui::relative(if narrow { 1.45 } else { 1.625 }))
                                 .text_color(p.fg)
-                                .child(markdown_view(&view.state, None, cx)),
+                                .child(markdown_view(&view.state, None, if narrow { 15. } else { 14. }, cx)),
                         )
                         .when_some(actions, |d, actions| {
                             d.child(self.render_response_bar(&item.item_id, &message.text, &actions, usage, cx))
@@ -722,7 +723,7 @@ impl NoopApp {
                                 }),
                         );
                     if let Some(view) = self.markdown.get(&format!("plan:{}", item.item_id)) {
-                        card = card.child(div().t_sm().text_color(p.ink2).child(markdown_view(&view.state, Some(p.ink2), cx)));
+                        card = card.child(div().t_sm().text_color(p.ink2).child(markdown_view(&view.state, Some(p.ink2), 14., cx)));
                     }
                     if !plan.steps.is_empty() {
                         let mut steps = div().flex().flex_col().gap_2();
@@ -1274,7 +1275,7 @@ impl NoopApp {
             }
             ItemBody::ReviewMode(_) => {
                 if let Some(view) = self.markdown.get(&format!("review:{item_id}")) {
-                    out = out.child(div().t_sm().child(markdown_view(&view.state, None, cx)));
+                    out = out.child(div().t_sm().child(markdown_view(&view.state, None, 14., cx)));
                 }
                 return out.into_any_element();
             }
@@ -1357,7 +1358,7 @@ impl NoopApp {
                     .flex_col()
                     .gap_1p5()
                     .overflow_hidden()
-                    .child(div().font_weight(gpui::FontWeight::MEDIUM).text_color(p.muted).child("Parameters"))
+                    .child(div().font_weight(crate::theme::medium()).text_color(p.muted).child("Parameters"))
                     .child(
                         div().rounded(zpx(RADIUS_MD)).bg(p.code_bg.opacity(0.5)).child(crate::code_view::detail_code_block(
                             &format!("args-{item_id}"),
@@ -1382,7 +1383,7 @@ impl NoopApp {
                     .border_color(p.soft)
                     .bg(p.code_bg.opacity(0.4))
                     .t_xs()
-                    .child(markdown_view(&view.state, None, cx)),
+                    .child(markdown_view(&view.state, None, 12., cx)),
             );
         } else if !(!edit_files.is_empty() && error.is_none()) && (!output.is_empty() || error.is_some()) {
             // `ToolOutput`: the error and the output share one box.
@@ -1406,7 +1407,7 @@ impl NoopApp {
                     d.child(
                         div()
                             .mb_1p5()
-                            .font_weight(gpui::FontWeight::MEDIUM)
+                            .font_weight(crate::theme::medium())
                             .child(gpui_base::SelectableText::new(id("tool-error", item_id), error)),
                     )
                 })
@@ -1416,7 +1417,7 @@ impl NoopApp {
                     .flex()
                     .flex_col()
                     .gap_1p5()
-                    .child(div().font_weight(gpui::FontWeight::MEDIUM).text_color(p.muted).child(heading))
+                    .child(div().font_weight(crate::theme::medium()).text_color(p.muted).child(heading))
                     .child(body),
             );
         }
@@ -1464,7 +1465,7 @@ impl NoopApp {
                 .child(div().flex_none().text_color(p.muted).child("→"));
         }
         toggle = toggle
-            .child(div().flex_none().font_family(MONO_FONT).font_weight(gpui::FontWeight::MEDIUM).text_color(p.fg).child(base))
+            .child(div().flex_none().font_family(MONO_FONT).font_weight(crate::theme::medium()).text_color(p.fg).child(base))
             .when(!dir.is_empty(), |d| {
                 d.child(
                     div()
@@ -1748,7 +1749,7 @@ fn task_list_card(list: &model::TaskList, p: Palette) -> AnyElement {
             .gap_1p5()
             .text_color(p.muted)
             .child(crate::assets::icon("list-checks").size(zpx(14.)).flex_none())
-            .child(div().font_weight(gpui::FontWeight::MEDIUM).text_color(p.fg).child("Tasks"))
+            .child(div().font_weight(crate::theme::medium()).text_color(p.fg).child("Tasks"))
             .child(div().font_features(theme::tabular_nums()).child(format!("{done}/{}", list.tasks.len()))),
     );
     if list.tasks.is_empty() {
@@ -1772,7 +1773,7 @@ fn task_list_card(list: &model::TaskList, p: Palette) -> AnyElement {
                     .flex_row()
                     .items_start()
                     .gap_2()
-                    .map(|d| if in_progress { d.font_weight(gpui::FontWeight::MEDIUM).text_color(p.fg) } else { d.text_color(p.ink2) })
+                    .map(|d| if in_progress { d.font_weight(crate::theme::medium()).text_color(p.fg) } else { d.text_color(p.ink2) })
                     .child(crate::assets::icon(mark).size(zpx(14.)).mt_0p5().flex_none().text_color(color))
                     .child(
                         div()

@@ -1811,7 +1811,7 @@ impl NoopApp {
                 .id(SharedString::from(format!("approval-why-{approval_id}")))
                 .flex_none()
                 .mr_1()
-                .font_weight(gpui::FontWeight::MEDIUM)
+                .font_weight(crate::theme::medium())
                 .text_color(secondary)
                 .child("Why:")
                 .when(long, |d| {
@@ -2074,7 +2074,7 @@ impl NoopApp {
         for question in &request.questions {
             let mut fieldset = div().flex().flex_col().gap_2();
             if request.questions.len() > 1 {
-                fieldset = fieldset.child(div().mb_1().t_xs().font_weight(gpui::FontWeight::MEDIUM).text_color(secondary).child(question.prompt.clone()));
+                fieldset = fieldset.child(div().mb_1().t_xs().font_weight(crate::theme::medium()).text_color(secondary).child(question.prompt.clone()));
             }
             let selected = picks.get(&question.question_id).cloned().unwrap_or_default();
             for option in question.options.iter().flatten() {
@@ -2107,7 +2107,7 @@ impl NoopApp {
                                 .flex()
                                 .flex_col()
                                 .gap_0p5()
-                                .child(div().t_xs().font_weight(gpui::FontWeight::MEDIUM).text_color(fg).child(option.label.clone()))
+                                .child(div().t_xs().font_weight(crate::theme::medium()).text_color(fg).child(option.label.clone()))
                                 .when(!option.description.is_empty(), |d| {
                                     d.child(div().text_size(zpx(11.)).text_color(muted).child(option.description.clone()))
                                 }),
@@ -2356,7 +2356,7 @@ impl NoopApp {
                                                             .bg(hover)
                                                             .px_1()
                                                             .py(gpui::px(1.))
-                                                            .font_weight(gpui::FontWeight::MEDIUM)
+                                                            .font_weight(crate::theme::medium())
                                                             .text_size(zpx(9.))
                                                             .text_color(icon_color)
                                                             .child(scope.to_uppercase()),

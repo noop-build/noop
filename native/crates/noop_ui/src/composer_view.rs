@@ -94,7 +94,7 @@ fn segment(id: SharedString, label: &str, on: bool, disabled: bool, cx: &gpui::A
         .px_2()
         .py_0p5()
         .text_size(zpx(11.))
-        .when(on, |d| d.bg(hex(t.bg_canvas)).font_weight(gpui::FontWeight::MEDIUM).text_color(fg).shadow(theme::shadow_2xs()))
+        .when(on, |d| d.bg(hex(t.bg_canvas)).font_weight(crate::theme::medium()).text_color(fg).shadow(theme::shadow_2xs()))
         .when(!on, |d| d.text_color(hex(t.muted)))
         .when(disabled, |d| d.opacity(0.45))
         .when(!disabled, |d| d.cursor_pointer().when(!on, |d| d.hover(move |s| s.text_color(fg))))
@@ -128,7 +128,10 @@ impl NoopApp {
         root = root.children(self.render_team_notices(cx));
         root = root.children(self.render_queue(preview == Some(SteerPreview::SteerQueued), cx));
 
+        // A flex box: in block layout the textarea's negative top margin would collapse through it.
         let textarea = div()
+            .flex()
+            .flex_col()
             .min_h(zpx(48.))
             .capture_action(cx.listener(|this, action: &Enter, window, cx| this.on_enter(action, window, cx)))
             .capture_action(cx.listener(|this, _: &Escape, window, cx| this.on_escape(window, cx)))
@@ -268,7 +271,7 @@ impl NoopApp {
                     .when(on, |d| d.bg(accent.opacity(0.14)))
                     .when(!on, |d| d.hover(move |s| s.bg(accent.opacity(0.08))))
                     .child(crate::assets::icon("skill").size(zpx(14.)).text_color(accent))
-                    .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(gpui::FontWeight::MEDIUM).child(skill.slug.clone()))
+                    .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(crate::theme::medium()).child(skill.slug.clone()))
                     .when(!skill.description.is_empty(), |d| d.child(description(skill.description.clone())))
                     .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                     .on_click(cx.listener(move |this, _, window, cx| this.pick_skill(picked.clone(), window, cx))),
@@ -286,7 +289,7 @@ impl NoopApp {
                     .gap_3()
                     .when(on, |d| d.bg(hover))
                     .when(!on, |d| d.hover(move |s| s.bg(hover.opacity(0.6))))
-                    .child(div().flex_none().font_family(MONO_FONT).font_weight(gpui::FontWeight::MEDIUM).child(command.command.clone()))
+                    .child(div().flex_none().font_family(MONO_FONT).font_weight(crate::theme::medium()).child(command.command.clone()))
                     .child(description(command.description.clone()))
                     .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                     .on_click(cx.listener(move |this, _, window, cx| this.execute_slash(picked.clone(), window, cx))),
@@ -540,7 +543,7 @@ impl NoopApp {
                             .bg(bg.opacity(0.85))
                             .px_1()
                             .text_size(zpx(10.))
-                            .font_weight(gpui::FontWeight::MEDIUM)
+                            .font_weight(crate::theme::medium())
                             .text_color(fg)
                             .child(format!("#{}", ix + 1)),
                     ),
@@ -761,7 +764,7 @@ impl NoopApp {
         let accent = self.chat_accent(cx);
         let editing = self.chat.editing_queued.is_some();
         let disabled = state.send_button_disabled;
-        let pill_w = |label: &str, window: &mut Window| f32::from(zpx(12. + 14. + 6. + 12.)) + text_width(window, label, gpui::FontWeight::MEDIUM, 0.75);
+        let pill_w = |label: &str, window: &mut Window| f32::from(zpx(12. + 14. + 6. + 12.)) + text_width(window, label, crate::theme::medium(), 0.75);
         let pill = |id: &'static str, icon: &'static str, label: &'static str| {
             Button::new(id)
                 .sm()
@@ -801,7 +804,7 @@ impl NoopApp {
         let (button, w) = match state.primary_action {
             PrimaryAction::Save => (
                 Button::new("composer-submit").sm().icon(crate::assets::icon("save")).icon_size(14.).label("Save").disabled(disabled).on_click(on_click),
-                f32::from(zpx(10. + 14. + 6. + 10.)) + text_width(window, "Save", gpui::FontWeight::MEDIUM, 0.75),
+                f32::from(zpx(10. + 14. + 6. + 10.)) + text_width(window, "Save", crate::theme::medium(), 0.75),
             ),
             PrimaryAction::Stop => (
                 Button::new("composer-submit")
@@ -870,11 +873,11 @@ impl NoopApp {
         out.push(ToolbarCtl { ctl: Ctl::Permission, left: true, priority: Some(5), full: permission.min(z(176.)), compact: z(8. + 14. + 8.) });
         if self.chat.mode != InteractionMode::Default {
             let label = if self.chat.mode == InteractionMode::Plan { "Plan" } else { "Goal" };
-            let full = z(8. + 14. + 4. + 8.) + text_width(window, label, gpui::FontWeight::MEDIUM, 0.75);
+            let full = z(8. + 14. + 4. + 8.) + text_width(window, label, crate::theme::medium(), 0.75);
             out.push(ToolbarCtl { ctl: Ctl::Mode, left: true, priority: Some(4), full, compact: z(8. + 14. + 8.) });
         }
         if let Some(model) = self.shown_model() {
-            let mut full = z(8. + 13. + 6. + 6. + 12. + 8.) + text_width(window, &model.label, gpui::FontWeight::MEDIUM, 0.75);
+            let mut full = z(8. + 13. + 6. + 6. + 12. + 8.) + text_width(window, &model.label, crate::theme::medium(), 0.75);
             if let Some(effort) = self.shown_effort() {
                 full += z(6.) + text_width(window, effort, gpui::FontWeight::NORMAL, 0.75);
             }
@@ -885,7 +888,7 @@ impl NoopApp {
         }
         out.push(ToolbarCtl { ctl: Ctl::Dictation, left: false, priority: Some(2), full: z(28.), compact: z(28.) });
         if self.chat.editing_queued.is_some() {
-            let full = z(20.) + text_width(window, "Cancel", gpui::FontWeight::MEDIUM, 0.75);
+            let full = z(20.) + text_width(window, "Cancel", crate::theme::medium(), 0.75);
             out.push(ToolbarCtl { ctl: Ctl::Cancel, left: false, priority: Some(3), full, compact: full });
         }
         out
@@ -961,7 +964,7 @@ impl NoopApp {
                     .border_color(hex(t.line_soft))
                     .bg(bg)
                     .t_xs()
-                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .font_weight(crate::theme::medium())
                     .text_color(fg)
                     .child(div().group_hover("composer-mode-chip", |s| s.invisible()).child(crate::assets::icon(icon).size(zpx(14.))))
                     .child(
@@ -1050,7 +1053,7 @@ impl NoopApp {
                                     .items_center()
                                     .gap_1p5()
                                     .child(div().flex_none().child(crate::assets::harness_mark(&harness, 13., fg, hex(t.bg_panel))))
-                                    .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(gpui::FontWeight::MEDIUM).text_color(fg).child(label))
+                                    .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(crate::theme::medium()).text_color(fg).child(label))
                                     .children(self.shown_effort().map(|e| div().flex_none().text_color(muted).child(e)))
                                     .child(chevron()),
                             )
@@ -1334,7 +1337,7 @@ impl NoopApp {
         }
         for (group, choices) in composer_model::group_model_choices(&filtered) {
             if let Some(group) = group {
-                list = list.child(div().px(zpx(10.)).pt_1p5().pb_0p5().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(muted).child(group));
+                list = list.child(div().px(zpx(10.)).pt_1p5().pb_0p5().text_size(zpx(11.)).font_weight(crate::theme::medium()).text_color(muted).child(group));
             }
             for model in choices {
                 let current = shown.as_deref() == Some(model.id.as_str());
@@ -1352,7 +1355,7 @@ impl NoopApp {
                         .px(zpx(10.))
                         .py_1p5()
                         .t_xs()
-                        .when(current, |d| d.bg(hover.opacity(0.6)).font_weight(gpui::FontWeight::MEDIUM))
+                        .when(current, |d| d.bg(hover.opacity(0.6)).font_weight(crate::theme::medium()))
                         .when(disabled, |d| d.opacity(0.45))
                         .when(!disabled, |d| {
                             d.cursor_pointer().hover(move |s| s.bg(hover)).on_click(cx.listener(move |this, _, _, cx| {
@@ -1452,7 +1455,7 @@ impl NoopApp {
                     .justify_between()
                     .gap_3()
                     .t_sm()
-                    .child(div().font_weight(gpui::FontWeight::MEDIUM).text_color(fg).child("Context"))
+                    .child(div().font_weight(crate::theme::medium()).text_color(fg).child("Context"))
                     .child(div().font_features(theme::tabular_nums()).text_color(muted).child(format!(
                         "{}/{}",
                         composer_model::format_context_token_count(summary.used_tokens),

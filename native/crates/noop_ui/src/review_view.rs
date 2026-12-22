@@ -400,7 +400,7 @@ impl NoopApp {
                 .rounded(zpx(theme::RADIUS_MD))
                 .border_1()
                 .t_xs()
-                .font_weight(gpui::FontWeight::MEDIUM)
+                .font_weight(crate::theme::medium())
                 .when(!running, |d| d.cursor_pointer())
                 .when(on, |d| d.border_color(hex(t.coral)).bg(hexa(t.coral_soft)).text_color(hex(t.text)))
                 .when(!on, |d| {
@@ -409,7 +409,7 @@ impl NoopApp {
                     })
                 })
         };
-        let label = |s: &str| div().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child(s.to_string());
+        let label = |s: &str| div().text_size(zpx(11.)).font_weight(crate::theme::medium()).text_color(hex(t.muted)).child(s.to_string());
         let reviewers: Vec<String> = if d.ready.is_empty() { vec![d.reviewer.clone()] } else { d.ready.clone() };
         let mut reviewer_row = div().flex().flex_row().flex_wrap().gap_1p5();
         for id in reviewers {
@@ -639,7 +639,7 @@ fn render_findings(run: &ReviewRun, project_root: &str, can_reveal: bool, t: &th
                             .items_start()
                             .justify_between()
                             .gap_3()
-                            .child(div().min_w_0().t_xs().font_weight(gpui::FontWeight::MEDIUM).child(finding_title(&f.title)))
+                            .child(div().min_w_0().t_xs().font_weight(crate::theme::medium()).child(finding_title(&f.title)))
                             .child(div().flex_none().text_size(zpx(10.)).text_color(hex(t.muted)).child(format!("{}%", (f.confidence_score * 100.).round()))),
                     )
                     .children(location)

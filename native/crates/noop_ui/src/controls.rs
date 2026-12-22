@@ -329,7 +329,7 @@ impl RenderOnce for Button {
             .rounded(zpx(radius))
             .text_size(zpx(text))
             .line_height(relative(1.25))
-            .font_weight(gpui::FontWeight::MEDIUM)
+            .font_weight(crate::theme::medium())
             .whitespace_nowrap()
             .text_color(fg)
             .when_some(bg, |d, bg| d.bg(bg))
@@ -604,7 +604,7 @@ pub fn badge(variant: BadgeVariant, text: impl Into<SharedString>, cx: &App) -> 
         .bg(bg)
         .text_color(fg)
         .text_size(zpx(11.))
-        .font_weight(gpui::FontWeight::MEDIUM)
+        .font_weight(crate::theme::medium())
         .whitespace_nowrap()
         .child(text.into())
 }
@@ -659,7 +659,7 @@ pub fn tab_trigger(id: impl Into<ElementId>, icon_name: Option<&'static str>, la
         .py(zpx(4.))
         .rounded(zpx(RADIUS_SM))
         .t_xs()
-        .font_weight(gpui::FontWeight::MEDIUM)
+        .font_weight(crate::theme::medium())
         .whitespace_nowrap()
         .cursor_pointer()
         .map(|d| if active { d.bg(hex(t.bg_raised)).text_color(text).shadow(theme::shadow_2xs()) } else { d.text_color(hex(t.muted)).hover(move |s| s.text_color(text)) })
@@ -691,7 +691,7 @@ pub fn toggle_item(id: impl Into<ElementId>, label: impl Into<SharedString>, on:
         .px(zpx(12.))
         .rounded(zpx(RADIUS_MD))
         .text_size(zpx(11.))
-        .font_weight(gpui::FontWeight::MEDIUM)
+        .font_weight(crate::theme::medium())
         .whitespace_nowrap()
         .cursor_pointer()
         .map(|d| {
@@ -718,6 +718,19 @@ pub fn menu_item(label: impl Into<SharedString>) -> gpui_component::menu::PopupM
 /// `menu_item` in the danger colour (`variant="destructive"`), or with the trailing
 /// external-link icon of a link row.
 pub fn menu_row(label: impl Into<SharedString>, danger: bool, link: bool) -> gpui_component::menu::PopupMenuItem {
+    menu_row_edges(label, danger, link, false, false)
+}
+
+/// `menu_row` with 1px more above (`top`) or below (`bottom`). PopupMenu rows are 26px with a 2px
+/// gap (a 28px pitch); next to the menu's padding or a separator TS has a full 28px row, so a row
+/// there takes the missing 1px back (a 3-item `p-1` menu is 94px tall, as in TS).
+pub fn menu_row_edges(
+    label: impl Into<SharedString>,
+    danger: bool,
+    link: bool,
+    top: bool,
+    bottom: bool,
+) -> gpui_component::menu::PopupMenuItem {
     let label = label.into();
     gpui_component::menu::PopupMenuItem::element(move |_, cx| {
         let t = theme::active(cx);
@@ -730,6 +743,8 @@ pub fn menu_row(label: impl Into<SharedString>, danger: bool, link: bool) -> gpu
             .gap(zpx(6.))
             // `py-1.5 text-xs`: a 28px pitch. PopupMenu puts `gap_y_0p5` (2pt) between rows.
             .py(zpx(6.) - px(1.))
+            .when(top, |d| d.mt(zpx(1.)))
+            .when(bottom, |d| d.mb(zpx(1.)))
             .text_size(zpx(12.))
             .line_height(zpx(16.))
             .when(danger, |d| d.text_color(hex(t.danger)))

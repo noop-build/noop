@@ -150,7 +150,7 @@ impl NoopApp {
                 .items_center()
                 .rounded(zpx(theme::RADIUS_MD))
                 .text_size(zpx(11.))
-                .font_weight(gpui::FontWeight::MEDIUM)
+                .font_weight(crate::theme::medium())
                 .when(on_page, |d| d.bg(hex(t.bg_hover)).text_color(hex(t.text)))
                 .when(!on_page, |d| d.cursor_pointer().text_color(hex(t.muted)).hover(|s| s.bg(hex(t.bg_hover)).text_color(hex(t.text))))
                 .tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(tooltip.clone()).build(window, cx))
@@ -541,7 +541,7 @@ fn account_summary(t: &Tokens, choice: &AccountChoice) -> AnyElement {
                         .min_w_0()
                         .items_center()
                         .gap_1p5()
-                        .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.text)).child(name.clone()))
+                        .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(crate::theme::medium()).text_color(hex(t.text)).child(name.clone()))
                         .when(choice.is_own, |d| {
                             d.child(div().flex_none().rounded_full().border_1().border_color(hex(t.line_soft)).px_1p5().text_size(zpx(10.)).text_color(hex(t.muted)).child("This chat"))
                         }),

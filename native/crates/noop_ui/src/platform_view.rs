@@ -692,13 +692,13 @@ fn row_text(t: &Tokens, title: String, body: String) -> gpui::Div {
         .flex_col()
         .gap_1()
         .min_w_0()
-        .child(div().t_xs().font_weight(gpui::FontWeight::MEDIUM).child(title))
+        .child(div().t_xs().font_weight(crate::theme::medium()).child(title))
         .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(body))
 }
 
 /// TS `Label` (`ui/label.tsx`): `text-xs leading-none font-medium text-ink-secondary`.
 fn label(t: &Tokens, text: impl Into<SharedString>) -> gpui::Div {
-    div().t_xs().line_height(gpui::relative(1.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.text_secondary)).child(text.into())
+    div().t_xs().line_height(gpui::relative(1.)).font_weight(crate::theme::medium()).text_color(hex(t.text_secondary)).child(text.into())
 }
 
 /// `SettingRow` with a `Label` and its control.

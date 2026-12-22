@@ -1,108 +1,27 @@
 //! Renders one transcript turn the way `UnifiedTurnTranscript.tsx` (`ConversationTurn`,
 //! `TurnWorkingStatusBar`, `renderTurnSegment`) and `AgentItemView.tsx` (`AgentItemView`,
 //! `ActivityGroup`, `ActivityTool`, `ActivityDetails`, `InlineDiffFileCard`) do: the same
-//! content and disclosure defaults, plain GPUI styling.
+//! content and disclosure defaults, plain GPUI styling. The presentational parts are
+//! `noop_ui::transcript_view`; this composes them with the app's state and actions.
 
-use crate::scrollbar::Scrollbars as _;
+pub use noop_ui::transcript_view::*;
+
 use crate::{
     theme::TextSize as _,
-    theme::{self, RADIUS_LG, RADIUS_MD, RADIUS_SM, hex, hexa, zpx},
+    theme::{self, RADIUS_LG, RADIUS_MD, RADIUS_SM, zpx},
 };
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, Context, HighlightStyle, Hsla, InteractiveElement as _, IntoElement,
-    ParentElement as _, SharedString, SharedUri, StatefulInteractiveElement as _, Styled as _, StyledImage as _,
-    StyledText, div, img, prelude::FluentBuilder as _, };
+    AnyElement, Context, HighlightStyle, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    StatefulInteractiveElement as _, Styled as _, StyledText, div, prelude::FluentBuilder as _,
+};
 use noop_client::protocol::{Item, ItemBody, ToolCall};
 
 use crate::{
     MONO_FONT, NoopApp,
     controls::Button,
-    transcript::{self as model, Category, DiffKind, EditFile, Segment, TaskStatus},
-    turn_rollup::{self, OpenedPullRequest, TurnDiffSummary},
+    transcript::{self as model, Category, EditFile, Segment},
+    turn_rollup::{self, TurnDiffSummary},
 };
-
-/// Max height of a code or output block.
-const CODE_MAX_HEIGHT: f32 = 320.;
-/// Max height of a diff body.
-const DIFF_MAX_HEIGHT: f32 = 288.;
-
-#[derive(Clone, Copy)]
-struct Palette {
-    fg: Hsla,
-    muted: Hsla,
-    /// `--faint`.
-    faint: Hsla,
-    /// `--text-secondary` (`text-ink-secondary`).
-    ink2: Hsla,
-    /// `--line` (`border-border`).
-    border: Hsla,
-    /// `--line-soft` (`border-border-subtle`).
-    soft: Hsla,
-    /// `--bg-panel` (`bg-muted`).
-    code_bg: Hsla,
-    /// `--bg-hover` (`bg-secondary`, `bg-accent`).
-    hover: Hsla,
-    /// `--bg-raised` (`bg-card`).
-    card: Hsla,
-    /// `--bg-inset`.
-    inset: Hsla,
-    success: Hsla,
-    success_soft: Hsla,
-    danger: Hsla,
-    danger_soft: Hsla,
-    danger_border: Hsla,
-    primary: Hsla,
-    bg: Hsla,
-}
-
-/// `data:image/<type>;base64,<data>` as a GPUI image; other sources are not displayable here.
-pub(crate) fn decode_data_image(src: &str) -> Option<gpui::Image> {
-    let rest = src.strip_prefix("data:image/")?;
-    let (meta, data) = rest.split_once(',')?;
-    let (subtype, encoding) = meta.split_once(';')?;
-    if encoding != "base64" {
-        return None;
-    }
-    let format = match subtype {
-        "png" => gpui::ImageFormat::Png,
-        "jpeg" | "jpg" => gpui::ImageFormat::Jpeg,
-        "gif" => gpui::ImageFormat::Gif,
-        "webp" => gpui::ImageFormat::Webp,
-        "bmp" => gpui::ImageFormat::Bmp,
-        "svg+xml" => gpui::ImageFormat::Svg,
-        _ => return None,
-    };
-    Some(gpui::Image::from_bytes(format, decode_base64(data)?))
-}
-
-fn decode_base64(data: &str) -> Option<Vec<u8>> {
-    let value = |c: u8| -> Option<u32> {
-        Some(match c {
-            b'A'..=b'Z' => c - b'A',
-            b'a'..=b'z' => c - b'a' + 26,
-            b'0'..=b'9' => c - b'0' + 52,
-            b'+' | b'-' => 62,
-            b'/' | b'_' => 63,
-            _ => return None,
-        } as u32)
-    };
-    let mut out = Vec::with_capacity(data.len() * 3 / 4);
-    let (mut acc, mut bits) = (0u32, 0u32);
-    for c in data.bytes().filter(|c| !c.is_ascii_whitespace() && *c != b'=') {
-        acc = (acc << 6) | value(c)?;
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            out.push((acc >> bits) as u8);
-        }
-    }
-    Some(out)
-}
-
-/// The disclosure chevron (`ChevronRight`, turned down when open).
-fn chevron(open: bool) -> gpui_component::Icon {
-    crate::assets::icon(if open { "chevron-down" } else { "chevron-right" })
-}
 
 /// `MessageResponse`: Streamdown-styled Markdown (`code_view`).
 fn markdown_view(
@@ -111,43 +30,10 @@ fn markdown_view(
     text: f32,
     cx: &Context<NoopApp>,
 ) -> gpui_base::text::TextView {
-    crate::code_view::markdown_view(state, fg, text, cx.entity().downgrade(), cx)
-}
-
-/// The transcript's centered column (`w-[min(720px,calc(100%-48px))]`); the composer's is 16px wider
-/// in a narrow chat (`calc(100%-32px)`).
-pub(crate) fn chat_column(child: impl IntoElement) -> gpui::Div {
-    div().w_full().flex_none().px(zpx(24.)).child(div().w_full().max_w(zpx(720.)).mx_auto().child(child))
-}
-
-fn id(prefix: &str, key: &str) -> SharedString {
-    SharedString::from(format!("{prefix}-{key}"))
+    crate::code_view::markdown_view(state, fg, text, crate::code_view::link_handler(cx), cx)
 }
 
 impl NoopApp {
-    fn palette(&self, cx: &Context<Self>) -> Palette {
-        let t = theme::active(cx);
-        Palette {
-            fg: hex(t.text),
-            muted: hex(t.muted),
-            faint: hex(t.faint),
-            ink2: hex(t.text_secondary),
-            border: hex(t.line),
-            soft: hex(t.line_soft),
-            code_bg: hex(t.bg_panel),
-            hover: hex(t.bg_hover),
-            card: hex(t.bg_raised),
-            inset: hex(t.bg_inset),
-            success: hex(t.mint),
-            success_soft: hexa(t.mint_soft),
-            danger: hex(t.danger),
-            danger_soft: hexa(t.danger_soft),
-            danger_border: hexa(t.danger_border),
-            primary: hex(t.coral),
-            bg: hex(t.bg_canvas),
-        }
-    }
-
     /// One transcript list row: turn `ix` (`ConversationTurn`), its footer (Vault cards) and
     /// its rule markers, spaced as `UnifiedTurnTranscript`'s column (`space-y-10 pt-10 pb-8`,
     /// narrow `space-y-5 py-4`). An empty stopped turn is left out before any of that, as TS
@@ -183,7 +69,7 @@ impl NoopApp {
     /// `RuleApprovalMarker`s of turn `ix`: `-mt-6 space-y-1` after the turn's footer.
     fn render_rule_markers(&self, ix: usize, gap: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
         let turn_id = &self.turns.get(ix)?.turn_id;
-        let p = self.palette(cx);
+        let p = Palette::active(cx);
         let markers: Vec<AnyElement> = self
             .approvals
             .iter()
@@ -232,7 +118,7 @@ impl NoopApp {
 
     fn render_turn_body(&mut self, ix: usize, latest: bool, cx: &mut Context<Self>) -> AnyElement {
         let Some(turn) = self.turns.get(ix) else { return div().into_any_element() };
-        let p = self.palette(cx);
+        let p = Palette::active(cx);
         let running = model::is_running_status(&turn.status);
         // A stopped turn is a quiet state, never an error.
         let interrupted = model::is_interrupted_turn_status(&turn.status);
@@ -843,7 +729,7 @@ impl NoopApp {
                     .text_color(gpui::white())
                     .flex()
                     .flex_col()
-                    .when(!images.is_empty(), |d| d.child(div().mb_2().child(self.render_images(&images, 144., None, p))))
+                    .when(!images.is_empty(), |d| d.child(div().mb_2().child(image_strip(&images, 144., None, &self.images, p))))
                     .child(gpui_base::SelectableText::new(
                         id("user-text", &item.item_id),
                         text.strip_suffix('\n').unwrap_or(&text).to_string(),
@@ -857,40 +743,6 @@ impl NoopApp {
                     .child(self.copy_button(format!("user-{}", item.item_id), text, "Copy message", cx)),
             )
             .into_any_element()
-    }
-
-    /// `ViewedImagesStrip` (`max-h-40 max-w-64 bg-inset`) and user message images (`max-h-36`):
-    /// `rounded-md border border-border-subtle object-contain`. `data:` and `http(s)` sources,
-    /// and `file:` on desktop; while one loads, or when it cannot, its alt text stands in.
-    fn render_images(&self, images: &[model::ImageRef], max_height: f32, max_width: Option<f32>, p: Palette) -> AnyElement {
-        let mut strip = div().flex().flex_row().flex_wrap().gap_2();
-        for image in images {
-            let alt = image.alt.clone();
-            let alt_text = move || div().t_xs().text_color(p.muted).child(alt.clone()).into_any_element();
-            let source: Option<gpui::ImageSource> = if let Some(decoded) = self.images.get(&image.src) {
-                Some(decoded.clone().into())
-            } else if image.src.starts_with("http://") || image.src.starts_with("https://") {
-                Some(SharedUri::from(image.src.clone()).into())
-            } else if cfg!(not(target_family = "wasm")) && image.src.starts_with("file://") {
-                crate::net::file_url_path(&image.src).map(|path| std::path::PathBuf::from(path).into())
-            } else {
-                None
-            };
-            strip = strip.child(match source {
-                Some(source) => img(source)
-                    .max_h(zpx(max_height))
-                    .when_some(max_width, |d, w| d.max_w(zpx(w)))
-                    .rounded(zpx(RADIUS_MD))
-                    .border_1()
-                    .border_color(p.soft)
-                    .when(max_width.is_some(), |d| d.bg(p.inset))
-                    .with_loading(alt_text.clone())
-                    .with_fallback(alt_text)
-                    .into_any_element(),
-                None => alt_text(),
-            });
-        }
-        strip.into_any_element()
     }
 
     /// `ActivityGroup`: a collapsible run of activity items.
@@ -1024,7 +876,7 @@ impl NoopApp {
             group = group.child(content);
         }
         if !viewed.is_empty() {
-            group = group.child(div().pt_0p5().child(self.render_images(&viewed, 160., Some(256.), p)));
+            group = group.child(div().pt_0p5().child(image_strip(&viewed, 160., Some(256.), &self.images, p)));
         }
         group.into_any_element()
     }
@@ -1215,7 +1067,7 @@ impl NoopApp {
             ItemBody::ImageView(view) => {
                 let images = model::extract_viewed_images(&[item]);
                 if !images.is_empty() {
-                    out = out.child(div().pt_0p5().child(self.render_images(&images, 160., Some(256.), p)));
+                    out = out.child(div().pt_0p5().child(image_strip(&images, 160., Some(256.), &self.images, p)));
                 }
                 let name = view.content.name.clone().unwrap_or_else(|| view.content.artifact_ref.clone());
                 out = out.child(div().text_color(p.muted).child(format!("{name} ({})", view.content.media_type)));
@@ -1223,7 +1075,7 @@ impl NoopApp {
             ItemBody::ImageGeneration(generation) => {
                 let images = model::extract_viewed_images(&[item]);
                 if !images.is_empty() {
-                    out = out.child(div().pt_0p5().child(self.render_images(&images, 160., Some(256.), p)));
+                    out = out.child(div().pt_0p5().child(image_strip(&images, 160., Some(256.), &self.images, p)));
                 }
                 out = out.child(
                     div().text_color(p.muted).child(format!("Prompt: {}", generation.prompt.clone().unwrap_or_default())),
@@ -1430,7 +1282,7 @@ impl NoopApp {
         out.child(activity_meta(&meta, p))
     }
 
-    /// `InlineDiffFileCard`: a file's change kind, path, +/- counts, and its diff lines.
+    /// `InlineDiffFileCard` with its disclosure state and copy button.
     #[allow(clippy::too_many_arguments)]
     fn render_diff_file(
         &self,
@@ -1443,92 +1295,15 @@ impl NoopApp {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let key = format!("{item_id}:{index}");
-        let has_lines = !file.lines.is_empty();
         let open = self.transcript_ui.files.get(&key).copied().unwrap_or(initial_open);
-        let base = file.path.split(['/', '\\']).filter(|s| !s.is_empty()).last().unwrap_or(&file.path).to_string();
-        let dir = file.path[..file.path.len().saturating_sub(base.len())].to_string();
+        let copy = (!file.lines.is_empty())
+            .then(|| self.diff_copy_button(format!("diff-{key}"), turn_rollup::format_edit_file_patch_copy(file), cx));
         let toggle_key = key.clone();
-        // The toggle: `flex flex-1 items-center gap-1.5`.
-        let mut toggle = div()
-            .id(id("file", &key))
-            .flex()
-            .flex_1()
-            .flex_row()
-            .gap_1p5()
-            .items_center()
-            .min_w_0()
-            .child(crate::assets::icon(file_verb_icon(file.change_kind)).size(zpx(14.)).flex_none().text_color(p.muted))
-            .child(div().flex_none().text_color(p.muted).child(capitalize(file.change_kind.as_str())));
-        if let Some(old) = &file.old_path {
-            toggle = toggle
-                .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().text_color(p.muted).line_through().child(old.clone()))
-                .child(div().flex_none().text_color(p.muted).child("→"));
-        }
-        toggle = toggle
-            .child(div().flex_none().font_family(MONO_FONT).font_weight(crate::theme::medium()).text_color(p.fg).child(base))
-            .when(!dir.is_empty(), |d| {
-                d.child(
-                    div()
-                        .min_w_0()
-                        .overflow_hidden()
-                        .whitespace_nowrap()
-                        .text_ellipsis()
-                        .font_family(MONO_FONT)
-                        .text_size(zpx(11.))
-                        .text_color(p.faint)
-                        .child(dir),
-                )
-            })
-            .child(diff_counts(file.added, file.removed, p))
-            .when(file.truncated, |d| d.child(div().flex_none().text_size(zpx(11.)).text_color(p.muted).child("(truncated)")))
-            .when(has_lines, |d| {
-                d.cursor_pointer().child(chevron(open).size(zpx(14.)).ml_auto().flex_none().text_color(p.muted)).on_click(
-                    cx.listener(move |this, _, _, cx| {
-                        let key = toggle_key.clone();
-                        this.set_open(ix, |ui| { ui.files.insert(key, !open); }, cx)
-                    }),
-                )
-            });
-        // `flex items-center gap-2 px-2.5 py-1.5 text-xs`.
-        let header = div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap_2()
-            .min_w_0()
-            .px_2p5()
-            .py_1p5()
-            .t_xs()
-            .child(toggle)
-            .when(has_lines, |d| {
-                d.child(div().flex_none().text_color(p.muted).child(self.diff_copy_button(
-                    format!("diff-{key}"),
-                    turn_rollup::format_edit_file_patch_copy(file),
-                    cx,
-                )))
-            });
-        // `overflow-hidden rounded-md border border-border-subtle bg-inset`.
-        let mut card = div().rounded(zpx(RADIUS_MD)).border_1().border_color(p.soft).bg(p.inset).overflow_hidden().child(header);
-        if has_lines && open {
-            // `max-h-72 overflow-auto border-t border-border-subtle bg-muted/40 py-1 font-mono
-            // text-xs leading-relaxed`.
-            let mut body = div()
-                .id(id("diff", &key))
-                .max_h(zpx(DIFF_MAX_HEIGHT))
-                .overflow_y_scroll()
-                .border_t_1()
-                .border_color(p.soft)
-                .bg(p.code_bg.opacity(0.4))
-                .py_1()
-                .font_family(MONO_FONT)
-                .text_size(zpx(12.))
-                .line_height(gpui::relative(1.625));
-            for line in &file.lines {
-                body = body.child(diff_row(line, file.gutter_width, p));
-            }
-            card = card.child(body.scrollbars());
-        }
-        card.into_any_element()
+        let on_toggle = cx.listener(move |this, _, _, cx| {
+            let key = toggle_key.clone();
+            this.set_open(ix, |ui| { ui.files.insert(key, !open); }, cx)
+        });
+        diff_file_card(&key, file, open, on_toggle, copy, p)
     }
 
     /// The diff card's copy button: ghost `size-6` with a 12px Copy / Check (1400ms).
@@ -1554,6 +1329,7 @@ impl NoopApp {
     }
 }
 
+
 /// Which of a segment's parts render (`CommandViews`): all, only the app-rendered command
 /// views (a folded segment, outside the fold), or everything but the views that stay visible.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1561,308 +1337,6 @@ enum CommandViews {
     Inline,
     Only,
     Without,
-}
-
-/// The `size-4` slot holding a `size-3.5` icon.
-fn icon_slot(name: &'static str) -> gpui::Div {
-    div().flex_none().size(zpx(16.)).flex().items_center().justify_center().child(crate::assets::icon(name).size(zpx(14.)))
-}
-
-/// `categoryIcon`.
-fn category_icon(category: Category, change_kind: Option<model::EditKind>) -> &'static str {
-    match category {
-        Category::Read => "eye",
-        Category::Search => "search",
-        Category::ListFiles => "folder",
-        Category::Command => "square-terminal",
-        Category::FileChange => change_kind.map_or("pencil", file_verb_icon),
-        Category::WebSearch | Category::Browser => "globe",
-        Category::Mcp => "plug",
-        Category::Subagent => "bot",
-        Category::TodoList => "list-checks",
-        Category::Question => "message-square-more",
-        Category::Image => "image",
-        Category::Other => "wrench",
-    }
-}
-
-/// `fileVerbIcon`.
-fn file_verb_icon(kind: model::EditKind) -> &'static str {
-    match kind {
-        model::EditKind::Added => "file-plus-2",
-        model::EditKind::Deleted => "file-minus-2",
-        _ => "file-pen",
-    }
-}
-
-fn capitalize(s: &str) -> String {
-    let mut chars = s.chars();
-    chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
-}
-
-/// `Badge variant="secondary" className="rounded-sm px-1.5 py-0 text-xs font-normal"`.
-fn badge_chip(text: &str, icon: Option<&'static str>, p: Palette) -> gpui::Div {
-    div()
-        .flex_none()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap_1()
-        .px_1p5()
-        .rounded(zpx(RADIUS_SM))
-        .border_1()
-        .border_color(p.soft)
-        .bg(p.hover)
-        .t_xs()
-        .text_color(p.fg)
-        .whitespace_nowrap()
-        .when_some(icon, |d, name| d.child(crate::assets::icon(name).size(zpx(12.))))
-        .child(text.to_string())
-}
-
-/// A hint with its `` `code` `` spans as chips (`splitInlineCode`: `rounded-[5px] bg-accent/70
-/// px-1 py-px font-mono text-[0.92em]`, drawn here as a mono run on the chip color).
-fn inline_code_text(text: &str, p: Palette) -> AnyElement {
-    let mut joined = String::new();
-    let mut runs = Vec::new();
-    let sans = gpui::font(crate::ui_font());
-    let mono = gpui::font(MONO_FONT);
-    for segment in crate::notice_model::split_inline_code(text) {
-        joined.push_str(&segment.text);
-        runs.push(gpui::TextRun {
-            len: segment.text.len(),
-            font: if segment.code { mono.clone() } else { sans.clone() },
-            color: p.muted,
-            background_color: segment.code.then(|| p.hover.opacity(0.7)),
-            underline: None,
-            strikethrough: None,
-        });
-    }
-    div().text_color(p.muted).child(StyledText::new(joined).with_runs(runs)).into_any_element()
-}
-
-/// `DiffLineCounts`.
-fn diff_counts(added: usize, removed: usize, p: Palette) -> gpui::Div {
-    div()
-        .flex_none()
-        .flex()
-        .flex_row()
-        .gap_1()
-        .font_family(MONO_FONT)
-        .t_xs()
-        .font_features(theme::tabular_nums())
-        .when(added > 0, |d| d.child(div().text_color(p.success).child(format!("+{added}"))))
-        .when(removed > 0, |d| d.child(div().text_color(p.danger).child(format!("-{removed}"))))
-}
-
-/// `DiffRow`: `flex items-start px-1`, gutter, centred +/- sign, text; added and removed
-/// lines on `success-soft` / `danger-soft`.
-fn diff_row(line: &model::DiffLine, gutter_width: usize, p: Palette) -> gpui::Div {
-    if line.kind == DiffKind::Gap {
-        // `border-y border-border-subtle bg-muted px-2 py-0.5 text-center text-[11px] text-faint`.
-        return div()
-            .px_2()
-            .py_0p5()
-            .border_y_1()
-            .border_color(p.soft)
-            .bg(p.code_bg)
-            .flex()
-            .justify_center()
-            .text_size(zpx(11.))
-            .text_color(p.faint)
-            .child("⋯");
-    }
-    let number = match line.kind {
-        DiffKind::Del => line.old,
-        _ => line.new.or(line.old),
-    };
-    let (sign, tint, bg) = match line.kind {
-        DiffKind::Add => ("+", Some(p.success), Some(p.success_soft)),
-        DiffKind::Del => ("-", Some(p.danger), Some(p.danger_soft)),
-        _ => (" ", None, None),
-    };
-    div()
-        .flex()
-        .flex_row()
-        .items_start()
-        .px_1()
-        .when_some(bg, |d, bg| d.bg(bg))
-        .when(gutter_width > 0, |d| {
-            let text = number.map(|n| n.to_string()).unwrap_or_default();
-            d.child(
-                div()
-                    .flex_none()
-                    .pr_1p5()
-                    .font_features(theme::tabular_nums())
-                    .text_color(p.faint)
-                    .child(format!("{text:>gutter_width$}")),
-            )
-        })
-        .child(div().flex_none().w(zpx(14.)).flex().justify_center().when_some(tint, |d, color| d.text_color(color)).child(sign))
-        .child(div().min_w_0().pr_2().text_color(p.fg).child(line.text.clone()))
-}
-
-/// `Code` in `AgentItemView`: a highlighted `CodeBlock` that scrolls past `max-h-80`.
-fn code_block(element_id: &SharedString, text: &str, language: &str, cx: &Context<NoopApp>) -> AnyElement {
-    crate::code_view::detail_code_block(element_id, text, language, CODE_MAX_HEIGHT, cx)
-}
-
-/// `ActivityMeta`.
-fn activity_meta(parts: &[Option<String>], p: Palette) -> AnyElement {
-    let mut row = div().flex().flex_row().flex_wrap().gap_3().t_xs().text_color(p.muted);
-    for part in parts.iter().flatten().filter(|s| !s.is_empty()) {
-        row = row.child(part.clone());
-    }
-    row.into_any_element()
-}
-
-/// `ItemError`: `rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs`.
-fn item_error(item: &Item, p: Palette) -> AnyElement {
-    let Some(error) = &item.error else { return div().into_any_element() };
-    let suffix = if error.code == "auth_required" {
-        " (Sign-in required) Open Settings › Agents to sign in or add an API key."
-    } else if error.retryable {
-        " (Retryable)"
-    } else {
-        ""
-    };
-    div()
-        .p_2()
-        .rounded(zpx(RADIUS_MD))
-        .border_1()
-        .border_color(p.danger.opacity(0.3))
-        .bg(p.danger.opacity(0.1))
-        .t_xs()
-        .text_color(p.danger)
-        .child(gpui_base::SelectableText::new(id("item-error", &item.item_id), format!("{}{suffix}", error.message)))
-        .into_any_element()
-}
-
-/// `TaskListCard`.
-fn task_list_card(list: &model::TaskList, p: Palette) -> AnyElement {
-    let done = list.tasks.iter().filter(|t| t.status == TaskStatus::Completed).count();
-    let mut card = div().flex().flex_col().gap_2().t_xs().child(
-        div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap_1p5()
-            .text_color(p.muted)
-            .child(crate::assets::icon("list-checks").size(zpx(14.)).flex_none())
-            .child(div().font_weight(crate::theme::medium()).text_color(p.fg).child("Tasks"))
-            .child(div().font_features(theme::tabular_nums()).child(format!("{done}/{}", list.tasks.len()))),
-    );
-    if list.tasks.is_empty() {
-        card = card.child(div().text_color(p.muted).child("No tasks"));
-    } else {
-        let mut rows = div().flex().flex_col().gap_1p5();
-        for task in &list.tasks {
-            let (mark, color) = match task.status {
-                TaskStatus::Completed => ("circle-check", p.success),
-                TaskStatus::InProgress => ("circle-dot", p.primary),
-                TaskStatus::Pending => ("circle", p.muted),
-            };
-            let text = match (&task.status, &task.active_form) {
-                (TaskStatus::InProgress, Some(active)) => active.clone(),
-                _ => task.content.clone(),
-            };
-            let in_progress = task.status == TaskStatus::InProgress;
-            rows = rows.child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .items_start()
-                    .gap_2()
-                    .map(|d| if in_progress { d.font_weight(crate::theme::medium()).text_color(p.fg) } else { d.text_color(p.ink2) })
-                    .child(crate::assets::icon(mark).size(zpx(14.)).mt_0p5().flex_none().text_color(color))
-                    .child(
-                        div()
-                            .min_w_0()
-                            .when(task.status == TaskStatus::Completed, |d| d.text_color(p.muted).line_through())
-                            .child(text),
-                    ),
-            );
-        }
-        card = card.child(rows);
-    }
-    if let Some(explanation) = &list.explanation {
-        card = card.child(div().text_color(p.muted).child(explanation.clone()));
-    }
-    card.into_any_element()
-}
-
-/// `OpenedPullRequestsCard`: `rounded-lg border border-border-subtle bg-card/50 p-2.5 text-xs`;
-/// each pull request opens in the browser.
-fn opened_pull_requests_card(turn_id: &str, prs: &[OpenedPullRequest], p: Palette) -> AnyElement {
-    let title = if prs.len() == 1 { format!("Opened {}", prs[0].label) } else { format!("Opened {} pull requests", prs.len()) };
-    let mut rows = div().flex().flex_col().gap_0p5();
-    for pr in prs {
-        let url = pr.url.clone();
-        let hover = p.code_bg;
-        rows = rows.child(
-            div()
-                .id(id("pr", &pr.url))
-                .flex()
-                .flex_row()
-                .gap_2()
-                .items_center()
-                .min_w_0()
-                .px_1p5()
-                .py_1()
-                .rounded(zpx(RADIUS_MD))
-                .text_color(p.fg)
-                .cursor_pointer()
-                .hover(move |s| s.bg(hover))
-                .child(crate::assets::icon("git-pull-request").size(zpx(14.)).flex_none().text_color(p.success))
-                .child(div().flex_none().font_family(MONO_FONT).text_color(p.muted).child(pr.label.clone()))
-                .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().text_color(p.faint).child(pr.url.clone()))
-                .on_click(move |_, _, cx| crate::net::open_url(&url, cx)),
-        );
-    }
-    div()
-        .id(id("turn-opened-prs", turn_id))
-        .p_2p5()
-        .rounded(zpx(RADIUS_LG))
-        .border_1()
-        .border_color(p.soft)
-        .bg(p.card.opacity(0.5))
-        .t_xs()
-        .child(div().px_1().pb_1().text_color(p.muted).child(title))
-        .child(rows)
-        .into_any_element()
-}
-
-/// `Shimmer`: a band of the background color sweeps right to left across muted text, once
-/// per `duration` seconds, as the TS `bg-clip-text` gradient does.
-fn shimmer(element_id: SharedString, text: String, duration: f32, p: Palette) -> AnyElement {
-    let len = text.chars().count().max(1) as f32;
-    // The TS band spreads 2px per character each side over a 250%-wide background.
-    let half_band = (len * 0.3).max(2.0);
-    div()
-        .min_w_0()
-        .overflow_hidden()
-        .whitespace_nowrap()
-        .text_color(p.muted)
-        .with_animation(element_id, Animation::new(std::time::Duration::from_secs_f32(duration)).repeat(), move |el, delta| {
-            let center = (len + half_band) - delta * (len + 2.0 * half_band);
-            let mut highlights = Vec::new();
-            for (ix, (offset, ch)) in text.char_indices().enumerate() {
-                let weight = 1.0 - ((ix as f32 + 0.5) - center).abs() / half_band;
-                if weight > 0.0 {
-                    let color = p.muted.blend(p.bg.opacity(weight.min(1.0) * 0.9));
-                    highlights.push((offset..offset + ch.len_utf8(), HighlightStyle { color: Some(color), ..Default::default() }));
-                }
-            }
-            el.child(StyledText::new(text.clone()).with_highlights(highlights))
-        })
-        .into_any_element()
-}
-
-/// An app-rendered command in place of (or beside) its activity row (`renderCommand`).
-pub(crate) struct CommandView {
-    pub node: AnyElement,
-    pub replaces_row: bool,
-    pub folds_when_settled: bool,
 }
 
 impl NoopApp {

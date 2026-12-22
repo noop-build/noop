@@ -12,3 +12,4 @@ test-results/
 benchmarks/frontier-harness-eval/
 storybook-static/
 apps/native/target/
+packages/noop-ui/native/target/

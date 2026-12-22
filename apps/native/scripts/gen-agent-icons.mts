@@ -1,5 +1,5 @@
 // Writes the `LocalAgentIcon` marks drawn inline in TS (not shipped as files) as standalone SVGs for
-// the native UI: crates/noop_app/assets/agent-icons/<harness>.svg. CSS variables take their light
+// the native UI: packages/noop-ui/native/assets/agent-icons/<harness>.svg. CSS variables take their light
 // theme values; a mark that is only `currentColor` stays a mask the native UI tints.
 // Run from the repo root: apps/desktop/node_modules/.bin/tsx apps/native/scripts/gen-agent-icons.mts
 import { writeFileSync } from 'node:fs'
@@ -31,7 +31,7 @@ const VARS: Record<string, string> = {
   '--chat-warning': '#8f5c0c',
   '--ucu-icon-opencode-fg': '#211e1e',
 }
-const out = new URL('../crates/noop_app/assets/agent-icons/', import.meta.url)
+const out = new URL('../../../packages/noop-ui/native/assets/agent-icons/', import.meta.url)
 const tinted: string[] = []
 for (const id of IDS) {
   const html = renderToStaticMarkup(createElement(LocalAgentIcon, { agentId: id as never, size: 32 }))

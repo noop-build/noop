@@ -6,18 +6,18 @@
 pub mod account_view;
 pub mod accounts_model;
 pub mod accounts_view;
-pub mod approval_model;
-pub mod assets;
-pub mod attention;
+pub use noop_ui::approval_model;
+pub use noop_ui::assets;
+pub use noop_ui::attention;
 pub mod chat;
-pub mod bots_model;
+pub use noop_ui::bots_model;
 pub mod bots_view;
 mod browser_dock;
 pub mod canvas_model;
-pub mod composer_model;
+pub use noop_ui::composer_model;
 pub mod composer_view;
 pub mod connectors_model;
-pub mod controls;
+pub use noop_ui::controls;
 pub mod dialog;
 pub mod connectors_view;
 #[cfg(feature = "snapshot")]
@@ -25,39 +25,39 @@ pub mod bridge_script;
 pub mod desktop_sections_model;
 pub mod desktop_sections_view;
 pub mod vault_model;
-pub mod group_model;
+pub use noop_ui::group_model;
 pub mod group_view;
 pub mod handoff;
 #[cfg(target_family = "wasm")]
 pub mod js_host;
-pub mod local_time;
-pub mod locale_format;
-pub mod memory_model;
+pub use noop_ui::local_time;
+pub use noop_ui::locale_format;
+pub use noop_ui::memory_model;
 pub mod memory_view;
 pub mod net;
-pub mod notice_model;
+pub use noop_ui::notice_model;
 pub mod onboarding_view;
 pub mod product_tour;
 pub mod project_view;
 pub mod platform_model;
 pub mod platform_view;
-pub mod sidebar;
+pub use noop_ui::sidebar;
 pub mod sidebar_resize;
 pub mod review_view;
 pub mod right_sidebar_view;
 pub mod schedules_view;
-pub mod scrollbar;
+pub use noop_ui::scrollbar;
 pub mod settings_view;
 pub mod shell_view;
 pub mod sidebar_view;
-pub mod theme;
-pub mod transcript;
+pub use noop_ui::theme;
+pub use noop_ui::transcript;
 mod transcript_view;
 mod code_view;
 mod vault_card_view;
-mod team_command;
+pub use noop_ui::team_command;
 mod turn_rail;
-pub mod turn_rollup;
+pub use noop_ui::turn_rollup;
 pub mod workspace_view;
 
 use crate::theme::TextSize as _;
@@ -90,20 +90,7 @@ use web_time::Instant;
 pub const APP_TITLE: &str = "Noop (native, experimental)";
 /// Desktop's `productName`, the macOS app menu's title.
 pub const APP_NAME: &str = "Noop";
-/// TS `--font-mono`: no font is bundled, so on macOS it resolves to `ui-monospace`, SF Mono.
-#[cfg(target_os = "macos")]
-pub const MONO_FONT: &str = ".AppleSystemUIFontMonospaced";
-/// Elsewhere (the browser has no system fonts here) the bundled Lilex stands in.
-#[cfg(not(target_os = "macos"))]
-pub const MONO_FONT: &str = "Lilex";
-
-static UI_FONT: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
-
-/// TS `--font-sans` (`Inter, Geist, ui-sans-serif, system-ui, …`): Inter or Geist when
-/// installed, else the system UI font. Bundled IBM Plex Sans off macOS.
-pub fn ui_font() -> &'static str {
-    UI_FONT.get().copied().unwrap_or(if cfg!(target_os = "macos") { ".SystemUIFont" } else { "IBM Plex Sans" })
-}
+pub use noop_ui::{MONO_FONT, ui_font};
 
 /// App-wide setup on every target: fonts, gpui-component, theme fonts.
 pub fn init(cx: &mut App) {
@@ -111,7 +98,7 @@ pub fn init(cx: &mut App) {
     {
         let names = cx.text_system().all_font_names();
         let font = ["Inter", "Geist"].into_iter().find(|f| names.iter().any(|n| n == f)).unwrap_or(".SystemUIFont");
-        let _ = UI_FONT.set(font);
+        let _ = noop_ui::UI_FONT.set(font);
     }
     #[cfg(not(target_os = "macos"))]
     {
@@ -138,18 +125,7 @@ pub fn init(cx: &mut App) {
     cx.bind_keys([gpui::KeyBinding::new("cmd-c", gpui_component::input::Copy, Some("TextView"))]);
 }
 
-/// Where copies go instead of the system clipboard (the snapshot binary sets it).
-pub struct ClipboardSink(pub Rc<std::cell::RefCell<Vec<String>>>);
-impl gpui::Global for ClipboardSink {}
-
-/// Every copy in the UI (messages, code blocks, ids, commands).
-pub fn write_clipboard(text: String, cx: &mut App) {
-    if let Some(sink) = cx.try_global::<ClipboardSink>() {
-        sink.0.borrow_mut().push(text);
-        return;
-    }
-    cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
-}
+pub use noop_ui::{ClipboardSink, write_clipboard};
 
 pub fn event_kind(event: &EventPayload) -> &'static str {
     match event {

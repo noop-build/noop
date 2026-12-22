@@ -668,14 +668,15 @@ pub fn derive_context_usage_summary(
 // ---- models ----
 
 /// `BLOCKED_MODEL_FAMILIES` (harness-catalog.ts).
-const BLOCKED_MODEL_FAMILIES: [&str; 41] = [
-    "claude-opus-5", "claude-opus-4", "claude-opus-4-8", "claude-opus-4-7", "claude-opus-4-6", "claude-sonnet-5",
-    "claude-sonnet-4", "claude-sonnet-4-6", "claude-haiku-4-5", "claude-fable-5", "claude-fable-5-1", "claude-4",
-    "claude-4-5", "claude-4-6", "gpt-6-2-astra", "gpt-6-astra", "gpt-6-1-sol", "gpt-6-sol", "gpt-5-6-sol",
-    "gpt-5-6-terra", "gpt-5-6-luna", "gpt-5-5", "gpt-5-4-mini", "gpt-5-4-nano", "gpt-5-3-codex", "gpt-5-4-low",
-    "gpt-5-4-medium", "gpt-5-4-high", "gpt-5-4-xhigh", "gpt-5-2", "gpt-5-1", "gpt-5-mini", "grok-4-6", "grok-4-5",
-    "cursor-grok-4-6", "cursor-grok-4-5", "gemini-3-flash", "gemini-3-5-flash", "gemini-3-1-pro", "kimi-k2-7-code",
-    "glm-5-2",
+const BLOCKED_MODEL_FAMILIES: [&str; 49] = [
+    "claude-opus-5-5", "claude-opus-5", "claude-opus-4", "claude-opus-4-8", "claude-opus-4-7", "claude-opus-4-6",
+    "claude-opus-4-5", "claude-sonnet-5-5", "claude-sonnet-5", "claude-sonnet-4", "claude-sonnet-4-6",
+    "claude-sonnet-4-5", "claude-haiku-4-5", "claude-fable-5", "claude-fable-5-1", "claude-4", "claude-4-5",
+    "claude-4-6", "gpt-6-2-astra", "gpt-6-astra", "gpt-6-1-sol", "gpt-6-sol", "gpt-5-6-sol", "gpt-5-6-terra",
+    "gpt-5-6-luna", "gpt-5-5", "gpt-5-4", "gpt-5-3-codex", "gpt-5-2", "gpt-5-1", "gpt-5-mini", "grok-4-6", "grok-4-5",
+    "cursor-grok-4-6", "cursor-grok-4-5", "gemini-4-hydrogen", "gemini-4-argon", "gemini-3-8-flash",
+    "gemini-3-7-flash", "gemini-3-6-flash", "gemini-3-5-flash", "gemini-3-flash", "gemini-3-1-pro", "kimi-k3",
+    "kimi-k2-7-code", "glm-5p3-low", "glm-5p3-high", "glm-5p3-max", "glm-5-2",
 ];
 
 /// Lowercase, drop `[...]` overrides, zero-width chars and provider prefixes, `.` to `-`.
@@ -704,7 +705,7 @@ pub fn is_blocked_model(id: &str) -> bool {
     BLOCKED_MODEL_FAMILIES.iter().any(|entry| {
         normalized == *entry
             || normalized.strip_prefix(&format!("{entry}-")).is_some_and(|rest| {
-                // A newer point version (`claude-opus-5` vs `claude-opus-5-5`) is not blocked.
+                // A newer point version (`claude-opus-5` vs `claude-opus-5-6`) is not blocked.
                 let digits = rest.chars().take_while(char::is_ascii_digit).count();
                 !((1..=2).contains(&digits) && rest[digits..].chars().next().is_none_or(|c| c == '-'))
             })
@@ -993,10 +994,10 @@ mod tests {
 
     #[test]
     fn blocked_models_and_newest_generation() {
-        for id in ["claude-opus-5", "claude-opus-5-thinking-high", "gpt-6-sol", "cursor-grok-4.6-low-fast", "claude-opus-5[1m]", "gpt-5.5-medium", "grok-4.6\u{200B}"] {
+        for id in ["claude-opus-5-5", "claude-opus-5", "claude-opus-5-thinking-high", "gpt-6-sol", "cursor-grok-4.6-low-fast", "claude-opus-5[1m]", "gpt-5.5-medium", "grok-4.6\u{200B}"] {
             assert!(is_blocked_model(id), "{id}");
         }
-        for id in ["claude-opus-5-5", "claude-opus-5-5-max-fast", "gpt-6-luna", "auto-smart[optimize_for=cost]", "composer-2"] {
+        for id in ["claude-opus-5-6", "claude-opus-5-6-max-fast", "gpt-6-luna", "auto-smart[optimize_for=cost]", "composer-2"] {
             assert!(!is_blocked_model(id), "{id}");
         }
     }
@@ -1009,13 +1010,13 @@ mod tests {
                   "capabilities": {}, "source": "cli", "isDefault": true },
                 { "id": "cursor/anthropic/claude-opus-5", "harness": "cursor", "provider": "anthropic", "model": "claude-opus-5",
                   "displayName": "Opus 5", "capabilities": { "contextWindow": 200000 }, "source": "cli" },
-                { "id": "cursor/anthropic/claude-opus-5-5", "harness": "cursor", "provider": "anthropic", "model": "claude-opus-5-5",
-                  "displayName": "Opus 5.5", "capabilities": { "contextWindow": 1000000, "reasoning": true }, "source": "cli" },
+                { "id": "cursor/anthropic/claude-opus-5-6", "harness": "cursor", "provider": "anthropic", "model": "claude-opus-5-6",
+                  "displayName": "Opus 5.6", "capabilities": { "contextWindow": 1000000, "reasoning": true }, "source": "cli" },
             ] },
             { "harness": "codex", "status": "ready", "models": [] },
         ] });
         let rows = models_list_choices(&result, "cursor");
-        assert_eq!(rows.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["auto", "claude-opus-5-5"]);
+        assert_eq!(rows.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["auto", "claude-opus-5-6"]);
         assert!(rows[0].is_default);
         assert_eq!(rows[1].context_window, Some(1_000_000));
         assert_eq!(format_model_token_count(1_000_000), "1M");

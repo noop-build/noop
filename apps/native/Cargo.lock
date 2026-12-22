@@ -3610,6 +3610,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "noop_app"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-channel",
+ "futures-lite",
+ "gpui",
+ "gpui-base",
+ "gpui-component",
+ "gpui_platform",
+ "gpui_platform_web",
+ "image",
+ "js-sys",
+ "log",
+ "noop_client",
+ "noop_ui",
+ "regex",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "web-time",
+]
+
+[[package]]
 name = "noop_client"
 version = "0.1.0"
 dependencies = [
@@ -3630,21 +3656,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0676bb32a98c1a483ce53e500a81ad9c3d5b3f7c920c28c24e9cb0980d0b5bc8"
 
 [[package]]
-name = "noop_app"
+name = "noop_ui"
 version = "0.1.0"
 dependencies = [
- "anyhow",
- "async-channel",
- "futures-lite",
  "gpui",
  "gpui-base",
  "gpui-component",
- "gpui_platform",
- "gpui_platform_web",
- "image",
  "js-sys",
  "libc",
- "log",
  "noop_client",
  "regex",
  "serde",
@@ -3652,7 +3671,6 @@ dependencies = [
  "syntect",
  "two-face",
  "wasm-bindgen",
- "wasm-bindgen-futures",
  "web-sys",
  "web-time",
 ]

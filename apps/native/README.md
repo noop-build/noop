@@ -13,6 +13,12 @@ event batches, the sidebar in one normalized shape (`SidebarData`), and "switch 
   `thread/list` + `thread/read`. Its `switch_to_classic` exits with code 75, which the
   Electron side takes as "show the classic window again". It hand-writes the few Agent
   Protocol and daemon types it reads.
+- `packages/noop-ui/native` (crate `noop_ui`, outside this workspace, used by path): the native
+  counterpart of the TS `noop-ui` library. It holds the reusable components and the pure UI models
+  they need: theme, controls, dialog shell, scrollbars, icons and marks, Markdown and code, the
+  transcript's and composer's parts, team command cards, and the transcript, composer, approval,
+  notice, attention, sidebar, group chat, bots, memory and turn rail models. Paths below that start
+  with `noop_ui/` are in `packages/noop-ui/native/`; see its README.
 - `crates/noop_app`: the GPUI app "Noop (native, experimental)". On wasm32, `JsHost`
   (`src/js_host.rs`) wraps the JS object the page passes to `mount(host)`; the interface is
   `web/noop-native-host.d.ts`. Fonts follow the TS stack (`tailwind.css` `--font-sans` /
@@ -20,12 +26,12 @@ event batches, the sidebar in one normalized shape (`SidebarData`), and "switch 
   system UI font, and mono uses `.AppleSystemUIFontMonospaced` (SF Mono). Elsewhere, and on
   wasm32, IBM Plex Sans and Lilex (SIL OFL 1.1, `assets/fonts`) are bundled; in the browser,
   CJK and emoji come from system fonts.
-  - the four Desktop themes (`light`, `warm`, `dark`, `dim`; `src/theme.rs`, values from the TS
+  - the four Desktop themes (`light`, `warm`, `dark`, `dim`; `noop_ui/src/theme.rs`, values from the TS
     `tailwind.css`), read once at start from `$NOOP_HOME/config/desktop-appearance.json` when
     `capabilities.appearance` is on (light otherwise), per-chat accents (`chat-accent.ts`),
     Lucide icons and the harness marks from `apps/desktop/assets/agent-icons` (a coloured
-    initial for harnesses without one), all embedded (`src/assets.rs`);
-  - a bot sidebar ported from `BotSidebar` (model in `src/sidebar.rs`, view in
+    initial for harnesses without one), all embedded (`noop_ui/src/assets.rs`);
+  - a bot sidebar ported from `BotSidebar` (model in `noop_ui/src/sidebar.rs`, view in
     `src/sidebar_view.rs`): Pinned, Groups (teams from `orchestration/snapshot`), your sections,
     Unassigned; search (Cmd/Ctrl+K, Esc clears) over bot names, chat titles and previews; live
     running / approval / waiting markers and unread dots, refreshed from `sidebar_changes` pings
@@ -47,28 +53,28 @@ event batches, the sidebar in one normalized shape (`SidebarData`), and "switch 
     because no daemon method returns thread summaries in bulk;
   - a header with the bot chip, fork, close and "Hand off" to a child agent
     (`orchestration/handoff`, Cmd/Ctrl+Enter submits), an empty state with the attention card
-    (`attention-summary.ts`, `src/attention.rs`), an assistant message hover bar (copy, fork from
+    (`attention-summary.ts`, `noop_ui/src/attention.rs`), an assistant message hover bar (copy, fork from
     here, hand off from here, per-turn token usage), copy on user messages and code blocks.
     Copies go through the platform clipboard;
   - "New chat with <bot>" (`thread/start` with `botId` and the bot's model);
-  - a live transcript ported from the TS chat UI (`src/transcript.rs` is the model:
+  - a live transcript ported from the TS chat UI (`noop_ui/src/transcript.rs` is the model:
     `groupTurnSegments`, run sentences, `buildTurnFoldLayout`, `describeTurnWorkingStatus`,
-    `describeTurnError`, edit-file and task-list extraction; `src/transcript_view.rs` draws it).
+    `describeTurnError`, edit-file and task-list extraction; `src/transcript_view.rs` draws it from the parts in `noop_ui/src/transcript_view.rs`).
     One list row per turn: a settled turn folds its work behind "Worked for ..." and keeps the
     answers, steers, plans and collaboration visible; a running turn shows a live status bar;
     activity groups, tool rows with their details, diff cards, task lists, web hits and turn
     error cards open and close as in the TS UI. Reasoning shows only its bold header or
     "Thinking…". The list follows the tail until you scroll up;
-  - request cards ported from `ApprovalCard` / `UserInputCard` (`src/approval_model.rs`): every
+  - request cards ported from `ApprovalCard` / `UserInputCard` (`noop_ui/src/approval_model.rs`): every
     choice, rule choices ("In this project" / "In all projects"), "Other" (deny with your text;
     Enter sends, Esc closes), Copy for commands, details filled in from the turn's items, and
     `user-input/respond` with options, multi-select and free text. Rule-answered approvals show a
     marker in the transcript. With "Auto-accept edits" or "Full access" the composer answers
     approvals itself, as `resolveAutoApprovalChoiceId` does;
-  - `warning.raised` toasts deduped as in `notice-model.ts` (`src/notice_model.rs`), the retry
+  - `warning.raised` toasts deduped as in `notice-model.ts` (`noop_ui/src/notice_model.rs`), the retry
     banner, "Lost connection to the local runtime." when a watch ends (a `runtime-restarted` end
     re-reads the thread and watches again, as the TS `onEnded` does), and "Retry turn" / "Retry";
-  - a composer ported from `UnifiedComposer` (`src/chat.rs`, model in `src/composer_model.rs`):
+  - a composer ported from `UnifiedComposer` (`src/chat.rs`, model in `noop_ui/src/composer_model.rs`):
     Enter sends, Shift+Enter is a new line, Esc stops the running turn when the draft is empty,
     sending while a turn runs steers or queues (Cmd/Ctrl+Enter does the other one,
     Cmd/Ctrl+Shift+Enter steers the queue head), a prompt queue (steer or send now, edit, remove,
@@ -82,7 +88,7 @@ event batches, the sidebar in one normalized shape (`SidebarData`), and "switch 
     the model picked per agent under the TS localStorage keys in `$NOOP_HOME/config/native-ui.json`
     (effort and permission mode stay in memory, as in Desktop);
   - the group chat ported from `GroupChatView` / `TeamComposer` / `TeamComposerNotices` (model in
-    `src/group_model.rs`, view in `src/group_view.rs`): a Groups row opens the team's channel
+    `noop_ui/src/group_model.rs`, view in `src/group_view.rs`): a Groups row opens the team's channel
     (needs `capabilities.groupChat`) with the roster (status, hover profile, Stop a member:
     `teamStopParty`), "Add bots" (`teamAddBots`), every team message with author, kind, targets
     and "Not delivered yet", the members' live activity, and the composer with `@mentions`
@@ -90,7 +96,7 @@ event batches, the sidebar in one normalized shape (`SidebarData`), and "switch 
     ("N members", opens the group) and its undelivered team messages above the composer, with
     Steer and Delete (`teamPendingMessages`). Clicking a member opens its chat;
   - the Bots page (`BotsPage`; click "Bots" in the sidebar) and the bot editor
-    (`BotEditorDialog`; model in `src/bots_model.rs`, view in `src/bots_view.rs`): cards, a
+    (`BotEditorDialog`; model in `noop_ui/src/bots_model.rs`, view in `src/bots_view.rs`): cards, a
     profile view, the Recruitable switch, delete, and New / Edit bot with templates, avatar
     palettes, charter, intro, agent, model, capabilities, recruitable and connectors, validated
     and saved as in TS (`bot/create`, `bot/update` with only the changed fields). The sidebar's
@@ -134,16 +140,18 @@ event batches, the sidebar in one normalized shape (`SidebarData`), and "switch 
     the account button (with the bridge), Reveal active chat, Assign to agent and the Canvas toggle.
   - bot avatars move as in `BotAvatar`: a hover bounce, a pulse while the bot's chat runs and the
     rotating ring on the selected running row (sidebar rows, the header chip, group chat live rows,
-    the bot editor); reduced motion keeps them still (`src/assets.rs`);
+    the bot editor); reduced motion keeps them still (`noop_ui/src/assets.rs`);
   - dictation in the composer (macOS desktop): the microphone button sends
     `--toggle-transcription` to the Handy app (`/Applications/Handy.app`), which records and pastes
     the text; the button is disabled when Handy is not installed.
-  Shared pieces: `src/controls.rs` (the TS `ui/*` controls: Button variants and sizes, toggle
-  group, switch, alert, at CSS sizes under the window zoom), `src/dialog.rs` (the dialog shell and
-  Esc routing), `src/locale_format.rs` (dates as `toLocale*String` prints them),
-  `src/code_view.rs` (Markdown and code blocks), `src/composer_view.rs` (the composer's view),
+  Shared pieces: `noop_ui/src/controls.rs` (the TS `ui/*` controls: Button variants and sizes, toggle
+  group, switch, alert, at CSS sizes under the window zoom), `noop_ui/src/dialog.rs` (the dialog
+  shell; `src/dialog.rs` routes Esc), `noop_ui/src/locale_format.rs` (dates as `toLocale*String`
+  prints them), `noop_ui/src/code_view.rs` (Markdown and code blocks; `src/code_view.rs` handles
+  their links), `src/composer_view.rs` (the composer's view, with parts from
+  `noop_ui/src/composer_view.rs`),
   `src/shell_view.rs` (loading / failure pages and notices from `DesktopApp`),
-  `src/vault_card_view.rs` (Save to Vault cards after a turn) and `src/team_command.rs`
+  `src/vault_card_view.rs` (Save to Vault cards after a turn) and `noop_ui/src/team_command.rs`
   (`noop-orch` team command cards).
   `src/bin/snapshot.rs` drives the same view headless and writes PNGs and stats.
 

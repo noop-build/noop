@@ -22,7 +22,7 @@ use web_time::Instant;
 
 use crate::{
     NoopApp,
-    assets::icon,
+    assets::{cubic_bezier, icon},
     controls::Button,
     sidebar_view::Page,
     theme::{self, hex},
@@ -235,17 +235,6 @@ pub struct TourFocus {
     skip: FocusHandle,
     back: FocusHandle,
     next: FocusHandle,
-}
-
-/// `cubic-bezier(x1, y1, x2, y2)` at `t` (CSS timing functions).
-pub(crate) fn cubic_bezier(x1: f32, y1: f32, x2: f32, y2: f32, t: f32) -> f32 {
-    let at = |a: f32, b: f32, s: f32| 3. * a * s * (1. - s).powi(2) + 3. * b * s * s * (1. - s) + s.powi(3);
-    let (mut lo, mut hi, mut s) = (0f32, 1f32, t);
-    for _ in 0..24 {
-        if at(x1, x2, s) < t { lo = s } else { hi = s }
-        s = (lo + hi) / 2.;
-    }
-    at(y1, y2, s)
 }
 
 fn lerp_rect(a: Rect, b: Rect, p: f32) -> Rect {

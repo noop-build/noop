@@ -51,7 +51,7 @@ const ICONS: &[(&str, &[u8])] = lucide![
 macro_rules! package_marks {
     ($($id:literal => $tint:literal),* $(,)?) => {
         &[$(($id, $tint, include_bytes!(concat!(
-            "../../../../../packages/noop-ui/src/assets/agent-icons/", $id, ".svg"
+            "../../src/assets/agent-icons/", $id, ".svg"
         )) as &[u8])),*]
     };
 }
@@ -228,7 +228,7 @@ fn spring(stiffness: f32, damping: f32, u: f32) -> f32 {
 /// on the `SPR` spring (the Codex driver's `cx-puff`).
 fn hover_scale(d: f32) -> f32 {
     if d < 0.22 {
-        1. + 0.09 * crate::product_tour::cubic_bezier(0.2, 0.7, 0.25, 1., d / 0.22)
+        1. + 0.09 * cubic_bezier(0.2, 0.7, 0.25, 1., d / 0.22)
     } else {
         1.09 - 0.09 * spring(170., 13., (d - 0.22) / 0.78)
     }
@@ -238,7 +238,7 @@ fn hover_scale(d: f32) -> f32 {
 /// driver's lobes breathe.
 fn running_scale(d: f32) -> f32 {
     let half = if d < 0.5 { d * 2. } else { 2. - d * 2. };
-    1. + 0.07 * crate::product_tour::cubic_bezier(0.45, 0., 0.25, 1., half)
+    1. + 0.07 * cubic_bezier(0.45, 0., 0.25, 1., half)
 }
 
 /// `BotAvatar` with motion: the hover reaction while idle, a running loop and the ring while
@@ -342,4 +342,15 @@ mod tests {
         assert_eq!(monogram("mistral-vibe"), "MV");
         assert_eq!(monogram("a-b-c"), "AB");
     }
+}
+
+/// `cubic-bezier(x1, y1, x2, y2)` at `t` (CSS timing functions).
+pub fn cubic_bezier(x1: f32, y1: f32, x2: f32, y2: f32, t: f32) -> f32 {
+    let at = |a: f32, b: f32, s: f32| 3. * a * s * (1. - s).powi(2) + 3. * b * s * s * (1. - s) + s.powi(3);
+    let (mut lo, mut hi, mut s) = (0f32, 1f32, t);
+    for _ in 0..24 {
+        if at(x1, x2, s) < t { lo = s } else { hi = s }
+        s = (lo + hi) / 2.;
+    }
+    at(y1, y2, s)
 }

@@ -310,7 +310,7 @@ pub const BASE_LEADING: f32 = 1.5;
 /// Tailwind v4 font sizes with their paired line heights. v4 writes those as unitless ratios
 /// (`--text-xs--line-height: calc(1 / 0.75)`), so children inherit the ratio, as GPUI's
 /// relative line height does. Arbitrary `text-[Npx]` sets only the size (`text_size`).
-pub(crate) trait TextSize: gpui::Styled + Sized {
+pub trait TextSize: gpui::Styled + Sized {
     /// `text-xs`: 12/16.
     fn t_xs(self) -> Self {
         self.text_size(zpx(12.)).line_height(gpui::relative(1. / 0.75))

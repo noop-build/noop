@@ -3,6 +3,8 @@
 //! `@mentions` (`TeamComposer.tsx`). The model is `group_model.rs`; the data is the sidebar's
 //! (teams, parties and every team message, reloaded on `orchestration/changed`).
 
+use crate::theme::TextSize as _;
+use crate::scrollbar::Scrollbars as _;
 use crate::theme::zpx;
 use std::collections::HashMap;
 
@@ -12,8 +14,6 @@ use gpui::{
     prelude::FluentBuilder as _, px,
 };
 use gpui_component::{
-    Disableable as _, Sizable as _,
-    button::{Button, ButtonVariants as _},
     input::{Enter, Escape, IndentInline, InputEvent, MoveDown, MoveUp, RopeExt as _, Textarea, TextareaState},
     text::{TextView, TextViewState},
 };
@@ -26,10 +26,11 @@ use serde_json::json;
 use crate::{
     NoopApp, local_time,
     assets::icon,
+    controls::Button,
     group_model::{self, MentionQuery},
     sidebar::team_parties_in_order,
     sidebar_view::{Confirm, Confirmed, Page},
-    theme::{self, Tokens, hex, hexa},
+    theme::{self, Tokens, hex},
 };
 
 /// What the group page holds besides the sidebar's data.
@@ -48,6 +49,7 @@ pub struct GroupUi {
     pub status_error: Option<String>,
     pub add_open: bool,
     pub add_picked: Vec<String>,
+    adding: bool,
     markdown: HashMap<String, Entity<TextViewState>>,
     /// Thread id → what its running turn is doing now.
     pub live_activity: HashMap<String, String>,
@@ -55,6 +57,9 @@ pub struct GroupUi {
     live_turns: HashMap<String, noop_client::protocol::Turn>,
     live_watches: HashMap<String, gpui::Task<()>>,
     scroll: ScrollHandle,
+    /// `atBottomRef`: the list keeps the newest message in view until the user scrolls up.
+    /// Markdown lays out over a few frames here, so following holds until then too.
+    follow: bool,
     last_sequence: Option<u64>,
     _subscription: Subscription,
 }
@@ -114,11 +119,13 @@ impl NoopApp {
             status_error: None,
             add_open: false,
             add_picked: Vec::new(),
+            adding: false,
             markdown: HashMap::new(),
             live_activity: HashMap::new(),
             live_turns: HashMap::new(),
             live_watches: HashMap::new(),
             scroll: ScrollHandle::new(),
+            follow: true,
             last_sequence: None,
             _subscription: subscription,
         });
@@ -268,7 +275,8 @@ impl NoopApp {
     }
 
     fn on_group_enter(&mut self, action: &Enter, window: &mut Window, cx: &mut Context<Self>) {
-        if action.secondary {
+        // Shift+Enter is a newline; Enter and Cmd/Ctrl+Enter send (`TeamComposer` onKeyDown).
+        if action.shift {
             return;
         }
         cx.stop_propagation();
@@ -408,25 +416,39 @@ impl NoopApp {
         let Some(group) = self.group.as_mut() else { return };
         let bot_ids = std::mem::take(&mut group.add_picked);
         group.add_open = false;
-        if bot_ids.is_empty() {
+        if bot_ids.is_empty() || group.adding {
             return;
         }
+        group.adding = true;
         let host = self.host.clone();
         cx.notify();
         let task = cx.spawn(async move |this, cx| {
             let params = json!({ "threadId": team.leader_thread_id, "botIds": bot_ids });
             let result = host.request("orchestration/add-bots", params).await;
-            let _ = this.update(cx, |this, cx| match result {
-                Ok(_) => {
-                    if let Some(group) = this.group.as_mut() {
-                        group.status_error = None;
-                    }
-                    this.load_sidebar(cx);
+            let _ = this.update(cx, |this, cx| {
+                if let Some(group) = this.group.as_mut() {
+                    group.adding = false;
                 }
-                Err(error) => this.group_failed(error, cx),
+                match result {
+                    Ok(_) => {
+                        if let Some(group) = this.group.as_mut() {
+                            group.status_error = None;
+                        }
+                        this.load_sidebar(cx);
+                    }
+                    Err(error) => this.group_failed(error, cx),
+                }
             });
         });
         self._tasks.push(task);
+    }
+
+    fn close_add_bots(&mut self, cx: &mut Context<Self>) {
+        if let Some(group) = self.group.as_mut() {
+            group.add_open = false;
+            group.add_picked.clear();
+        }
+        cx.notify();
     }
 
     // ---- rendering ----
@@ -464,7 +486,7 @@ impl NoopApp {
             .child(crate::assets::party_avatar(self.sidebar.bot(&party.bot_id), &party.bot_id, &party.agent_id, 18., hex(t.text), hex(t.bg_panel)))
             .child(div().max_w(zpx(160.)).overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(gpui::FontWeight::MEDIUM).child(party.name.clone()))
             .children(party_badges(party, t))
-            .children(status.map(|s| div().text_size(zpx(11.)).text_color(hex(status_color)).child(s)));
+            .children(status.map(|s| div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().text_size(zpx(11.)).text_color(hex(status_color)).child(s)));
         if let Some(thread) = thread {
             let (p, bot, tokens) = (party.clone(), self.sidebar.bot(&party.bot_id).cloned(), t.clone());
             let memory = self.memory.bot_entries.get(&party.bot_id).cloned().unwrap_or_default();
@@ -480,8 +502,15 @@ impl NoopApp {
             let party = party.clone();
             Button::new(SharedString::from(format!("party-stop-{}", party.name)))
                 .ghost()
-                .xsmall()
+                .icon_xs()
+                .size(zpx(16.))
+                .text_color(hex(t.muted))
+                .hover({
+                    let fg = hex(t.text);
+                    move |s| s.text_color(fg)
+                })
                 .icon(icon("square"))
+                .icon_size(10.)
                 .tooltip(format!("Stop {}", party.name))
                 .on_click(cx.listener(move |this, _, _, cx| this.confirm_stop_party(&party, cx)))
         });
@@ -498,7 +527,7 @@ impl NoopApp {
             .py_0p5()
             .pl_0p5()
             .pr_1p5()
-            .text_xs()
+            .t_xs()
             .child(name)
             .children(stop)
             .into_any_element()
@@ -510,7 +539,7 @@ impl NoopApp {
         }
         let leader_bot = self.sidebar.chat(&team.leader_thread_id).map(|c| c.bot_id.clone()).filter(|b| !b.is_empty())?;
         let group = self.group.as_ref()?;
-        let button = Button::new("group-add-bots").outline().small().icon(icon("user-plus")).label("Add bots").on_click(cx.listener(
+        let button = Button::new("group-add-bots").outline().xs().icon(icon("user-plus")).label("Add bots").on_click(cx.listener(
             |this, _, _, cx| {
                 if let Some(group) = this.group.as_mut() {
                     group.add_open = !group.add_open;
@@ -522,24 +551,34 @@ impl NoopApp {
         let mut column = div().relative().child(button);
         if group.add_open {
             let bots = group_model::addable_bots(&self.sidebar.bots, parties, Some(&leader_bot));
+            // `DropdownMenuContent align="end" className="w-60"`: rounded-[10px] p-1, outside click and Esc close.
             let mut menu = div()
+                .id("group-add-bots-menu")
+                .occlude()
                 .absolute()
-                .top(zpx(30.))
+                .top(zpx(28.))
                 .right_0()
-                .w(zpx(260.))
+                .w(zpx(240.))
                 .p_1()
                 .rounded(zpx(theme::RADIUS_LG))
                 .border_1()
                 .border_color(hex(t.line))
                 .bg(hex(t.bg_raised))
-                .shadow_lg()
+                .shadow(theme::shadow_lg())
                 .flex()
                 .flex_col()
-                .text_xs()
-                .child(div().px_2().py_1().font_weight(gpui::FontWeight::SEMIBOLD).text_color(hex(t.muted)).child("Add bots to this chat"));
-            let mut list = div().id("group-add-bots-list").max_h(zpx(240.)).overflow_y_scroll().flex().flex_col();
+                .t_sm()
+                .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_add_bots(cx)))
+                .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                    if event.keystroke.key == "escape" {
+                        cx.stop_propagation();
+                        this.close_add_bots(cx);
+                    }
+                }))
+                .child(div().px_2().py_1p5().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child("Add bots to this chat"));
+            let mut list = div().flex().flex_col();
             if bots.is_empty() {
-                list = list.child(div().px_2().py_1().text_color(hex(t.muted)).child("No other bots"));
+                list = list.child(div().px_2().py_1p5().opacity(0.5).child("No other bots"));
             }
             for bot in &bots {
                 let picked = group.add_picked.contains(&bot.bot_id);
@@ -547,18 +586,26 @@ impl NoopApp {
                 list = list.child(
                     div()
                         .id(SharedString::from(format!("group-add-{}", bot.bot_id)))
+                        .relative()
                         .flex()
                         .flex_row()
                         .gap_2()
                         .items_center()
-                        .px_2()
-                        .py_1()
-                        .rounded(zpx(theme::RADIUS))
+                        .py_1p5()
+                        .pl(zpx(32.))
+                        .pr_2()
+                        .rounded(zpx(theme::RADIUS_MD))
                         .cursor_pointer()
                         .hover(|s| s.bg(hex(t.bg_hover)))
-                        .child(icon(if picked { "square-check" } else { "square" }).size(zpx(13.)))
-                        .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(bot.name.clone()))
-                        .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(bot.harness.clone().unwrap_or_default()))
+                        .when(picked, |d| {
+                            d.child(div().absolute().left_2().size(zpx(14.)).flex().items_center().justify_center().child(icon("check").size(zpx(16.))))
+                        })
+                        .child(crate::assets::bot_record_avatar(bot, 16., hex(t.text), hex(t.bg_panel)))
+                        .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(gpui::FontWeight::MEDIUM).child(match bot.emoji.as_deref().filter(|e| !e.is_empty()) {
+                            Some(emoji) => format!("{emoji} {}", bot.name),
+                            None => bot.name.clone(),
+                        }))
+                        .child(div().ml_auto().flex_none().text_size(zpx(11.)).text_color(hex(t.muted)).child(bot.harness.clone().unwrap_or_default()))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(group) = this.group.as_mut() {
                                 if let Some(ix) = group.add_picked.iter().position(|b| *b == id) {
@@ -571,21 +618,18 @@ impl NoopApp {
                         })),
                 );
             }
-            menu = menu.child(list);
-            if !bots.is_empty() {
-                let n = group.add_picked.len();
-                menu = menu.child(div().h(px(1.)).my_1().bg(hex(t.line_soft))).child(
-                    div().px_1().pb_1().child(
-                        Button::new("group-add-confirm")
-                            .primary()
-                            .small()
-                            .w_full()
-                            .label(if n <= 1 { "Add bot".to_string() } else { format!("Add {n} bots") })
-                            .disabled(n == 0)
-                            .on_click(cx.listener(|this, _, _, cx| this.add_bots(cx))),
-                    ),
-                );
-            }
+            let n = group.add_picked.len();
+            let disabled = n == 0 || group.adding;
+            menu = menu.child(list).child(div().h(px(1.)).mx(zpx(-4.)).my_1().bg(hex(t.line))).child(
+                div()
+                    .id("group-add-confirm")
+                    .px_2()
+                    .py_1p5()
+                    .rounded(zpx(theme::RADIUS_MD))
+                    .child(if n > 1 { format!("Add {n} bots") } else { "Add bot".to_string() })
+                    .when(disabled, |d| d.opacity(0.5))
+                    .when(!disabled, |d| d.cursor_pointer().hover(|s| s.bg(hex(t.bg_hover))).on_click(cx.listener(|this, _, _, cx| this.add_bots(cx)))),
+            );
             column = column.child(menu);
         }
         Some(column.into_any_element())
@@ -596,7 +640,7 @@ impl NoopApp {
         let (text, _) = self.group_text(cx);
         let mut column = div().flex().flex_col().gap_1p5();
         if let Some(error) = &group.post_error {
-            column = column.child(error_box(error, t));
+            column = column.child(crate::controls::alert(true, None, error.clone(), cx));
         }
         if let Some((_, candidates)) = self.mention_list(cx) {
             let pickable = Self::pickable_count(&candidates);
@@ -606,11 +650,11 @@ impl NoopApp {
                 .max_h(zpx(192.))
                 .overflow_y_scroll()
                 .p_1()
-                .rounded(zpx(12.))
+                .rounded(zpx(theme::RADIUS_XL))
                 .border_1()
                 .border_color(hex(t.line))
                 .bg(hex(t.bg_raised))
-                .shadow_lg()
+                .shadow(theme::shadow_lg())
                 .flex()
                 .flex_col();
             for (ix, party) in candidates.iter().enumerate() {
@@ -626,14 +670,15 @@ impl NoopApp {
                         .items_center()
                         .px_2()
                         .py_1()
-                        .rounded(zpx(8.))
-                        .text_xs()
-                        .when(!available, |d| d.opacity(0.6))
-                        .when(available && ix == active, |d| d.bg(hex(t.bg_hover)))
+                        .rounded(zpx(theme::RADIUS_LG))
+                        .t_xs()
+                        .when(!available, |d| d.opacity(0.6).cursor_not_allowed())
+                        .when(available && ix == active, |d| d.bg(hex(t.bg_hover)).text_color(hex(t.text)))
+                        .when(available && ix != active, |d| d.hover(|s| s.bg(hex(t.bg_hover).opacity(0.6))))
                         .when(available, |d| {
                             d.cursor_pointer().on_click(cx.listener(move |this, _, window, cx| this.pick_mention(name.clone(), window, cx)))
                         })
-                        .child(crate::assets::party_avatar(self.sidebar.bot(&party.bot_id), &party.bot_id, &party.agent_id, 13., hex(t.text), hex(t.bg_panel)))
+                        .child(crate::assets::harness_mark(&party.agent_id, 13., hex(t.text), hex(t.bg_panel)))
                         .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(gpui::FontWeight::MEDIUM).child(party.name.clone()))
                         .children(party_badges(party, t))
                         .children(unavailable.as_ref().map(|reason| {
@@ -654,8 +699,9 @@ impl NoopApp {
                         })),
                 );
             }
-            column = column.child(menu);
+            column = column.child(menu.scrollbars());
         }
+        let focused = gpui::Focusable::focus_handle(group.composer.read(cx), cx).is_focused(window);
         let mut field = div()
             .flex()
             .flex_row()
@@ -664,12 +710,25 @@ impl NoopApp {
             .items_center()
             .px_2()
             .py_1p5()
-            .rounded(zpx(theme::RADIUS))
+            .rounded(zpx(theme::RADIUS_MD))
             .border_1()
-            .border_color(hex(t.line));
+            .border_color(if focused { crate::composer_view::composer_focus(cx) } else { hex(t.line) })
+            .bg(hex(t.bg_field))
+            .shadow(theme::shadow_2xs());
         for name in &group.mentions {
+            // `Badge variant="secondary" className="rounded-sm px-1.5 py-0 text-[11px] font-medium"`.
             field = field.child(
-                div().px_1p5().rounded_sm().bg(hex(t.bg_panel)).text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).child(format!("@{name}")),
+                div()
+                    .flex_none()
+                    .px_1p5()
+                    .rounded(zpx(theme::RADIUS_SM))
+                    .border_1()
+                    .border_color(hex(t.line_soft))
+                    .bg(hex(t.bg_hover))
+                    .text_color(hex(t.text))
+                    .text_size(zpx(11.))
+                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .child(format!("@{name}")),
             );
         }
         field = field.child(
@@ -682,9 +741,8 @@ impl NoopApp {
                 .capture_action(cx.listener(|this, _: &MoveDown, _, cx| this.on_group_arrow(false, cx)))
                 .capture_action(cx.listener(|this, _: &IndentInline, window, cx| this.on_group_tab(window, cx)))
                 .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| this.on_group_key_down(event, cx)))
-                .child(Textarea::new(&group.composer).h(zpx(52.)).appearance(false)),
+                .child(Textarea::new(&group.composer).appearance(false).t_xs().line_height(zpx(16.))),
         );
-        let _ = window;
         column = column.child(field).child(
             div()
                 .flex()
@@ -695,8 +753,7 @@ impl NoopApp {
                 .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().text_size(zpx(11.)).text_color(hex(t.muted)).child(group_model::handlers_hint(&group.mentions)))
                 .child(
                     Button::new("team-send")
-                        .primary()
-                        .xsmall()
+                        .xs()
                         .label("Send")
                         .disabled(text.trim().is_empty() || group.sending)
                         .on_click(cx.listener(|this, _, window, cx| this.post_to_team(window, cx))),
@@ -725,11 +782,16 @@ impl NoopApp {
         let mut cluster = div().flex().flex_row().flex_none().items_center();
         for (ix, party) in parties.iter().take(3).enumerate() {
             cluster = cluster.child(
-                div().when(ix > 0, |d| d.ml(zpx(-8.))).rounded(zpx(24. * 0.3 + 2.)).border_2().border_color(hex(t.bg_canvas)).child(crate::assets::party_avatar(self.sidebar.bot(&party.bot_id), &party.bot_id, &party.agent_id, 24., hex(t.text), hex(t.bg_panel))),
+                // `ring-2 ring-background`: a ring drawn outside the avatar, so it takes no layout space.
+                div()
+                    .relative()
+                    .when(ix > 0, |d| d.ml(zpx(-8.)))
+                    .child(div().absolute().top(zpx(-2.)).left(zpx(-2.)).size(zpx(28.)).rounded(zpx(28. * 0.3)).bg(hex(t.bg_canvas)))
+                    .child(crate::assets::party_avatar(self.sidebar.bot(&party.bot_id), &party.bot_id, &party.agent_id, 24., hex(t.text), hex(t.bg_panel))),
             );
         }
         if parties.len() > 3 {
-            cluster = cluster.child(div().ml(zpx(-4.)).px_1().rounded_full().bg(hex(t.bg_panel)).text_size(zpx(10.)).text_color(hex(t.muted)).child(format!("+{}", parties.len() - 3)));
+            cluster = cluster.child(div().ml(zpx(-4.)).px_1().rounded_full().bg(hex(t.bg_panel)).text_size(zpx(10.)).font_weight(gpui::FontWeight::MEDIUM).font_features(theme::tabular_nums()).text_color(hex(t.muted)).child(format!("+{}", parties.len() - 3)));
         }
         let mut roster = div().flex().flex_row().flex_wrap().gap_1p5();
         for party in &parties {
@@ -755,35 +817,33 @@ impl NoopApp {
                     .min_w_0()
                     .on_mouse_down(gpui::MouseButton::Left, crate::sidebar_view::titlebar_mouse_down)
                     .child(cluster)
-                    .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(title))
+                    .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().t_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(title))
                     .children(self.render_add_bots(&team, &parties, &t, cx)),
             )
             .child(roster)
             .when(team.loop_held, |d| d.child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child("Member-to-member messages are paused until the leader acts.")))
-            .children(status_error.map(|e| error_box(&e, &t)));
+            .children(status_error.map(|e| crate::controls::alert(true, None, e, cx)));
 
         // Messages.
         let last_sequence = rows.last().map(|r| r.message.sequence);
-        let (scroll, at_bottom, changed) = match self.group.as_ref() {
+        let scroll = match self.group.as_mut() {
             Some(g) => {
-                let max = g.scroll.max_offset().y;
-                let offset = -g.scroll.offset().y;
-                (g.scroll.clone(), max - offset < zpx(48.), g.last_sequence != last_sequence)
-            }
-            None => (ScrollHandle::new(), true, false),
-        };
-        if changed {
-            let first = self.group.as_ref().is_some_and(|g| g.last_sequence.is_none());
-            if let Some(g) = self.group.as_mut() {
+                let gap = g.scroll.max_offset().y + g.scroll.offset().y;
+                // Back at the bottom, or a new message while within 48px of it.
+                if gap < px(1.) || (g.last_sequence != last_sequence && gap < zpx(48.)) {
+                    g.follow = true;
+                }
                 g.last_sequence = last_sequence;
+                if g.follow {
+                    g.scroll.scroll_to_bottom();
+                }
+                g.scroll.clone()
             }
-            if first || at_bottom {
-                scroll.scroll_to_bottom();
-            }
-        }
-        let mut list = div().w_full().max_w(zpx(720.)).mx_auto().px(zpx(21.)).py_6().flex().flex_col();
-        for row in &rows {
-            list = list.child(self.render_group_message(row, &parties, &t, cx));
+            None => ScrollHandle::new(),
+        };
+        let mut list = div().w_full().max_w(zpx(768.)).mx_auto().px(zpx(24.)).py_6().flex().flex_col();
+        for (ix, row) in rows.iter().enumerate() {
+            list = list.child(self.render_group_message(row, ix == 0, &parties, &t, cx));
         }
         let messages = div()
             .id("group-message-list")
@@ -791,8 +851,15 @@ impl NoopApp {
             .min_h_0()
             .overflow_y_scroll()
             .track_scroll(&scroll)
+            .on_scroll(cx.listener(|this, event: &gpui::ScrollEvent, window, _| {
+                if event.delta.pixel_delta(window.line_height()).y > px(0.) {
+                    if let Some(g) = this.group.as_mut() {
+                        g.follow = false;
+                    }
+                }
+            }))
             .when(rows.is_empty(), |d| {
-                d.child(div().py_10().text_center().text_sm().text_color(hex(t.muted)).child("No messages yet. Post below to start the team."))
+                d.child(div().py_10().text_center().t_sm().text_color(hex(t.muted)).child("No messages yet. Post below to start the team."))
             })
             .child(list);
 
@@ -800,7 +867,7 @@ impl NoopApp {
         let working: Vec<&Party> = parties.iter().filter(|p| p.status == "working").collect();
         let live = (!working.is_empty()).then(|| {
             let activity = self.group.as_ref().map(|g| g.live_activity.clone()).unwrap_or_default();
-            let mut ul = div().w_full().max_w(zpx(720.)).mx_auto().px(zpx(21.)).pb_2().flex().flex_col().gap_1().flex_none();
+            let mut ul = div().w_full().max_w(zpx(752.)).mx_auto().px(zpx(16.)).pb_2().flex().flex_col().gap_1().flex_none();
             for party in working {
                 let what = party.thread_id.as_ref().and_then(|id| activity.get(id)).cloned().unwrap_or_else(|| "Working".into());
                 ul = ul.child(
@@ -812,7 +879,11 @@ impl NoopApp {
                         .min_w_0()
                         .text_size(zpx(11.))
                         .text_color(hex(t.muted))
-                        .child(crate::assets::party_avatar(self.sidebar.bot(&party.bot_id), &party.bot_id, &party.agent_id, 16., hex(t.text), hex(t.bg_panel)))
+                        .child({
+                            // `PartyAvatar running`.
+                            let motion = self.avatar_motion(format!("av-live-{}", party.name), true, false);
+                            crate::assets::party_avatar_motion(self.sidebar.bot(&party.bot_id), &party.bot_id, &party.agent_id, 16., hex(t.text), hex(t.bg_panel), &motion, cx.reduce_motion())
+                        })
                         .child(
                             div()
                                 .min_w_0()
@@ -842,15 +913,15 @@ impl NoopApp {
             .flex_col()
             .bg(hex(t.bg_canvas))
             .child(header)
-            .child(messages)
+            .child(messages.scrollbars_tracked(&scroll))
             .children(live)
             .children(footer.map(|f| {
-                div().flex_none().border_t_1().border_color(hex(t.line_soft)).py_3().child(div().w_full().max_w(zpx(720.)).mx_auto().px(zpx(21.)).child(f))
+                div().flex_none().border_t_1().border_color(hex(t.line_soft)).py_3().child(div().w_full().max_w(zpx(752.)).mx_auto().px(zpx(16.)).child(f))
             }))
             .into_any_element()
     }
 
-    fn render_group_message(&mut self, row: &group_model::GroupRow, parties: &[Party], t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+    fn render_group_message(&mut self, row: &group_model::GroupRow, first: bool, parties: &[Party], t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let message = &row.message;
         let body = self.group_markdown(&message.message_id, &message.body, cx);
         let body = body.map(|state| TextView::new(&state).selectable(true).into_any_element()).unwrap_or_else(|| div().child(message.body.clone()).into_any_element());
@@ -866,13 +937,23 @@ impl NoopApp {
                     .gap_1()
                     .items_center()
                     .min_w_0()
-                    .text_xs()
+                    .t_xs()
                     .text_color(hex(t.muted))
                     .child(icon("chevron-right").size(zpx(14.)))
                     .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(row.targets.join(", "))),
             );
         }
-        meta = meta.child(div().flex_none().text_size(zpx(11.)).text_color(hex(t.muted)).child(format_time(&message.created_at)));
+        let iso = message.created_at.clone();
+        meta = meta.child(
+            div()
+                .id(SharedString::from(format!("group-time-{}", message.message_id)))
+                .flex_none()
+                .text_size(zpx(11.))
+                .text_color(hex(t.muted))
+                .font_features(theme::tabular_nums())
+                .tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(iso.clone()).build(window, cx))
+                .child(format_time(&message.created_at)),
+        );
         let pending = row.pending.clone().map(|p| div().mt_1().text_size(zpx(11.)).text_color(hex(t.muted)).child(p));
         if row.from_user {
             return div()
@@ -880,11 +961,11 @@ impl NoopApp {
                 .flex_col()
                 .items_end()
                 .min_w_0()
-                .mt(zpx(if row.continued { 4. } else { 16. }))
+                .mt(zpx(if row.continued { 4. } else if first { 0. } else { 16. }))
                 .when(!row.continued, |d| {
-                    d.child(div().mb_1().flex().flex_row().gap_2().items_center().child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child("You")).child(meta))
+                    d.child(div().mb_1().flex().flex_row().gap_2().items_center().child(div().t_sm().font_weight(gpui::FontWeight::SEMIBOLD).child("You")).child(meta))
                 })
-                .child(div().max_w(gpui::relative(0.85)).min_w_0().rounded(zpx(16.)).rounded_tr(zpx(2.)).bg(hex(t.bg_panel)).px(zpx(14.)).py_2().text_sm().child(body))
+                .child(div().max_w(gpui::relative(0.7)).min_w_0().rounded(zpx(16.)).rounded_tr(zpx(theme::RADIUS_SM)).bg(hex(t.bg_panel)).px(zpx(14.)).py_2().t_sm().child(body))
                 .children(pending)
                 .into_any_element();
         }
@@ -892,7 +973,7 @@ impl NoopApp {
         let assignment = group_model::kind_of(message) == "assignment";
         div()
             .min_w_0()
-            .mt(zpx(if row.continued { 4. } else { 20. }))
+            .mt(zpx(if row.continued { 4. } else if first { 0. } else { 20. }))
             .when(!row.continued, |d| {
                 d.child(
                     div()
@@ -903,7 +984,7 @@ impl NoopApp {
                         .items_center()
                         .min_w_0()
                         .children(party.map(|p| crate::assets::party_avatar(self.sidebar.bot(&p.bot_id), &p.bot_id, &p.agent_id, 28., hex(t.text), hex(t.bg_panel))))
-                        .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(row.sender.clone()))
+                        .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().t_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(row.sender.clone()))
                         .when(message.from == "leader", |d| d.child(badge("leader", false, t)))
                         .child(meta),
                 )
@@ -911,8 +992,8 @@ impl NoopApp {
             .child(
                 div()
                     .min_w_0()
-                    .text_sm()
-                    .when(assignment, |d| d.mt_1().rounded(zpx(6.)).border_1().border_color(hex(t.line_soft)).bg(hex(t.bg_panel).opacity(0.4)).px_3().py_2().text_color(hex(t.muted)))
+                    .t_sm()
+                    .when(assignment, |d| d.mt_1().rounded(zpx(theme::RADIUS_MD)).border_1().border_color(hex(t.line_soft)).bg(hex(t.bg_panel).opacity(0.4)).px_3().py_2().text_color(hex(t.muted)))
                     .child(body),
             )
             .children(pending)
@@ -934,7 +1015,7 @@ impl NoopApp {
         Some(
             Button::new("conversation-crew-pill")
                 .outline()
-                .small()
+                .sm()
                 .icon(icon("workflow"))
                 .label(format!("{n} member{}", if n == 1 { "" } else { "s" }))
                 .on_click(cx.listener(move |this, _, window, cx| this.open_group(team_id.clone(), window, cx)))
@@ -955,20 +1036,19 @@ fn party_badges(party: &Party, t: &Tokens) -> Vec<AnyElement> {
     out
 }
 
+/// `Badge variant="secondary|outline" className="rounded-sm px-1 py-0 text-[10px] font-normal"`.
 fn badge(label: &str, outline: bool, t: &Tokens) -> AnyElement {
     div()
         .flex_none()
         .px_1()
-        .rounded_sm()
+        .rounded(zpx(theme::RADIUS_SM))
+        .border_1()
         .text_size(zpx(10.))
-        .when(outline, |d| d.border_1().border_color(hex(t.line)).text_color(hex(t.muted)))
-        .when(!outline, |d| d.bg(hex(t.bg_panel)).text_color(hex(t.text)))
+        .whitespace_nowrap()
+        .when(outline, |d| d.border_color(hex(t.line)).bg(hex(t.bg_raised)).text_color(hex(t.muted)))
+        .when(!outline, |d| d.border_color(hex(t.line_soft)).bg(hex(t.bg_hover)).text_color(hex(t.text)))
         .child(label.to_string())
         .into_any_element()
-}
-
-fn error_box(error: &str, t: &Tokens) -> AnyElement {
-    div().px_3().py_2().rounded(zpx(theme::RADIUS)).bg(hexa(t.danger_soft)).text_xs().text_color(hex(t.danger)).child(error.to_string()).into_any_element()
 }
 
 /// `PartyProfile` (the hover card on a member's name), without the memory lines.
@@ -976,19 +1056,30 @@ fn party_profile(party: &Party, bot: Option<&noop_client::protocol::Bot>, memory
     let charter = bot.map(|b| b.charter.trim().to_string()).filter(|c| !c.is_empty());
     let mut caps = div().flex().flex_row().flex_wrap().gap_1();
     for cap in bot.map(|b| b.capabilities.clone()).unwrap_or_default() {
-        caps = caps.child(badge(&cap, false, t));
+        caps = caps.child(
+            div()
+                .flex_none()
+                .px_1p5()
+                .rounded(zpx(theme::RADIUS_SM))
+                .border_1()
+                .border_color(hex(t.line_soft))
+                .bg(hex(t.bg_hover))
+                .text_color(hex(t.text))
+                .text_size(zpx(10.))
+                .child(cap),
+        );
     }
     div()
         .w(zpx(288.))
-        .text_xs()
+        .t_xs()
         .flex()
         .flex_col()
         .gap_1()
         .child(div().flex().flex_row().gap_1p5().items_center().child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(party.name.clone())).children(party_badges(party, t)))
-        .children(charter.map(|c| div().text_size(zpx(11.)).line_clamp(3).child(c)))
+        .children(charter.map(|c| div().text_size(zpx(11.)).line_clamp(3).text_ellipsis().child(c)))
         .child(caps)
         .children(crate::memory_view::party_memory(memory, t))
-        .children(party.last_error.clone().filter(|e| !e.is_empty()).map(|e| div().text_size(zpx(11.)).line_clamp(3).text_color(hex(t.danger)).child(e)))
+        .children(party.last_error.clone().filter(|e| !e.is_empty()).map(|e| div().text_size(zpx(11.)).line_clamp(3).text_ellipsis().text_color(hex(t.danger)).child(e)))
         .into_any_element()
 }
 
@@ -1041,19 +1132,25 @@ impl NoopApp {
             .mx_2()
             .max_h(zpx(240.))
             .overflow_y_scroll()
-            .rounded_t(zpx(12.))
+            .rounded_t(zpx(theme::RADIUS_XL))
             .border_1()
             .border_b_0()
-            .border_color(hex(t.line))
+            .border_color(hex(t.line_composer))
             .bg(hex(t.bg_panel).opacity(0.7))
             .px_2p5()
             .py_1()
             .flex()
             .flex_col();
+        // `divide-y divide-border-subtle`: a line above every row but the first.
+        let mut rows = 0usize;
+        let divided = |d: gpui::Div, rows: &mut usize| {
+            *rows += 1;
+            d.when(*rows > 1, |d| d.border_t_1().border_color(hex(t.line_soft)))
+        };
         if let Some(error) = &notices.error {
             list = list.child(
-                div().flex().flex_row().gap_2().items_center().py_1p5().text_xs().text_color(hex(t.danger)).child(div().flex_1().min_w_0().child(error.clone())).child(
-                    Button::new("team-pending-dismiss").ghost().xsmall().icon(icon("close")).on_click(cx.listener(|this, _, _, cx| {
+                divided(div(), &mut rows).flex().flex_row().gap_2().items_center().py_1p5().t_xs().text_color(hex(t.danger)).child(div().flex_1().min_w_0().child(error.clone())).child(
+                    Button::new("team-pending-dismiss").ghost().icon_xs().size(zpx(22.)).rounded(zpx(theme::RADIUS_MD)).icon(icon("close")).icon_size(14.).on_click(cx.listener(|this, _, _, cx| {
                         this.team_notices.error = None;
                         cx.notify();
                     })),
@@ -1066,7 +1163,7 @@ impl NoopApp {
                     Some(ms) => format!("Held until the usage limit resets ({})", format_reset(ms)),
                     None => "Held until the usage limit resets".into(),
                 };
-                list = list.child(div().py_1p5().text_xs().text_color(hex(t.muted)).child(text));
+                list = list.child(divided(div(), &mut rows).py_1p5().t_xs().text_color(hex(t.muted)).child(text));
             }
         }
         let busy = notices.pending_id.is_some();
@@ -1085,16 +1182,30 @@ impl NoopApp {
                 .child(div().flex_none().text_color(hex(t.muted)).child(icon("inbox").size(zpx(14.))))
                 .child(div().flex_none().font_weight(gpui::FontWeight::MEDIUM).child(sender.clone()))
                 .child(div().flex_none().text_color(hex(t.muted)).child(group_model::kind_of(&message).to_string()))
-                .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().text_sm().child(first_line))
+                .child({
+                    let body = message.body.clone();
+                    div()
+                        .id(SharedString::from(format!("team-pending-text-{id}")))
+                        .flex_1()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .t_sm()
+                        .tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(body.clone()).build(window, cx))
+                        .child(first_line)
+                })
                 .child(div().flex_none().text_size(zpx(11.)).text_color(hex(t.muted)).child("Not delivered yet"));
             if long {
                 let id = id.clone();
                 row = row.child(
                     Button::new(SharedString::from(format!("team-pending-expand-{id}")))
                         .ghost()
-                        .xsmall()
+                        .icon_xs()
+                        .size(zpx(22.))
+                        .rounded(zpx(theme::RADIUS_MD))
                         .icon(icon(if expanded { "chevron-up" } else { "chevron-down" }))
-                        .tooltip(if expanded { "Show less" } else { "Show full message" })
+                        .icon_size(14.)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if !this.team_notices.expanded.remove(&id) {
                                 this.team_notices.expanded.insert(id.clone());
@@ -1109,7 +1220,13 @@ impl NoopApp {
                 row = row.child(
                     Button::new(SharedString::from(format!("team-pending-steer-{id}")))
                         .ghost()
-                        .xsmall()
+                        .xs()
+                        .t_xs()
+                        .px(zpx(6.))
+                        .gap_1()
+                        .rounded(zpx(theme::RADIUS_MD))
+                        .icon(icon("corner-down-right"))
+                        .icon_size(14.)
                         .label(if steering { "Steering…" } else { "Steer" })
                         .tooltip("Deliver this message into the running turn")
                         .disabled(busy)
@@ -1124,8 +1241,11 @@ impl NoopApp {
                 row = row.child(
                     Button::new(SharedString::from(format!("team-pending-delete-{id}")))
                         .ghost()
-                        .xsmall()
-                        .icon(icon("trash"))
+                        .icon_xs()
+                        .size(zpx(26.))
+                        .rounded(zpx(theme::RADIUS_MD))
+                        .icon(icon("trash-2"))
+                        .icon_size(14.)
                         .tooltip("Delete")
                         .disabled(busy)
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -1142,13 +1262,25 @@ impl NoopApp {
                         })),
                 );
             }
-            let mut item = div().py_1p5().text_xs().border_b_1().border_color(hex(t.line_soft)).child(row);
+            let mut item = divided(div(), &mut rows).py_1p5().t_xs().child(row);
             if expanded {
-                item = item.child(div().mt_1p5().pl(zpx(22.)).text_xs().child(message.body.clone()));
+                item = item.child(
+                    div()
+                        .id(SharedString::from(format!("team-pending-body-{id}")))
+                        .mt_1p5()
+                        .max_h(zpx(192.))
+                        .overflow_y_scroll()
+                        .pl(zpx(22.))
+                        .t_xs()
+                        .line_height(gpui::relative(1.625))
+                        .text_color(hex(t.text))
+                        .child(message.body.clone())
+                        .scrollbars(),
+                );
             }
             list = list.child(item);
         }
-        Some(list.into_any_element())
+        Some(list.scrollbars().into_any_element())
     }
 }
 
@@ -1274,18 +1406,21 @@ impl NoopApp {
             return None;
         }
         let t = theme::active(cx);
-        let label = |name: String| div().mx_4().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child(name);
-        let mut strip = div().id("member-requests").mx_2().mb_2().max_h(zpx(320.)).overflow_y_scroll().flex().flex_col();
+        let label = |name: String| div().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child(name);
+        // `mx-2 mb-2 max-h-80 space-y-2`; each card sits 4px under its member's name.
+        let mut strip = div().id("member-requests").mx_2().mb_2().max_h(zpx(320.)).overflow_y_scroll().flex().flex_col().gap_2();
         for approval in &approvals {
-            strip = strip.child(label(self.member_requests.member_name(&approval.thread_id))).child(self.render_approval(approval, cx));
+            let card = self.render_approval(approval, cx);
+            strip = strip.child(div().child(label(self.member_requests.member_name(&approval.thread_id))).child(div().mt_1().child(card)));
         }
         for request in &inputs {
-            strip = strip.child(label(self.member_requests.member_name(&request.thread_id))).child(self.render_user_input(request, window, cx));
+            let card = self.render_user_input(request, window, cx);
+            strip = strip.child(div().child(label(self.member_requests.member_name(&request.thread_id))).child(div().mt_1().child(card)));
         }
         if let Some(error) = &self.member_requests.error {
-            strip = strip.child(div().mx_4().text_xs().text_color(hex(t.danger)).child(error.clone()));
+            strip = strip.child(div().t_xs().text_color(hex(t.danger)).child(error.clone()));
         }
-        Some(strip.into_any_element())
+        Some(strip.scrollbars().into_any_element())
     }
 }
 

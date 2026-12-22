@@ -4,20 +4,20 @@
 //! hand off, refresh recap, close, reveal). The Browser tab is Electron's `<webview>`: it
 //! only offers "Open in classic UI".
 
+use crate::theme::TextSize as _;
 use crate::theme::zpx;
 use std::{cell::Cell, collections::{HashMap, HashSet}, rc::Rc};
 
 use gpui::{
+    Focusable as _,
     AnyElement, AppContext as _, Bounds, Context, DispatchPhase, Entity, Hsla, InteractiveElement as _, IntoElement,
     MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement as _, PathBuilder, Pixels, Point, ScrollEvent,
     SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Window, canvas, div, fill, point,
     prelude::FluentBuilder as _, px, size,
 };
 use gpui_component::{
-    Disableable as _, Sizable as _,
-    button::{Button, ButtonVariants as _},
     input::{Input, InputEvent, InputState},
-    menu::{DropdownMenu as _, PopupMenuItem},
+    menu::DropdownMenu as _,
     tooltip::Tooltip,
 };
 use serde_json::json;
@@ -25,6 +25,7 @@ use serde_json::json;
 use crate::{
     MONO_FONT, NoopApp,
     assets::{harness_mark, icon},
+    controls::{Button, TsInput as _},
     canvas_model::{self, EdgeKind, Kind, Layout, Node, Positioned, Status, Transform},
     chat::Prefs,
     notice_model::KeyValueStorage as _,
@@ -84,6 +85,8 @@ pub struct RightUi {
     /// `computeCanvasForestLayout` of the scoped and filtered nodes, and what it was built for.
     pub layout: Rc<Layout>,
     layout_for: Option<(bool, Option<String>, String)>,
+    /// The conversation card under the pointer (`group-hover/node` swaps its status for actions).
+    hovered_node: Option<String>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -133,6 +136,7 @@ impl RightUi {
             tree_dirty: true,
             layout: Rc::default(),
             layout_for: None,
+            hovered_node: None,
             _subscriptions: vec![on_filter],
         }
     }
@@ -198,7 +202,7 @@ impl NoopApp {
     }
 
     /// `rightSidebarVisible`.
-    fn right_visible(&self) -> bool {
+    pub(crate) fn right_visible(&self) -> bool {
         self.caps().canvas && self.sidebar_ui.page == Page::Chat && self.right_ui.open
     }
 
@@ -208,12 +212,7 @@ impl NoopApp {
         let width = self.right_ui.draft.unwrap_or(self.right_ui.width);
         let left = self.right_ui.left_draft.unwrap_or(self.right_ui.left_width);
         let viewport = css_width(window);
-        let mut layout = resize::resolve_desktop_sidebar_layout(left, width, self.right_visible(), viewport);
-        // `RightSidebar`'s `clampSidebarWidth`: at most `max(260, min(920, innerWidth - 580))`.
-        let max = resize::MIN_RIGHT_SIDEBAR_WIDTH.max(resize::MAX_RIGHT_SIDEBAR_WIDTH.min(viewport - 580.));
-        layout.right_width = layout.right_width.min(max);
-        layout.right_max_width = layout.right_max_width.min(max);
-        layout
+        resize::resolve_desktop_sidebar_layout(left, width, self.right_visible(), viewport)
     }
 
     /// `sidebar_layout_css` in window points.
@@ -285,6 +284,20 @@ impl NoopApp {
             self.right_ui.transform = Transform { x: origin.x + f32::from(d.x) as f64 / z, y: origin.y + f32::from(d.y) as f64 / z, ..origin };
             cx.notify();
         }
+    }
+
+    /// `onSelectProject` for a local project: `project.select` unless it is already the active one.
+    fn select_canvas_project(&mut self, project_id: String, cx: &mut Context<Self>) {
+        if !self.caps().desktop_workspace || self.desktop_project.active.as_deref() == Some(project_id.as_str()) {
+            return;
+        }
+        let host = self.host.clone();
+        let task = cx.spawn(async move |this, cx| {
+            if let Ok(status) = host.desktop_invoke("desktop:select-workspace", vec![json!(project_id)]).await {
+                let _ = this.update(cx, |this, cx| this.apply_workspace_status(&status, cx));
+            }
+        });
+        self._tasks.push(task);
     }
 
     /// `stopResize`: stores the width when it changed.
@@ -526,8 +539,9 @@ impl NoopApp {
         (self.caps().canvas && !self.right_ui.open).then(|| {
             Button::new("open-right-sidebar")
                 .ghost()
-                .small()
-                .icon(icon("panel-right-open").size(zpx(16.)))
+                .icon_sm()
+                .icon(icon("panel-right-open"))
+                .icon_size(16.)
                 .tooltip("Open right sidebar")
                 .on_click(cx.listener(|this, _, _, cx| this.set_right_open(true, cx)))
                 .into_any_element()
@@ -536,6 +550,11 @@ impl NoopApp {
 
     /// The right sidebar, on the chat page while open (`rightSidebarVisible`).
     pub(crate) fn render_right_sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        self.sync_browser_dock(window, cx);
+        // `window.addEventListener('blur', stopResize)`.
+        if (self.right_ui.resize.is_some() || self.right_ui.left_resize.is_some()) && !window.is_window_active() {
+            self.drag_end(cx);
+        }
         let visible =self.caps().canvas && self.sidebar_ui.page == Page::Chat && self.right_ui.open;
         if !visible || self.right_ui.tab != Tab::Canvas {
             self.right_ui.mounted = false;
@@ -553,6 +572,7 @@ impl NoopApp {
         let width = layout.right_width;
         let is_wide = width >= resize::WIDE_FROM;
         let running = self.sidebar.chats.iter().filter(|c| c.state == "active" || c.open_turn).count();
+        let (muted, fg) = (hex(t.muted), hex(t.text));
         let tab_button = |id: &'static str, tab: Tab, label: &'static str, icon_name: &'static str, icon_only: bool, badge: Option<String>, cx: &mut Context<Self>| {
             let active = self.right_ui.tab == tab;
             div()
@@ -564,7 +584,7 @@ impl NoopApp {
                 .items_center()
                 .gap_1p5()
                 .px_2p5()
-                .text_xs()
+                .t_xs()
                 .font_weight(gpui::FontWeight::MEDIUM)
                 .cursor_pointer()
                 .text_color(if active { hex(t.text) } else { hex(t.muted).opacity(0.75) })
@@ -600,8 +620,10 @@ impl NoopApp {
                     .child(
                         Button::new("right-sidebar-wide")
                             .ghost()
-                            .xsmall()
-                            .icon(icon(if is_wide { "columns-2" } else { "maximize-2" }).size(zpx(14.)))
+                            .icon_xs()
+                            .text_color(muted)
+                            .hover(move |s| s.text_color(fg))
+                            .icon(icon(if is_wide { "columns-2" } else { "maximize-2" }))
                             .tooltip(if is_wide { "Compact width" } else { "Wide Canvas view" })
                             .on_click(cx.listener(move |this, _, window, cx| {
                                 let next = resize::toggle_wide_width(width, css_width(window));
@@ -611,8 +633,11 @@ impl NoopApp {
                     .child(
                         Button::new("right-sidebar-close")
                             .ghost()
-                            .xsmall()
-                            .icon(icon("panel-right-close").size(zpx(16.)))
+                            .icon_xs()
+                            .text_color(muted)
+                            .hover(move |s| s.text_color(fg))
+                            .icon(icon("panel-right-close"))
+                            .icon_size(16.)
                             .tooltip("Close sidebar")
                             .on_click(cx.listener(|this, _, _, cx| this.set_right_open(false, cx))),
                     ),
@@ -622,9 +647,27 @@ impl NoopApp {
             Tab::Browser => self.render_browser_tab(&t, cx),
         };
         let resizing = self.right_ui.resize.is_some();
+        let handle_focus = window.use_keyed_state("right-sidebar-resize-focus", cx, |_, cx| cx.focus_handle()).read(cx).clone();
+        let focus_visible = handle_focus.is_focused(window) && window.last_input_was_keyboard();
+        let (min_width, max_width) = (resize::MIN_RIGHT_SIDEBAR_WIDTH, layout.right_max_width);
         let handle = div()
             .id("right-sidebar-resize-handle")
             .group(RESIZE_GROUP)
+            .track_focus(&handle_focus)
+            .tab_index(0)
+            // `handleKeyDown`: ←/→ 16px (Shift 32px), Home/End to the limits; the right sidebar grows leftward.
+            .on_key_down(cx.listener(move |this, e: &gpui::KeyDownEvent, _, cx| {
+                let step = if e.keystroke.modifiers.shift { resize::KEYBOARD_STEP_LARGE } else { resize::KEYBOARD_STEP };
+                let next = match e.keystroke.key.as_str() {
+                    "right" => resize::clamp_sidebar_width(width - step, min_width, max_width),
+                    "left" => resize::clamp_sidebar_width(width + step, min_width, max_width),
+                    "home" => min_width,
+                    "end" => max_width,
+                    _ => return,
+                };
+                cx.stop_propagation();
+                this.commit_right_width(next, cx);
+            }))
             .absolute()
             .top_0()
             .left(zpx(-3.5))
@@ -639,7 +682,8 @@ impl NoopApp {
                     .w(zpx(2.))
                     .h_full()
                     .when(resizing, |d| d.bg(hex(t.coral)))
-                    .when(!resizing, |d| d.group_hover(RESIZE_GROUP, |s| s.bg(hex(t.coral).opacity(0.6)))),
+                    .when(!resizing && focus_visible, |d| d.bg(hex(t.coral).opacity(0.8)))
+                    .when(!resizing && !focus_visible, |d| d.group_hover(RESIZE_GROUP, |s| s.bg(hex(t.coral).opacity(0.6)))),
             )
             .on_mouse_down(MouseButton::Left, cx.listener(|this, e: &gpui::MouseDownEvent, window, cx| {
                 cx.stop_propagation();
@@ -676,10 +720,15 @@ impl NoopApp {
             return None;
         }
         let app = cx.entity().downgrade();
+        let resizing = self.right_ui.resize.is_some() || self.right_ui.left_resize.is_some();
         Some(
             canvas(
                 |_, _, _| {},
                 move |_, _, window, _| {
+                    // `document.body.style.cursor = 'col-resize'` and the full-window overlay.
+                    if resizing {
+                        window.set_window_cursor_style(gpui::CursorStyle::ResizeLeftRight);
+                    }
                     let moved = app.clone();
                     window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
                         if phase == DispatchPhase::Bubble {
@@ -702,6 +751,10 @@ impl NoopApp {
 
     /// The Browser tab needs Electron's `<webview>`: classic UI only.
     fn render_browser_tab(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        // SPIKE: Electron's dock window covers this panel (`browser_dock.rs`).
+        if self.caps().desktop_browser_dock {
+            return div().flex_1().bg(hex(t.bg_sidebar)).into_any_element();
+        }
         div()
             .flex_1()
             .flex()
@@ -710,12 +763,12 @@ impl NoopApp {
             .justify_center()
             .gap_2()
             .p_4()
-            .text_xs()
+            .t_xs()
             .text_color(hex(t.muted))
             .child(
                 Button::new("browser-open-classic")
                     .outline()
-                    .small()
+                    .sm()
                     .icon(icon("external-link"))
                     .label("Open in classic UI")
                     .on_click(cx.listener(|this, _, _, cx| this.switch_to_classic(cx))),
@@ -768,7 +821,7 @@ impl NoopApp {
                 .rounded(zpx(2.))
                 .font_weight(gpui::FontWeight::MEDIUM)
                 .cursor_pointer()
-                .when(active, |d| d.bg(hex(t.bg_raised)).text_color(hex(t.text)).shadow_xs())
+                .when(active, |d| d.bg(hex(t.bg_raised)).text_color(hex(t.text)).shadow(theme::shadow_2xs()))
                 .when(!active, |d| d.text_color(hex(t.muted)).hover(|s| s.text_color(hex(t.text))))
                 .child(label)
                 .on_click(cx.listener(move |this, _, _, cx| this.set_canvas_scope(current, cx)))
@@ -776,14 +829,16 @@ impl NoopApp {
         let scope = div()
             .h(zpx(24.))
             .p_0p5()
-            .flex()
+            .grid()
+            .grid_cols(2)
             .gap_0p5()
-            .rounded(zpx(theme::RADIUS))
-            .bg(hex(t.bg_hover))
+            .rounded(zpx(theme::RADIUS_MD))
+            .bg(hex(t.bg_panel))
             .text_size(zpx(11.))
             .child(scope_tab("canvas-scope-all", format!("All ({bot_count})"), false, cx))
             .child(scope_tab("canvas-scope-current", "Current".into(), true, cx));
         let has_filter = !self.right_ui.filter_query.is_empty();
+        let filter_focused = self.right_ui.filter.read(cx).focus_handle(cx).is_focused(window);
         let header = div()
             .flex_none()
             .px_2p5()
@@ -816,6 +871,7 @@ impl NoopApp {
                                         .py_0p5()
                                         .text_size(zpx(10.))
                                         .font_weight(gpui::FontWeight::MEDIUM)
+                                        .font_features(theme::tabular_nums())
                                         .text_color(hex(t.coral_strong))
                                         .child(format!("{total_running} running")),
                                 )
@@ -824,8 +880,9 @@ impl NoopApp {
                                 d.child(
                                     Button::new("canvas-new-bot-button")
                                         .ghost()
-                                        .xsmall()
+                                        .icon_xs()
                                         .icon(icon("plus"))
+                                        .icon_size(14.)
                                         .tooltip("New bot")
                                         .on_click(cx.listener(|this, _, window, cx| {
                                             this.run_action(crate::sidebar_view::Action::NewBot(None), window, cx)
@@ -836,15 +893,25 @@ impl NoopApp {
             )
             .child(
                 Input::new(&self.right_ui.filter)
-                    .small()
-                    .prefix(div().text_color(hex(t.muted)).child(icon("list-filter")))
+                    .ts(cx)
+                    // gpui-component's input frame keeps a min height of its `Size`; cap it at `h-7`.
+                    .h(zpx(28.))
+                    .max_h(zpx(28.))
+                    .px_2()
+                    .gap_1p5()
+                    .shadow_none()
+                    .when(filter_focused, |i| i.border_color(hex(t.coral)))
+                    .prefix(div().text_color(hex(t.muted)).child(icon("list-filter").size(zpx(14.))))
                     .when(has_filter, |i| {
                         i.suffix(
-                            Button::new("canvas-filter-clear")
-                                .ghost()
-                                .xsmall()
-                                .icon(icon("close").size(zpx(12.)))
-                                .tooltip("Clear canvas filter")
+                            div()
+                                .id("canvas-filter-clear")
+                                .rounded(zpx(2.))
+                                .p(zpx(2.))
+                                .cursor_pointer()
+                                .text_color(hex(t.muted))
+                                .hover(|s| s.text_color(hex(t.text)))
+                                .child(icon("close").size(zpx(12.)))
                                 .on_click(cx.listener(|this, _, window, cx| this.clear_canvas_filter(window, cx))),
                         )
                     }),
@@ -944,10 +1011,10 @@ impl NoopApp {
             let p = &scaled;
             let card = if p.node.kind == Kind::GroupRoot {
                 let active = active_group.as_deref() == Some(p.node.group_id.as_str());
-                self.group_card(p, active, busy, &t, cx)
+                self.group_card(p, active, busy, &t, window, cx)
             } else {
                 let selected = p.node.thread_id.is_some() && p.node.thread_id == self.selected;
-                self.conversation_card(p, selected, busy, caps, &t, cx)
+                self.conversation_card(p, selected, busy, caps, &t, window, cx)
             };
             cards.push(
                 div()
@@ -967,18 +1034,18 @@ impl NoopApp {
             .items_center()
             .gap_0p5()
             .p_0p5()
-            .rounded(zpx(8.))
+            .rounded(zpx(theme::RADIUS_LG))
             .border_1()
             .border_color(hex(t.line))
             .bg(hex(t.bg_raised).opacity(0.95))
             .shadow_md()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(Button::new("canvas-zoom-out").ghost().xsmall().icon(icon("minus").size(zpx(12.))).tooltip("Zoom out").on_click(cx.listener(|this, _, _, cx| this.canvas_zoom(-0.14, cx))))
+            .child(Button::new("canvas-zoom-out").ghost().icon_xs().icon_size(12.).icon(icon("minus").size(zpx(12.))).tooltip("Zoom out").on_click(cx.listener(|this, _, _, cx| this.canvas_zoom(-0.14, cx))))
             .child(div().min_w(zpx(36.)).text_center().font_family(MONO_FONT).text_size(zpx(10.)).text_color(hex(t.muted)).child(format!("{pct}%")))
-            .child(Button::new("canvas-zoom-in").ghost().xsmall().icon(icon("plus").size(zpx(12.))).tooltip("Zoom in").on_click(cx.listener(|this, _, _, cx| this.canvas_zoom(0.14, cx))))
+            .child(Button::new("canvas-zoom-in").ghost().icon_xs().icon_size(12.).icon(icon("plus").size(zpx(12.))).tooltip("Zoom in").on_click(cx.listener(|this, _, _, cx| this.canvas_zoom(0.14, cx))))
             .child(div().mx_0p5().h(zpx(14.)).w(px(1.)).bg(hex(t.line)))
-            .child(Button::new("canvas-fit").ghost().xsmall().icon(icon("maximize-2").size(zpx(12.))).tooltip("Fit all trees").on_click(cx.listener(|this, _, _, cx| this.canvas_fit(cx))))
-            .child(Button::new("canvas-center").ghost().xsmall().icon(icon("crosshair").size(zpx(12.))).tooltip("Center active node").on_click(cx.listener(|this, _, _, cx| this.canvas_focus_selected(cx))));
+            .child(Button::new("canvas-fit").ghost().icon_xs().icon_size(12.).icon(icon("maximize-2").size(zpx(12.))).tooltip("Fit all trees").on_click(cx.listener(|this, _, _, cx| this.canvas_fit(cx))))
+            .child(Button::new("canvas-center").ghost().icon_xs().icon_size(12.).icon(icon("crosshair").size(zpx(12.))).tooltip("Center active node").on_click(cx.listener(|this, _, _, cx| this.canvas_focus_selected(cx))));
         // `@min-[17rem]`: the legend shows when the row is at least 272px wide.
         let row_width = view.map_or(0., |v| f32::from(v.size.width) / theme::ZOOM - 20.);
         let legend = (row_width >= 272.).then(|| {
@@ -989,7 +1056,7 @@ impl NoopApp {
                 .gap_0p5()
                 .overflow_hidden()
                 .whitespace_nowrap()
-                .rounded(zpx(8.))
+                .rounded(zpx(theme::RADIUS_LG))
                 .border_1()
                 .border_color(hex(t.line))
                 .bg(hex(t.bg_raised).opacity(0.95))
@@ -1063,7 +1130,7 @@ impl NoopApp {
     }
 
     /// `GroupRootCard`, drawn at the current zoom.
-    fn group_card(&self, p: &Positioned, active: bool, busy: bool, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+    fn group_card(&self, p: &Positioned, active: bool, busy: bool, t: &Tokens, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let s = p.width / canvas_model::NODE_WIDTH;
         let z = |v: f64| zpx((v * s) as f32);
         let node = p.node.clone();
@@ -1074,13 +1141,22 @@ impl NoopApp {
         };
         let reveal = self.caps().reveal_path.then(|| {
             let (app, node) = (cx.entity().downgrade(), node.clone());
+            let (line, fg) = (hex(t.line), hex(t.text));
             Button::new(SharedString::from(format!("canvas-group-menu-{}", node.id)))
                 .ghost()
-                .xsmall()
-                .icon(icon("ellipsis").size(z(12.)))
+                .icon_xs()
+                .size(z(20.))
+                .rounded(z(theme::RADIUS_MD as f64))
+                .border_1()
+                .border_color(hex(t.line_soft))
+                .bg(hex(t.bg_inset))
+                .text_color(hex(t.muted))
+                .hover(move |s| s.border_color(line).text_color(fg))
+                .icon(icon("ellipsis"))
+                .icon_size((12. * s) as f32)
                 .dropdown_menu(move |menu, _, _| {
                     let (app, node) = (app.clone(), node.clone());
-                    menu.item(PopupMenuItem::new("Reveal in Finder").icon(icon("external-link")).on_click(move |_, _, cx| {
+                    menu.item(crate::controls::menu_item("Reveal in Finder").icon(icon("external-link")).on_click(move |_, _, cx| {
                         let _ = app.update(cx, |this, cx| this.reveal_group(&node, cx));
                     }))
                 })
@@ -1096,13 +1172,13 @@ impl NoopApp {
                     .items_center()
                     .gap(z(2.))
                     .px(z(6.))
-                    .rounded(z(6.))
+                    .rounded(z(theme::RADIUS_MD as f64))
                     .border_1()
                     .border_color(hex(t.line))
-                    .bg(hex(t.bg_field))
+                    .bg(hex(t.bg_inset))
                     .text_size(z(10.5))
                     .font_weight(gpui::FontWeight::MEDIUM)
-                    .when(busy, |d| d.opacity(0.5))
+                    .when(busy, |d| d.opacity(0.5).cursor_not_allowed())
                     .when(!busy, |d| {
                         d.cursor_pointer()
                             .hover(|h| h.border_color(coral_border(t)).bg(hexa(t.coral_soft)).text_color(hex(t.coral_strong)))
@@ -1115,19 +1191,30 @@ impl NoopApp {
                     .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(format!("New {} chat", bot.name)))
                     .into_any_element()
             }
-            _ => div()
-                .flex_1()
-                .min_w_0()
-                .overflow_hidden()
-                .whitespace_nowrap()
-                .text_ellipsis()
-                .font_family(MONO_FONT)
-                .text_size(z(10.))
-                .text_color(hex(t.muted))
-                .child(node.subtitle.clone())
-                .into_any_element(),
+            _ => {
+                let subtitle = SharedString::from(node.subtitle.clone());
+                div()
+                    .id(SharedString::from(format!("canvas-group-subtitle-{}", node.id)))
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .font_family(MONO_FONT)
+                    .text_size(z(10.))
+                    .text_color(hex(t.muted))
+                    .tooltip(move |window, cx| Tooltip::new(subtitle.clone()).build(window, cx))
+                    .child(node.subtitle.clone())
+                    .into_any_element()
+            }
         };
+        // `role="treeitem" tabIndex={0}`: a press or Enter / Space selects the project.
+        let focus = window.use_keyed_state(SharedString::from(format!("canvas-group-focus-{}", node.id)), cx, |_, cx| cx.focus_handle()).read(cx).clone();
+        let project = node.project_id.clone().filter(|p| !p.is_empty());
+        let (click_project, key_project) = (project.clone(), project.clone());
+        let (ring, ring_active) = (hex(t.coral), coral_border(t));
         div()
+            .id(SharedString::from(format!("canvas-group-node-{}", node.id)))
             .size_full()
             .flex()
             .flex_col()
@@ -1137,10 +1224,33 @@ impl NoopApp {
             .border_color(if active { hex(t.coral).opacity(0.7) } else { hex(t.line) })
             .when(!active, |d| d.hover(|h| h.border_color(hex(t.line_strong))))
             .bg(hex(t.bg_raised))
-            .shadow_sm()
+            .map(|d| {
+                let mut shadows = vec![gpui::BoxShadow::new(px(0.), px(1.), gpui::black().opacity(0.05)).blur_radius(zpx(2.))];
+                if active {
+                    shadows.push(gpui::BoxShadow::new(px(0.), px(0.), ring_active).spread_radius(zpx(1.)));
+                }
+                d.shadow(shadows)
+            })
             .px(z(12.))
             .py(z(8.))
+            .when(project.is_some(), |d| d.cursor_pointer())
+            .track_focus(&focus)
+            .tab_index(0)
+            .focus_visible(move |s| s.shadow(vec![gpui::BoxShadow::new(px(0.), px(0.), ring).spread_radius(zpx(2.))]))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if let Some(project) = click_project.clone() {
+                    this.select_canvas_project(project, cx);
+                }
+            }))
+            .on_key_down(cx.listener(move |this, e: &gpui::KeyDownEvent, _, cx| {
+                if matches!(e.keystroke.key.as_str(), "enter" | "space") {
+                    cx.stop_propagation();
+                    if let Some(project) = key_project.clone() {
+                        this.select_canvas_project(project, cx);
+                    }
+                }
+            }))
             .child(
                 div()
                     .flex()
@@ -1193,6 +1303,7 @@ impl NoopApp {
         busy: bool,
         caps: noop_client::host::Capabilities,
         t: &Tokens,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let s = p.width / canvas_model::NODE_WIDTH;
@@ -1201,10 +1312,30 @@ impl NoopApp {
         let thread_id = node.thread_id.clone().unwrap_or_default();
         let empty = node.turn_count == 0;
         let origin = match node.kind {
-            Kind::Handoff => Some(icon("arrow-right-left").size(z(12.)).text_color(hex(t.coral_strong))),
-            Kind::Fork => Some(icon("git-fork").size(z(12.)).text_color(hex(t.muted))),
+            Kind::Handoff => Some(("arrow-right-left", hex(t.coral_strong), "Handoff child conversation")),
+            Kind::Fork => Some(("git-fork", hex(t.muted), "Forked sibling conversation")),
             _ => None,
+        }
+        .map(|(name, color, tip)| {
+            div()
+                .id(SharedString::from(format!("canvas-origin-{thread_id}")))
+                .flex_none()
+                .flex()
+                .items_center()
+                .text_color(color)
+                .tooltip(tooltip(tip))
+                .child(icon(name).size(z(12.)))
+        });
+        let status_label = match node.status {
+            Status::Ready => "Ready",
+            Status::Running => "Running",
+            Status::NeedsInput => "Needs input",
+            Status::Done => "Done",
+            Status::Failed => "Failed",
         };
+        // `group-hover/node:` and `group-focus-within/node:` swap the status for the actions.
+        let focus = window.use_keyed_state(SharedString::from(format!("canvas-node-focus-{thread_id}")), cx, |_, cx| cx.focus_handle()).read(cx).clone();
+        let show_actions = self.right_ui.hovered_node.as_deref() == Some(node.id.as_str()) || focus.contains_focused(window, cx);
         let dot = match node.status {
             Status::Ready => hex(t.faint),
             Status::Running => hex(t.coral),
@@ -1217,51 +1348,50 @@ impl NoopApp {
             .flex()
             .items_center()
             .gap(z(4.))
-            // GPUI cannot switch `display` on hover (layout runs before the hover is known):
-            // the two clusters swap visibility instead, the action cluster drawn over this one.
-            .group_hover(NODE_GROUP, |h| h.invisible())
             .when(node.recap_generating, |d| {
                 d.child(crate::assets::pulse(div().child(icon("sparkles").size(z(12.)).text_color(hex(t.coral))), SharedString::from(format!("canvas-recap-pulse-{thread_id}"))))
             })
             .when(node.turn_count > 0, |d| {
-                d.child(div().font_family(MONO_FONT).text_size(z(9.5)).text_color(hex(t.faint)).child(format!("{}t", node.turn_count)))
+                d.child(div().font_family(MONO_FONT).font_features(theme::tabular_nums()).text_size(z(9.5)).text_color(hex(t.faint)).child(format!("{}t", node.turn_count)))
             })
             .child({
-                let dot_el = div().size(z(8.)).flex_none().rounded_full().bg(dot);
+                let dot_el = div().id(SharedString::from(format!("canvas-dot-tip-{thread_id}"))).size(z(8.)).flex_none().rounded_full().bg(dot).tooltip(tooltip(status_label));
                 // `running: 'bg-primary animate-pulse'`.
                 if node.status == Status::Running { crate::assets::pulse(dot_el, SharedString::from(format!("canvas-dot-{thread_id}"))) } else { dot_el.into_any_element() }
             });
+        let (muted, fg) = (hex(t.muted), hex(t.text));
+        let (coral_soft, coral_strong, danger_soft, danger) = (hexa(t.coral_soft), hex(t.coral_strong), hexa(t.danger_soft), hex(t.danger));
         let action = |id: String, icon_name: &'static str, tip: &'static str, disabled: bool| {
-            Button::new(SharedString::from(id)).ghost().xsmall().icon(icon(icon_name).size(z(12.))).tooltip(tip).disabled(disabled)
+            Button::new(SharedString::from(id))
+                .ghost()
+                .icon_xs()
+                .size(z(20.))
+                .rounded(z(4.))
+                .text_color(muted)
+                .hover(move |s| s.text_color(fg))
+                .icon(icon(icon_name))
+                .icon_size((12. * s) as f32)
+                .tooltip(tip)
+                .disabled(disabled)
         };
         let mut cluster = div()
-            .invisible()
-            .absolute()
-            .right_0()
-            .top(z(-2.))
+            .flex_none()
             .flex()
             .items_center()
             .gap(z(2.))
-            .rounded(z(6.))
+            .rounded(z(theme::RADIUS_MD as f64))
             .border_1()
             .border_color(hex(t.line_soft))
-            .bg(hex(t.bg_field).opacity(0.95))
+            .bg(hex(t.bg_inset).opacity(0.95))
+            .shadow(theme::shadow_2xs())
             .p(z(2.))
-            .group_hover(NODE_GROUP, |h| h.visible())
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
         if caps.recap_sync && node.turn_count > 0 {
             let id = thread_id.clone();
             // The refresh icon spins while the recap generates (`animate-spin`).
-            let refresh = if node.recap_generating {
-                Button::new(SharedString::from(format!("canvas-refresh-{thread_id}")))
-                    .ghost()
-                    .xsmall()
-                    .child(crate::assets::spin(icon("refresh-cw").size(z(10.)), SharedString::from(format!("canvas-refresh-spin-{thread_id}"))))
-                    .tooltip("Refresh recap")
-                    .disabled(true)
-            } else {
-                action(format!("canvas-refresh-{thread_id}"), "refresh-cw", "Refresh recap", busy)
-            };
+            let refresh = action(format!("canvas-refresh-{thread_id}"), "refresh-cw", "Refresh recap", busy || node.recap_generating)
+                .icon_size((10. * s) as f32)
+                .spinning(node.recap_generating);
             cluster = cluster.child(refresh.on_click(cx.listener(move |this, _, _, cx| this.refresh_recap(id.clone(), cx))));
         }
         if caps.thread_fork {
@@ -1275,6 +1405,8 @@ impl NoopApp {
             let id = thread_id.clone();
             cluster = cluster.child(
                 action(format!("canvas-handoff-{thread_id}"), "plus", "Hand off from latest (add child)", busy)
+                    .text_color(fg)
+                    .hover(move |s| s.bg(coral_soft).text_color(coral_strong))
                     .on_click(cx.listener(move |this, _, window, cx| this.open_handoff_for(id.clone(), None, window, cx))),
             );
         }
@@ -1282,10 +1414,12 @@ impl NoopApp {
             let id = thread_id.clone();
             cluster = cluster.child(
                 action(format!("canvas-close-{thread_id}"), "close", "Close conversation", busy)
+                    .hover(move |s| s.bg(danger_soft).text_color(danger))
                     .on_click(cx.listener(move |this, _, _, cx| this.close_thread_id(id.clone(), cx))),
             );
         }
-        let open_id = thread_id.clone();
+        let (open_id, key_id, hover_id) = (thread_id.clone(), thread_id.clone(), node.id.clone());
+        let (ring, ring_selected) = (hex(t.coral), coral_border(t));
         div()
             .id(SharedString::from(format!("canvas-work-node-{thread_id}")))
             .group(NODE_GROUP)
@@ -1298,12 +1432,36 @@ impl NoopApp {
             .border_color(if selected { hex(t.coral) } else { hex(t.line) })
             .when(!selected, |d| d.hover(|h| h.border_color(hex(t.line_strong))))
             .bg(hex(t.bg_raised))
-            .shadow_sm()
+            .map(|d| {
+                let mut shadows = vec![gpui::BoxShadow::new(px(0.), px(1.), gpui::black().opacity(0.05)).blur_radius(zpx(2.))];
+                if selected {
+                    shadows.push(gpui::BoxShadow::new(px(0.), px(0.), ring_selected).spread_radius(zpx(2.)));
+                }
+                d.shadow(shadows)
+            })
             .px(z(12.))
             .py(z(10.))
+            .track_focus(&focus)
+            .tab_index(0)
+            .focus_visible(move |s| s.shadow(vec![gpui::BoxShadow::new(px(0.), px(0.), ring).spread_radius(zpx(2.))]))
+            .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                let next = hovered.then(|| hover_id.clone());
+                if *hovered || this.right_ui.hovered_node.as_deref() == Some(hover_id.as_str()) {
+                    if this.right_ui.hovered_node != next {
+                        this.right_ui.hovered_node = next;
+                        cx.notify();
+                    }
+                }
+            }))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.run_action(crate::sidebar_view::Action::OpenThread(open_id.clone()), window, cx)
+            }))
+            .on_key_down(cx.listener(move |this, e: &gpui::KeyDownEvent, window, cx| {
+                if matches!(e.keystroke.key.as_str(), "enter" | "space") {
+                    cx.stop_propagation();
+                    this.run_action(crate::sidebar_view::Action::OpenThread(key_id.clone()), window, cx);
+                }
             }))
             .child(
                 div()
@@ -1323,8 +1481,10 @@ impl NoopApp {
                             .gap(z(6.))
                             .children(node.agent_id.as_deref().map(|a| harness_mark(a, (13. * s) as f32, hex(t.text), hex(t.bg_panel))))
                             .children(origin)
-                            .child(
+                            .child({
+                                let title = SharedString::from(node.title.clone());
                                 div()
+                                    .id(SharedString::from(format!("canvas-title-{thread_id}")))
                                     .flex_1()
                                     .min_w_0()
                                     .overflow_hidden()
@@ -1332,18 +1492,23 @@ impl NoopApp {
                                     .text_ellipsis()
                                     .text_size(z(12.))
                                     .font_weight(gpui::FontWeight::SEMIBOLD)
-                                    .child(node.title.clone()),
-                            ),
+                                    .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
+                                    .child(node.title.clone())
+                            }),
                     )
-                    .child(passive)
-                    .child(cluster),
+                    .map(|d| if show_actions { d.child(cluster) } else { d.child(passive) }),
             )
             .child(
                 div().mt(z(6.)).flex_1().min_h_0().overflow_hidden().child(
                     div()
+                        .id(SharedString::from(format!("canvas-recap-{thread_id}")))
+                        .when(!empty, |d| {
+                            let recap = SharedString::from(node.subtitle.clone());
+                            d.tooltip(move |window, cx| Tooltip::new(recap.clone()).build(window, cx))
+                        })
                         .text_size(z(11.5))
                         .line_height(z(16.8))
-                        .line_clamp(6)
+                        .line_clamp(6).text_ellipsis()
                         .text_color(if empty { hex(t.faint) } else { hex(t.text_secondary) })
                         .when(empty, |d| d.italic())
                         .child(node.subtitle.clone()),

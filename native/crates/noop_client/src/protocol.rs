@@ -355,6 +355,8 @@ pub enum CommandAction {
     Read {
         #[serde(default)]
         name: String,
+        #[serde(default)]
+        path: WorkspacePath,
     },
     ListFiles {
         #[serde(default)]
@@ -787,6 +789,9 @@ pub struct Bot {
     pub avatar: Option<String>,
     #[serde(default)]
     pub color: Option<String>,
+    /// An optional single emoji shown before the name (the Add bots menu).
+    #[serde(default)]
+    pub emoji: Option<String>,
     #[serde(default)]
     pub temporary: bool,
 }
@@ -882,6 +887,8 @@ pub struct TeamMessage {
     pub mentions: Vec<String>,
     /// Empty when fully delivered.
     pub pending_for: Vec<String>,
+    /// The message this one answers (`noop-orch reply`).
+    pub reply_to: Option<String>,
 }
 
 /// `events/watch-batch`: the daemon pushes these for an `events/watch`.

@@ -1,25 +1,23 @@
 //! "Review changes" (Desktop `ReviewChangesDialog.tsx`): a second harness reviews the chat's
 //! project on a fresh, read-only session through `review/run`, and the findings render grouped by
-//! priority. Gated by `review_run`, for a local chat whose bot has a folder; any other chat gets
+//! priority. Gated by `review_run`, for a local chat whose project has a root; any other chat gets
 //! the inline `review/start` after "Start a review of the current changes?".
 
+use crate::theme::TextSize as _;
+use crate::scrollbar::Scrollbars as _;
 use crate::theme::zpx;
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, };
-use gpui_component::{
-    Disableable as _, Sizable as _,
-    button::{Button, ButtonVariants as _},
-    input::{Input, InputState, Textarea, TextareaState},
-};
+use gpui_component::input::{Input, InputState, Textarea, TextareaState};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::{
     NoopApp,
     assets::{harness_mark, icon},
-    bots_model::harness_name,
-    sidebar_view::modal,
+    controls::{BadgeVariant, Button, TsInput as _, badge},
+    dialog::modal,
     theme::{self, hex, hexa},
 };
 
@@ -80,8 +78,8 @@ pub fn review_target(kind: TargetKind, branch: &str, sha: &str, instructions: &s
 }
 
 /// `review/run` params: `modelRef` only when the reviewer is the chat's own harness.
-pub fn review_request(reviewer: &str, current: &str, current_model: Option<&str>, target: Value, project_id: &str, project_root: &str) -> Value {
-    let mut params = json!({ "harness": reviewer, "target": target, "projectId": project_id, "projectRoot": project_root });
+pub fn review_request(reviewer: &str, current: &str, current_model: Option<&str>, target: Value, project_root: &str) -> Value {
+    let mut params = json!({ "harness": reviewer, "target": target, "projectRoot": project_root });
     if let Some(model) = current_model.filter(|m| reviewer == current && !m.is_empty()) {
         params["modelRef"] = model.into();
     }
@@ -130,6 +128,15 @@ pub struct ReviewResult {
 pub struct Approvals {
     pub allowed: u32,
     pub denied: u32,
+    pub answered: Vec<AnsweredApproval>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct AnsweredApproval {
+    /// "allow" | "deny".
+    pub decision: String,
+    pub subject: String,
 }
 
 /// `ReviewRunResult`.
@@ -168,8 +175,12 @@ pub fn finding_title(title: &str) -> String {
     title.to_string()
 }
 
+thread_local! {
+    /// The branch, SHA and focus fields outlive the dialog (`useState` in the mounted dialog).
+    static LAST_FIELDS: std::cell::RefCell<[String; 3]> = std::cell::RefCell::new(["main".into(), String::new(), String::new()]);
+}
+
 pub struct ReviewDialog {
-    pub project_id: String,
     pub project_root: String,
     pub project_name: String,
     pub current: String,
@@ -186,56 +197,77 @@ pub struct ReviewDialog {
 }
 
 impl NoopApp {
-    /// `onReview` on a local chat: the bot folder is the project root.
-    /// `onReview` (DesktopApp): with `review_run` and the chat's bot folder as the project root,
-    /// "Review changes"; without a root (or on a host without `review/run`), "Start a review of
-    /// the current changes?" and the inline `review/start`.
+    /// `onReview` (DesktopApp): with `review_run` and the chat's project root, "Review changes";
+    /// without a root (or on a host without `review/run`), "Start a review of the current
+    /// changes?" and the inline `review/start`.
     pub fn open_review(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(thread_id) = self.selected.clone() else { return };
-        let bot = self.sidebar.bot_of_thread(&thread_id).cloned();
-        let Some(bot) = bot.filter(|_| self.caps().review_run) else {
+        let project = self
+            .sidebar
+            .chat(&thread_id)
+            .and_then(|c| self.sidebar.canvas.projects.iter().find(|p| p.project_id == c.project_id))
+            .filter(|p| !p.root.is_empty() && !p.root.starts_with("cloud://"))
+            .cloned();
+        let Some(project) = project.filter(|_| self.caps().review_run) else {
             if self.caps().review_start {
                 self.confirm_inline_review(cx);
             }
             return;
         };
-        let current = bot.harness.clone().unwrap_or_default();
+        let current = self.sidebar.bot_of_thread(&thread_id).and_then(|b| b.harness.clone()).unwrap_or_default();
+        let [last_branch, last_sha, last_instructions] = LAST_FIELDS.with(|f| f.borrow().clone());
         let branch = cx.new(|cx| {
             let mut s = InputState::new(window, cx).placeholder("main");
-            s.set_value("main", window, cx);
+            s.set_value(last_branch, window, cx);
             s
         });
-        let sha = cx.new(|cx| InputState::new(window, cx).placeholder("Commit SHA"));
-        let instructions = cx.new(|cx| TextareaState::new(window, cx).rows(3).placeholder("What should the reviewer focus on? (uncommitted changes are included)"));
-        for e in [branch.clone(), sha.clone()] {
-            cx.subscribe(&e, |_, _, _: &gpui_component::input::InputEvent, cx| cx.notify()).detach();
+        let sha = cx.new(|cx| {
+            let mut s = InputState::new(window, cx).placeholder("Commit SHA");
+            s.set_value(last_sha, window, cx);
+            s
+        });
+        let instructions = cx.new(|cx| {
+            let mut s = TextareaState::new(window, cx).auto_grow(3, 20);
+            s.set_value(last_instructions, window, cx);
+            s
+        });
+        for (i, e) in [branch.clone(), sha.clone()].into_iter().enumerate() {
+            cx.subscribe(&e, move |_, state, _: &gpui_component::input::InputEvent, cx| {
+                let value = state.read(cx).value().to_string();
+                LAST_FIELDS.with(|f| f.borrow_mut()[i] = value);
+                cx.notify();
+            })
+            .detach();
         }
-        cx.subscribe(&instructions, |_, _, _: &gpui_component::input::InputEvent, cx| cx.notify()).detach();
+        cx.subscribe(&instructions, |_, state, _: &gpui_component::input::InputEvent, cx| {
+            let value = state.read(cx).value().to_string();
+            LAST_FIELDS.with(|f| f.borrow_mut()[2] = value);
+            cx.notify();
+        })
+        .detach();
+        // `availability === 'detected'` agents when the snapshot is loaded, else the host's list.
+        let detected: Option<Vec<String>> = self
+            .settings
+            .accounts
+            .statuses
+            .local_agents
+            .as_ref()
+            .map(|s| s.agents.iter().filter(|a| a.availability == "detected").map(|a| a.id.clone()).collect());
+        let name = if project.display_name.is_empty() {
+            project.root.split(['/', '\\']).filter(|s| !s.is_empty()).last().unwrap_or(&project.root).to_string()
+        } else {
+            project.display_name.clone()
+        };
         let host = self.host.clone();
-        let bot_id = bot.bot_id.clone();
         let task = cx.spawn(async move |this, cx| {
-            let folder = host.request("bot/folder", json!({ "botId": bot_id })).await;
-            let ready = host.agent_ids().await.unwrap_or_default();
+            let ready = match detected {
+                Some(ids) => ids,
+                None => host.agent_ids().await.unwrap_or_default(),
+            };
             let thread = host.read_thread(&thread_id).await.ok();
             let _ = this.update(cx, |this, cx| {
-                // No project root: DesktopApp confirms the inline review instead.
-                let root = match folder {
-                    Ok(v) => v["root"].as_str().unwrap_or_default().to_string(),
-                    Err(error) if !this.caps().review_start => {
-                        this.chat.error = Some(error.to_string());
-                        cx.notify();
-                        return;
-                    }
-                    Err(_) => String::new(),
-                };
-                if root.is_empty() && this.caps().review_start {
-                    this.confirm_inline_review(cx);
-                    return;
-                }
-                let name = root.split(['/', '\\']).filter(|s| !s.is_empty()).last().unwrap_or(&root).to_string();
                 this.review = Some(ReviewDialog {
-                    project_id: thread.as_ref().map(|t| t.project_id.clone()).unwrap_or_default(),
-                    project_root: root,
+                    project_root: project.root,
                     project_name: name,
                     reviewer: default_reviewer_harness(&current, &ready),
                     current,
@@ -274,6 +306,7 @@ impl NoopApp {
             return;
         }
         self.chat.error = None;
+        self.refresh_active_git_status(cx);
         let params = review_start_params(&thread_id, self.latest_turn_id(), &noop_client::host::unique_id("review"));
         let host = self.host.clone();
         cx.notify();
@@ -299,6 +332,24 @@ impl NoopApp {
         self._tasks.push(task);
     }
 
+    /// `orchestration.refreshGitStatus()` before an inline review: the active project's dirty count.
+    fn refresh_active_git_status(&mut self, cx: &mut Context<Self>) {
+        let Some(project) = self.desktop_project.active.clone().filter(|_| self.caps().desktop_workspace) else { return };
+        let host = self.host.clone();
+        let task = cx.spawn(async move |this, cx| {
+            let result = host.desktop_invoke("desktop:workspace-git-status", vec![json!(project)]).await;
+            let _ = this.update(cx, |this, cx| {
+                if this.desktop_project.active.as_deref() == Some(project.as_str()) {
+                    if let Some(n) = result.ok().and_then(|v| v["dirtyCount"].as_f64()) {
+                        this.desktop_project.dirty_count = n.max(0.).floor() as usize;
+                        cx.notify();
+                    }
+                }
+            });
+        });
+        self._tasks.push(task);
+    }
+
     fn review_target_value(&self, cx: &Context<Self>) -> Option<Value> {
         let d = self.review.as_ref()?;
         review_target(d.kind, &d.branch.read(cx).value(), &d.sha.read(cx).value(), &d.instructions.read(cx).value())
@@ -310,7 +361,7 @@ impl NoopApp {
         if d.running {
             return;
         }
-        let params = review_request(&d.reviewer, &d.current, d.current_model.as_deref(), target, &d.project_id, &d.project_root);
+        let params = review_request(&d.reviewer, &d.current, d.current_model.as_deref(), target, &d.project_root);
         d.running = true;
         d.error = None;
         d.run = None;
@@ -332,11 +383,12 @@ impl NoopApp {
         self._tasks.push(task);
     }
 
-    pub(crate) fn render_review(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(crate) fn render_review(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let d = self.review.as_ref()?;
         let t = theme::active(cx);
         let running = d.running;
-        let chip = |id: SharedString, on: bool| {
+        let (line, fg) = (hex(t.line), hex(t.text));
+        let chip = |id: SharedString, on: bool, hover_border: bool| {
             div()
                 .id(id)
                 .flex()
@@ -345,13 +397,17 @@ impl NoopApp {
                 .items_center()
                 .px_2p5()
                 .py_1p5()
-                .rounded(zpx(theme::RADIUS))
+                .rounded(zpx(theme::RADIUS_MD))
                 .border_1()
-                .text_xs()
+                .t_xs()
                 .font_weight(gpui::FontWeight::MEDIUM)
                 .when(!running, |d| d.cursor_pointer())
                 .when(on, |d| d.border_color(hex(t.coral)).bg(hexa(t.coral_soft)).text_color(hex(t.text)))
-                .when(!on, |d| d.border_color(hex(t.line_soft)).bg(hex(t.bg_panel)).text_color(hex(t.muted)))
+                .when(!on, |d| {
+                    d.border_color(hex(t.line_soft)).bg(hex(t.bg_inset)).text_color(hex(t.muted)).when(!running, |d| {
+                        d.hover(move |s| if hover_border { s.border_color(line).text_color(fg) } else { s.text_color(fg) })
+                    })
+                })
         };
         let label = |s: &str| div().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child(s.to_string());
         let reviewers: Vec<String> = if d.ready.is_empty() { vec![d.reviewer.clone()] } else { d.ready.clone() };
@@ -359,9 +415,9 @@ impl NoopApp {
         for id in reviewers {
             let pick = id.clone();
             reviewer_row = reviewer_row.child(
-                chip(SharedString::from(format!("review-reviewer-{id}")), d.reviewer == id)
+                chip(SharedString::from(format!("review-reviewer-{id}")), d.reviewer == id, true)
                     .child(harness_mark(&id, 14., hex(t.text), hex(t.bg_panel)))
-                    .child(harness_name(&id))
+                    .child(if d.ready.is_empty() { id.clone() } else { self.agent_display_name(&id) })
                     .when(id == d.current, |c| c.child(div().text_size(zpx(10.)).text_color(hex(t.muted)).child("(this chat)")))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(d) = this.review.as_mut().filter(|d| !d.running) {
@@ -371,9 +427,9 @@ impl NoopApp {
                     })),
             );
         }
-        let mut kinds = div().flex().flex_row().gap_1p5();
+        let mut kinds = div().grid().grid_cols(4).gap_1p5();
         for (kind, text) in TARGET_OPTIONS {
-            kinds = kinds.child(chip(SharedString::from(format!("review-kind-{text}")), d.kind == kind).flex_1().child(text).on_click(cx.listener(move |this, _, _, cx| {
+            kinds = kinds.child(chip(SharedString::from(format!("review-kind-{text}")), d.kind == kind, false).px_2().child(text).on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(d) = this.review.as_mut().filter(|d| !d.running) {
                     d.kind = kind;
                 }
@@ -381,12 +437,18 @@ impl NoopApp {
             })));
         }
         let field = match d.kind {
-            TargetKind::BaseBranch => Some(Input::new(&d.branch).small().disabled(running).into_any_element()),
-            TargetKind::Commit => Some(Input::new(&d.sha).small().disabled(running).into_any_element()),
-            TargetKind::Custom => Some(Textarea::new(&d.instructions).h(zpx(64.)).disabled(running).into_any_element()),
+            TargetKind::BaseBranch => Some(Input::new(&d.branch).ts(cx).disabled(running).into_any_element()),
+            TargetKind::Commit => Some(Input::new(&d.sha).ts(cx).font_family(crate::MONO_FONT).disabled(running).into_any_element()),
+            TargetKind::Custom => Some(
+                div()
+                    .relative()
+                    .child(Textarea::new(&d.instructions).ts(cx).min_h(zpx(64.)).disabled(running))
+                    .children(crate::controls::textarea_placeholder(&d.instructions, "What should the reviewer focus on? (uncommitted changes are included)", 12., 16., cx))
+                    .into_any_element(),
+            ),
             TargetKind::Uncommitted => None,
         };
-        let reviewer_name = harness_name(&d.reviewer);
+        let reviewer_name = if d.ready.iter().any(|r| *r == d.reviewer) { self.agent_display_name(&d.reviewer) } else { d.reviewer.clone() };
         let can_start = self.review_target_value(cx).is_some();
         let start_label = if running {
             format!("Reviewing with {reviewer_name}…")
@@ -395,10 +457,9 @@ impl NoopApp {
         } else {
             format!("Review with {reviewer_name}")
         };
-        let body_max = (window.viewport_size().height - zpx(48. + 200.)).max(zpx(160.));
         let mut body = div()
             .id("review-body")
-            .max_h(body_max)
+            .min_h_0()
             .overflow_y_scroll()
             .flex()
             .flex_col()
@@ -407,18 +468,18 @@ impl NoopApp {
             .child(div().flex().flex_col().gap_1p5().child(label("What to review")).child(kinds).children(field));
         if let Some(error) = &d.error {
             body = body.child(
-                div().px_3().py_2().rounded(zpx(theme::RADIUS)).border_1().border_color(hex(t.danger)).bg(hexa(t.danger_soft)).text_xs().text_color(hex(t.danger)).child(error.clone()),
+                div().px_3().py_2().rounded(zpx(theme::RADIUS_MD)).border_1().border_color(hex(t.danger).opacity(0.4)).bg(hex(t.danger).opacity(0.05)).t_xs().text_color(hex(t.danger)).child(error.clone()),
             );
         }
         if let Some(run) = &d.run {
-            body = body.child(render_findings(run, &d.project_root, &t));
+            body = body.child(render_findings(run, &d.project_root, self.caps().reveal_path, &t, cx));
         }
         Some(modal(
-            &t,
-            zpx(640.),
+            640.,
             div()
                 .flex()
                 .flex_col()
+                .min_h_0()
                 .gap_4()
                 .child(
                     div()
@@ -435,28 +496,29 @@ impl NoopApp {
                                         .flex_row()
                                         .gap_2()
                                         .items_center()
-                                        .text_sm()
+                                        .t_sm()
                                         .font_weight(gpui::FontWeight::SEMIBOLD)
                                         .child(div().text_color(hex(t.coral)).child(icon("file-search")))
                                         .child("Review changes"),
                                 )
-                                .child(div().mt_1().text_xs().text_color(hex(t.muted)).child(format!(
+                                .child(div().mt_1().t_xs().text_color(hex(t.muted)).child(format!(
                                     "A second harness reviews {} on a fresh, read-only session. This runs a real agent turn and uses model credits.",
                                     if d.project_name.is_empty() { "the project" } else { d.project_name.as_str() }
                                 ))),
                         )
-                        .child(Button::new("review-close").ghost().xsmall().icon(icon("close")).tooltip("Close review dialog").disabled(running).on_click(cx.listener(|this, _, _, cx| {
+                        .child(Button::new("review-close").ghost().icon_xs().icon(icon("close")).icon_size(16.).disabled(running).on_click(cx.listener(|this, _, _, cx| {
                             this.review = None;
                             cx.notify();
                         }))),
                 )
-                .child(body)
+                .child(body.scrollbars())
                 .child(
                     div().flex().flex_row().justify_between().pt_3p5().border_t_1().border_color(hex(t.line_soft)).child(
                         if d.current == "codex" && self.caps().review_start {
                             Button::new("review-inline")
                                 .ghost()
-                                .small()
+                                .sm()
+                                .text_color(hex(t.muted))
                                 .label("Review inline in this Codex chat")
                                 .disabled(running)
                                 .on_click(cx.listener(|this, _, _, cx| {
@@ -469,49 +531,57 @@ impl NoopApp {
                         },
                     ).child(
                         Button::new("review-start")
-                            .primary()
-                            .small()
-                            .when(running, |b| b.icon(icon("loader-circle")))
+                            .sm()
+                            .when(running, |b| b.icon(icon("loader-circle")).spinning(true))
                             .label(start_label)
                             .disabled(running || !can_start)
                             .on_click(cx.listener(|this, _, _, cx| this.start_review(cx))),
                     ),
                 ),
-        ))
+        )
+        .max_h(720., 48.)
+        .on_close(cx.listener(move |this, _, _, cx| {
+            if !running {
+                this.review = None;
+                cx.notify();
+            }
+        }))
+        .into_any_element())
     }
 }
 
-fn render_findings(run: &ReviewRun, project_root: &str, t: &theme::Tokens) -> AnyElement {
+fn render_findings(run: &ReviewRun, project_root: &str, can_reveal: bool, t: &theme::Tokens, cx: &mut Context<NoopApp>) -> AnyElement {
     let r = &run.result;
     let unreadable = r.parse_error == Some(true);
     let correct = r.overall_correctness == "patch is correct" && !unreadable;
-    let badge = if unreadable { "Unreadable review" } else if correct { "Looks correct" } else { "Issues found" };
-    let mut summary = div().p_3().rounded(zpx(theme::RADIUS_LG)).border_1().border_color(hex(t.line_soft)).bg(hex(t.bg_panel)).child(
+    let verdict = if unreadable { "Unreadable review" } else if correct { "Looks correct" } else { "Issues found" };
+    // The approvals' `title`: one "Allowed: …" / "Denied: …" line each.
+    let approvals_tip: Option<SharedString> = run.approvals.as_ref().filter(|a| !a.answered.is_empty()).map(|a| {
+        a.answered.iter().map(|e| format!("{}: {}", if e.decision == "allow" { "Allowed" } else { "Denied" }, e.subject)).collect::<Vec<_>>().join("\n").into()
+    });
+    let mut summary = div().p_3().rounded(zpx(theme::RADIUS_LG)).border_1().border_color(hex(t.line_soft)).bg(hex(t.bg_inset)).child(
         div()
             .flex()
             .flex_row()
             .flex_wrap()
             .items_center()
             .gap_2()
+            .child(badge(if correct { BadgeVariant::Secondary } else { BadgeVariant::Destructive }, verdict, cx))
             .child(
                 div()
-                    .px_2()
-                    .py_0p5()
-                    .rounded(zpx(theme::RADIUS))
-                    .text_xs()
-                    .font_weight(gpui::FontWeight::MEDIUM)
-                    .when(correct, |d| d.bg(hex(t.bg_hover)).text_color(hex(t.text)))
-                    .when(!correct, |d| d.bg(hex(t.danger)).text_color(gpui::white()))
-                    .child(badge),
-            )
-            .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(run_meta(run))),
+                    .id("review-run-meta")
+                    .text_size(zpx(11.))
+                    .text_color(hex(t.muted))
+                    .when_some(approvals_tip, |d, tip| d.tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)))
+                    .child(run_meta(run)),
+            ),
     );
     if !r.overall_explanation.is_empty() {
-        summary = summary.child(div().mt_2().text_xs().text_color(hex(t.text_secondary)).child(r.overall_explanation.clone()));
+        summary = summary.child(div().mt_2().t_xs().line_height(gpui::relative(1.625)).text_color(hex(t.text_secondary)).child(r.overall_explanation.clone()));
     }
     let mut section = div().flex().flex_col().gap_3().child(summary);
     if r.findings.is_empty() {
-        return section.child(div().text_xs().text_color(hex(t.muted)).child("No findings.")).into_any_element();
+        return section.child(div().t_xs().text_color(hex(t.muted)).child("No findings.")).into_any_element();
     }
     for priority in 0..4u8 {
         let findings: Vec<&Finding> = r.findings.iter().filter(|f| f.priority == priority).collect();
@@ -526,10 +596,33 @@ fn render_findings(run: &ReviewRun, project_root: &str, t: &theme::Tokens) -> An
                 .text_color(hex(t.muted))
                 .child(format!("{} · {} ({})", PRIORITY_LABELS[p], PRIORITY_DESCRIPTIONS[p], findings.len())),
         );
-        for f in findings {
-            let location = f.code_location.as_ref().map(|l| {
+        for (index, f) in findings.into_iter().enumerate() {
+            // Shown only with a path: a button that reveals the file ("Reveal in Finder").
+            let location = f.code_location.as_ref().and_then(|l| {
+                let relative = project_relative_path(&l.file, project_root);
+                if relative.is_empty() {
+                    return None;
+                }
                 let range = if l.line_range.start == l.line_range.end { l.line_range.start.to_string() } else { format!("{}-{}", l.line_range.start, l.line_range.end) };
-                format!("{}:{range}", project_relative_path(&l.file, project_root))
+                let label = format!("{relative}:{range}");
+                let path = if relative.starts_with('/') { relative } else { format!("{}/{relative}", project_root.trim_end_matches(['/', '\\'])) };
+                Some(
+                    div()
+                        .id(SharedString::from(format!("review-finding-location-{priority}-{index}")))
+                        .mt_0p5()
+                        .max_w_full()
+                        .cursor_pointer()
+                        .text_size(zpx(11.))
+                        .font_family(crate::MONO_FONT)
+                        .text_color(hex(t.coral))
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .hover(|s| s.underline())
+                        .tooltip(|window, cx| gpui_component::tooltip::Tooltip::new("Reveal in Finder").build(window, cx))
+                        .when(can_reveal, |d| d.on_click(move |_, _, cx| crate::net::reveal_path(&path, cx)))
+                        .child(label),
+                )
             });
             group = group.child(
                 div()
@@ -543,13 +636,14 @@ fn render_findings(run: &ReviewRun, project_root: &str, t: &theme::Tokens) -> An
                         div()
                             .flex()
                             .flex_row()
+                            .items_start()
                             .justify_between()
                             .gap_3()
-                            .child(div().min_w_0().text_xs().font_weight(gpui::FontWeight::MEDIUM).child(finding_title(&f.title)))
+                            .child(div().min_w_0().t_xs().font_weight(gpui::FontWeight::MEDIUM).child(finding_title(&f.title)))
                             .child(div().flex_none().text_size(zpx(10.)).text_color(hex(t.muted)).child(format!("{}%", (f.confidence_score * 100.).round()))),
                     )
-                    .children(location.map(|l| div().mt_0p5().text_size(zpx(11.)).font_family(crate::MONO_FONT).text_color(hex(t.coral)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(l)))
-                    .when(!f.body.is_empty(), |d| d.child(div().mt_1p5().text_xs().text_color(hex(t.text_secondary)).child(f.body.clone()))),
+                    .children(location)
+                    .when(!f.body.is_empty(), |d| d.child(div().mt_1p5().t_xs().line_height(gpui::relative(1.625)).text_color(hex(t.text_secondary)).child(f.body.clone()))),
             );
         }
         section = section.child(group);
@@ -597,10 +691,10 @@ mod tests {
         assert_eq!(review_target(TargetKind::Commit, "", " abc ", ""), Some(json!({ "type": "commit", "sha": "abc", "title": null })));
         let target = review_target(TargetKind::Uncommitted, "", "", "").unwrap();
         assert_eq!(
-            review_request("codex", "claude", Some("sonnet"), target.clone(), "local-1", "/repo"),
-            json!({ "harness": "codex", "target": { "type": "uncommittedChanges" }, "projectId": "local-1", "projectRoot": "/repo" })
+            review_request("codex", "claude", Some("sonnet"), target.clone(), "/repo"),
+            json!({ "harness": "codex", "target": { "type": "uncommittedChanges" }, "projectRoot": "/repo" })
         );
-        assert_eq!(review_request("claude", "claude", Some("sonnet"), target, "local-1", "/repo")["modelRef"], "sonnet");
+        assert_eq!(review_request("claude", "claude", Some("sonnet"), target, "/repo")["modelRef"], "sonnet");
     }
 
     #[test]

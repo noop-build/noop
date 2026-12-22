@@ -66,6 +66,24 @@ fn segment_ids(segments: &[Segment]) -> Vec<String> {
         .collect()
 }
 
+#[test]
+fn shows_each_successful_skill_read_once() {
+    let read = tool("readToolCall", json!({"arguments":{"path":"/skills/triage/SKILL.md"}}));
+    assert_eq!(activity_row_title(&read), "Loaded skill triage");
+    let items = [
+        read,
+        tool("Read", json!({"arguments":{"file_path":r"C:\skills\triage\SKILL.md"}})),
+        tool("Skill", json!({"arguments":{"skill":"review"}})),
+        tool("skills_list", json!({"arguments":{"category":"testing"}})),
+        tool("globToolCall", json!({"arguments":{"path":"/skills/other/SKILL.md"}})),
+        tool("read_file", json!({"arguments":{"path":"/skills/docs/README.md"}})),
+        tool("skill_view", json!({"arguments":{"name":"draft"}, "status":"inProgress"})),
+        tool("skill_view", json!({"arguments":{"name":"draft"}, "status":"interrupted"})),
+        tool("skill_view", json!({"arguments":{"name":"draft"}, "output":{"success":false}})),
+    ];
+    assert_eq!(loaded_skills(&refs(&items)), ["triage", "review"]);
+}
+
 // "unwraps login shell wrappers cleanly"
 #[test]
 fn unwraps_login_shell_wrappers() {

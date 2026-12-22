@@ -3,18 +3,19 @@
 //! through [`NoopApp::update_sidebar`]: applied locally first, then sent as
 //! `sidebar/update {patch}` when the host has `sidebar_update`.
 
+use crate::theme::TextSize as _;
+use crate::scrollbar::Scrollbars as _;
 use crate::theme::zpx;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, AppContext as _, Context, Entity, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
+    AnyElement, AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _, IntoElement, ParentElement as _,
     SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, WeakEntity, Window, div,
     prelude::FluentBuilder as _, };
 use gpui_component::{
-    Disableable as _, Sizable as _,
-    button::{Button, ButtonVariants as _},
     input::{Escape, Input, InputEvent, InputState},
-    menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenu, PopupMenuItem},
+    menu::{DropdownMenu as _, PopupMenu},
+    tooltip::Tooltip,
 };
 use noop_client::{
     host::{iso_from_ms, now_ms, parse_iso_ms, unique_id},
@@ -25,6 +26,8 @@ use serde_json::{Value, json};
 use crate::{
     NoopApp,
     assets::{harness_mark, icon},
+    controls::{Button, TsInput as _},
+    dialog::modal,
     sidebar::{self, BotEntry, BotTarget, Busy, SidebarChat, TeamGroup},
     theme::{self, Tokens, hex, hexa},
 };
@@ -110,6 +113,8 @@ pub struct SidebarUi {
     pub confirm: Option<Confirm>,
     /// `actionError`.
     pub error: Option<String>,
+    /// `ArchivedChatsPage`'s own error (a failed delete from that page).
+    pub archived_error: Option<String>,
     pub page: Page,
     /// The virtualized bot list (only rows in view are laid out): its scroll position for
     /// "More unreads" and "Reveal active chat".
@@ -127,6 +132,8 @@ pub struct SidebarUi {
     pub drop_hint: Option<(String, bool)>,
     /// The Help menu's "Keyboard Shortcuts" panel (`shortcutsNoticeOpen`).
     pub shortcuts_open: bool,
+    /// The row ⋯ menu that is open: its button stays shown.
+    pub open_menu: Option<SharedString>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -153,6 +160,7 @@ impl SidebarUi {
             rename: None,
             confirm: None,
             error: None,
+            archived_error: None,
             page: Page::Chat,
             list_state: gpui::ListState::new(0, gpui::ListAlignment::Top, zpx(200.)),
             rows: Rc::default(),
@@ -162,6 +170,7 @@ impl SidebarUi {
             dragging: None,
             drop_hint: None,
             shortcuts_open: false,
+            open_menu: None,
             _subscriptions: vec![on_search, on_archived],
         }
     }
@@ -171,6 +180,8 @@ impl SidebarUi {
 /// section stays one row with its bots, so its drop zone and drop line are unchanged).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SidebarRow {
+    /// `actionError`, at the top of the list.
+    Error,
     Empty,
     PinnedHeader,
     Pinned(usize),
@@ -202,12 +213,12 @@ impl gpui::Render for Dragged {
         div()
             .px_2()
             .py_1()
-            .rounded(zpx(theme::RADIUS))
+            .rounded(zpx(theme::RADIUS_SM))
             .border_1()
             .border_color(hex(t.line))
             .bg(hex(t.bg_raised))
             .shadow_md()
-            .text_xs()
+            .t_xs()
             .text_color(hex(t.text))
             .child(self.name.clone())
     }
@@ -217,6 +228,38 @@ impl gpui::Render for Dragged {
 fn drop_line(after: bool, t: &Tokens) -> gpui::Div {
     let line = div().absolute().left_1().right_1().h(zpx(2.)).rounded_full().bg(hex(t.coral));
     if after { line.bottom(zpx(-1.)) } else { line.top(zpx(-1.)) }
+}
+
+/// The section drop line: `inset-x-3` of the list, 3px above the section or 1px below it.
+fn section_drop_line(after: bool, t: &Tokens) -> gpui::Div {
+    let line = div().absolute().left_1().right_1().h(zpx(2.)).rounded_full().bg(hex(t.coral));
+    if after { line.bottom(zpx(-3.)) } else { line.top(zpx(-3.)) }
+}
+
+/// A `size`px dot with an outside `ring`px ring (CSS `ring-*` does not take from the dot).
+fn ring_dot(size: f32, ring: f32, ring_color: gpui::Hsla, color: gpui::Hsla) -> gpui::Div {
+    div()
+        .size(zpx(size + 2. * ring))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .bg(ring_color)
+        .child(div().size(zpx(size)).rounded_full().bg(color))
+}
+
+/// The busy dot on an avatar: `-right-0.5 -bottom-0.5 size-2.5 ring-2`, pulsing while running.
+fn busy_dot(busy: Busy, ring: gpui::Hsla, t: &Tokens, id: SharedString) -> AnyElement {
+    let dot = ring_dot(10., 2., ring, hex(if busy == Busy::Running { t.mint } else { t.amber })).absolute().right(zpx(-4.)).bottom(zpx(-4.));
+    if busy == Busy::Running { crate::assets::pulse(dot, id) } else { dot.into_any_element() }
+}
+
+/// CSS `color-mix(in srgb, a weight, b)`.
+fn mix(a: gpui::Hsla, b: gpui::Hsla, weight: f32) -> gpui::Hsla {
+    let (a, b) = (a.to_rgb(), b.to_rgb());
+    let m = |x: f32, y: f32| x * weight + y * (1. - weight);
+    gpui::Rgba { r: m(a.r, b.r), g: m(a.g, b.g), b: m(a.b, b.b), a: m(a.a, b.a) }.into()
 }
 
 /// One sidebar command, from a row click, a hover button or a menu item.
@@ -295,20 +338,21 @@ fn build_menu(
                 let app = app.clone();
                 // Docs and GitHub carry the trailing ExternalLink icon (a link item; the click still
                 // goes through `run_action`).
-                let base = if matches!(action, Action::OpenUrl(_)) { PopupMenuItem::link(label, "") } else { PopupMenuItem::new(label) };
-                let mut row = base.icon(icon(name)).disabled(disabled).on_click(move |_, window, cx| {
-                    let action = action.clone();
-                    let _ = app.update(cx, |this, cx| this.run_action(action, window, cx));
-                });
-                if danger {
-                    row = row.danger();
-                }
+                let link = matches!(action, Action::OpenUrl(_));
+                let danger_icon = theme::hex(theme::active(cx).danger);
+                let row = crate::controls::menu_row(label, danger, link)
+                    .icon(if danger { icon(name).text_color(danger_icon) } else { icon(name) })
+                    .disabled(disabled)
+                    .on_click(move |_, window, cx| {
+                        let action = action.clone();
+                        let _ = app.update(cx, |this, cx| this.run_action(action, window, cx));
+                    });
                 menu.item(row)
             }
             Entry::Sub { label, icon: name, entries } => {
                 let (entries, app) = (Rc::new(entries), app.clone());
                 menu.submenu_with_icon(Some(icon(name)), label, window, cx, move |m, window, cx| {
-                    build_menu(m, &entries, &app, window, cx)
+                    build_menu(m.min_w(zpx(176.)).max_w(zpx(176.)), &entries, &app, window, cx)
                 })
             }
         };
@@ -626,6 +670,9 @@ impl NoopApp {
             Action::ShowPage(Page::Schedules) => self.open_schedules(cx),
             Action::ShowPage(Page::Settings) => self.open_settings(cx),
             Action::ShowPage(page) => {
+                if page == Page::Bots {
+                    self.bots_ui.detail = None;
+                }
                 self.sidebar_ui.page = page;
                 self.sync_live_activity(cx);
                 cx.notify();
@@ -836,6 +883,10 @@ impl NoopApp {
     /// closed ones and drops them from the layout; then deletes the bot, if given.
     fn delete_threads(&mut self, ids: Vec<String>, bot: Option<String>, cx: &mut Context<Self>) {
         let host = self.host.clone();
+        let from_archived = self.sidebar_ui.page == Page::Archived;
+        if from_archived {
+            self.sidebar_ui.archived_error = None;
+        }
         let task = cx.spawn(async move |this, cx| {
             let mut closed = Vec::new();
             let mut failure = None;
@@ -886,7 +937,11 @@ impl NoopApp {
                         cx,
                     );
                 }
-                this.sidebar_ui.error = failure;
+                if from_archived {
+                    this.sidebar_ui.archived_error = failure;
+                } else {
+                    this.sidebar_ui.error = failure;
+                }
                 this.load_sidebar(cx);
             });
         });
@@ -899,7 +954,13 @@ impl NoopApp {
         let caps = self.caps();
         let bot_id = entry.bot.bot_id.clone();
         let live: Vec<String> = entry.chats.iter().filter(|c| !c.archived).map(|c| c.thread.thread_id.clone()).collect();
-        let mut entries = vec![item("New chat", "message-square", Action::NewChat(bot_id.clone()))];
+        let mut entries = vec![Entry::Item {
+            label: "New chat".into(),
+            icon: "message-square",
+            disabled: self.shell.creating,
+            danger: false,
+            action: Action::NewChat(bot_id.clone()),
+        }];
         if caps.sidebar_update {
             entries.push(Entry::Separator);
             let pinned = matches!(target, BotTarget::Pinned(_));
@@ -924,20 +985,23 @@ impl NoopApp {
             moves.push(Entry::Item {
                 label: "Unassigned".into(),
                 icon: "folder",
-                disabled: matches!(target, BotTarget::Unassigned),
+                disabled: false,
                 danger: false,
                 action: Action::MoveBot(bot_id.clone(), BotTarget::Unassigned),
             });
             moves.push(Entry::Separator);
             moves.push(item("New section…", "folder-plus", Action::MoveBotToNewSection(bot_id.clone())));
             entries.push(Entry::Sub { label: "Move to".into(), icon: "folder-input", entries: moves });
-            entries.push(if entry.unread {
-                item("Mark as Read", "mail-open", Action::MarkRead(live.clone()))
-            } else {
-                match live.first() {
-                    Some(id) => item("Mark as Unread", "mail", Action::MarkUnread(id.clone())),
-                    None => Entry::Item { label: "Mark as Unread".into(), icon: "mail", disabled: true, danger: false, action: Action::MarkRead(vec![]) },
-                }
+            entries.push(match (entry.unread, live.first()) {
+                (_, None) => Entry::Item {
+                    label: if entry.unread { "Mark as Read" } else { "Mark as Unread" }.into(),
+                    icon: if entry.unread { "mail-open" } else { "mail" },
+                    disabled: true,
+                    danger: false,
+                    action: Action::MarkRead(vec![]),
+                },
+                (true, Some(_)) => item("Mark as Read", "mail-open", Action::MarkRead(live.clone())),
+                (false, Some(id)) => item("Mark as Unread", "mail", Action::MarkUnread(id.clone())),
             });
         }
         entries.push(Entry::Separator);
@@ -1030,13 +1094,36 @@ impl NoopApp {
         entries
     }
 
-    fn menu_button(&self, id: String, entries: Vec<Entry>, cx: &mut Context<Self>) -> impl IntoElement {
+    /// A row's ⋯ menu (`size-5`, 14px icon); `width` is the menu's `w-*`. It stays shown while
+    /// its menu is open (`has-[[data-state=open]]:opacity-100`).
+    fn menu_button(&self, id: String, entries: Vec<Entry>, width: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let (entries, app) = (Rc::new(entries), cx.entity().downgrade());
-        Button::new(SharedString::from(id))
+        let key = SharedString::from(id);
+        let (open_app, open_key) = (app.clone(), key.clone());
+        Button::new(key)
             .ghost()
-            .xsmall()
+            .icon_xs()
+            .size(zpx(20.))
             .icon(icon("ellipsis"))
-            .dropdown_menu(move |menu, window, cx| build_menu(menu, &entries, &app, window, cx))
+            .dropdown_menu(move |menu, window, cx| build_menu(menu.min_w(zpx(width)).max_w(zpx(width)), &entries, &app, window, cx))
+            .on_open_change(move |open, _, cx| {
+                let (app, key, open) = (open_app.clone(), open_key.clone(), *open);
+                cx.defer(move |cx| {
+                    let _ = app.update(cx, |this, cx| {
+                        if open {
+                            this.sidebar_ui.open_menu = Some(key);
+                        } else if this.sidebar_ui.open_menu.as_ref() == Some(&key) {
+                            this.sidebar_ui.open_menu = None;
+                        }
+                        cx.notify();
+                    });
+                });
+            })
+    }
+
+    /// Whether the ⋯ menu `id` is open.
+    fn menu_open(&self, id: &str) -> bool {
+        self.sidebar_ui.open_menu.as_deref() == Some(id)
     }
 
     // ---- rendering ----
@@ -1052,7 +1139,7 @@ impl NoopApp {
                     this.sidebar_ui.rename = None;
                     cx.notify();
                 }))
-                .child(Input::new(&rename.input).xsmall())
+                .child(Input::new(&rename.input).ts(cx).h(zpx(24.)).max_h(zpx(24.)).px(zpx(6.)).text_size(zpx(12.)))
                 .into_any_element(),
         )
     }
@@ -1075,106 +1162,110 @@ impl NoopApp {
     }
 
     fn group_header(&self, label: &str, t: &Tokens) -> gpui::Div {
-        div().h_6().mt_1().flex().items_center().px_1p5().text_size(zpx(11.5)).font_weight(gpui::FontWeight::SEMIBOLD).text_color(hex(t.muted)).child(label.to_string())
+        div().h_6().flex().items_center().px_1p5().text_size(zpx(11.5)).font_weight(gpui::FontWeight::SEMIBOLD).text_color(hex(t.muted)).child(label.to_string())
+    }
+
+    /// The avatar host's hover reaction: one more play each time the pointer enters it.
+    pub(crate) fn avatar_motion(&self, key: String, running: bool, ring: bool) -> crate::assets::AvatarMotion {
+        // Only within the reaction's second: a host that re-renders later must not replay it.
+        let hover = self.avatar_hovers.get(&key).filter(|(_, at)| at.elapsed().as_millis() < 1000).map_or(0, |(n, _)| *n);
+        crate::assets::AvatarMotion { key: key.into(), running, ring, hover }
+    }
+
+    pub(crate) fn avatar_host_hovered(&mut self, key: &str, hovered: bool, cx: &mut Context<Self>) {
+        if hovered {
+            let entry = self.avatar_hovers.entry(key.to_string()).or_insert((0, web_time::Instant::now()));
+            *entry = (entry.0 + 1, web_time::Instant::now());
+            cx.notify();
+        }
     }
 
     fn render_bot(&self, entry: &BotEntry, target: &BotTarget, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let bot_id = entry.bot.bot_id.clone();
-        let selected = self.selected_bot.as_deref() == Some(bot_id.as_str());
+        let selected = self.sidebar_ui.page == Page::Chat
+            && self.selected.as_deref().and_then(|s| self.sidebar.row_bot_of_thread(s)) == Some(bot_id.as_str());
         let expandable = entry.chats.len() > 1 || entry.force_expanded;
         // A bot with one chat never expands; it still opens while that chat is renamed.
         let renaming = matches!(&self.sidebar_ui.rename, Some(Rename { target: RenameTarget::Chat(id), .. }) if entry.chats.iter().any(|c| &c.thread.thread_id == id));
         let open = entry.force_expanded || renaming || (expandable && self.sidebar.is_expanded(&bot_id));
-        let latest = entry.chats.first();
+        let latest = entry.chats.iter().find(|c| !c.archived);
         let preview = latest
             .map(|c| if c.thread.preview.is_empty() { c.title.clone() } else { c.thread.preview.clone() })
             .unwrap_or_else(|| "No chats yet".into());
-        let time = self.sidebar.relative_time(&entry.latest_at);
+        let time = latest.map(|c| self.sidebar.relative_time(sidebar::thread_activity_at(&c.thread)));
         let busy = sidebar::bot_busy_state(entry, &self.sidebar.worker_by_thread);
         let group = SharedString::from(format!("bot-{bot_id}"));
-        let menu = Rc::new(self.bot_menu(entry, target));
-        let app = cx.entity().downgrade();
-        let chevron = div().w(zpx(14.)).flex_none().when(expandable, |d| {
+        let menu_id = format!("bot-menu-{bot_id}");
+        let menu_open = self.menu_open(&menu_id);
+        let menu = self.bot_menu(entry, target);
+        let creating = self.shell.creating;
+        let chevron = {
             let id = bot_id.clone();
-            d.child(
-                div()
-                    .id(SharedString::from(format!("bot-chevron-{bot_id}")))
-                    .text_color(hex(t.muted))
-                    .child(icon(if open { "chevron-down" } else { "chevron-right" }).size(zpx(12.)))
-                    .on_click(cx.listener(move |this, _, window, cx| {
+            div()
+                .id(SharedString::from(format!("bot-chevron-{bot_id}")))
+                .size(zpx(16.))
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(zpx(theme::RADIUS_XS))
+                .text_color(hex(t.muted).opacity(0.8))
+                .when(!expandable, |d| d.invisible())
+                .when(expandable, |d| {
+                    d.cursor_pointer().hover(|s| s.text_color(hex(t.text))).on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
                         this.run_action(Action::ToggleBotExpanded(id.clone()), window, cx);
-                    })),
-            )
-        });
+                    }))
+                })
+                .child(icon(if open { "chevron-down" } else { "chevron-right" }).size(zpx(14.)))
+        };
         let avatar = div()
             .relative()
             .flex_none()
-            .child(crate::assets::bot_record_avatar(&entry.bot, 34., hex(t.text), hex(t.bg_panel)))
-            .when_some(busy, |d, busy| {
-                let dot = div()
-                    .absolute()
-                    .right(zpx(-2.))
-                    .bottom(zpx(-2.))
-                    .size(zpx(10.))
-                    .rounded_full()
-                    .border_2()
-                    .border_color(hex(t.bg_sidebar))
-                    .bg(hex(if busy == Busy::Running { t.mint } else { t.amber }));
-                // `animate-pulse` while running.
-                if busy == Busy::Running {
-                    d.child(crate::assets::pulse(dot, SharedString::from(format!("bot-busy-{}", entry.bot.bot_id))))
-                } else {
-                    d.child(dot)
-                }
-            });
-        // Over the time and unread dot while hovered, as the TS row swaps them.
+            .child({
+                // The rotating ring marks only the running bot the user is viewing.
+                let running = busy == Some(sidebar::Busy::Running);
+                let motion = self.avatar_motion(format!("av-sidebar-{bot_id}"), running, running && selected);
+                crate::assets::bot_record_avatar_motion(&entry.bot, 34., hex(t.text), hex(t.bg_panel), &motion, cx.reduce_motion())
+            })
+            .when_some(busy, |d, busy| d.child(busy_dot(busy, hex(t.bg_sidebar), t, SharedString::from(format!("bot-busy-{bot_id}")))));
         let actions = div()
-            .absolute()
-            .right_1()
-            .top(zpx(6.))
-            .rounded(zpx(theme::RADIUS))
-            .bg(hex(t.bg_hover))
+            .flex_none()
             .flex()
             .flex_row()
             .items_center()
-            .invisible()
-            .group_hover(group.clone(), |s| s.visible())
+            .gap_0p5()
+            .when(!menu_open, |d| d.invisible().group_hover(group.clone(), |s| s.visible()))
             .child({
                 let id = bot_id.clone();
                 Button::new(SharedString::from(format!("bot-new-{bot_id}")))
                     .ghost()
-                    .xsmall()
+                    .icon_xs()
+                    .size(zpx(20.))
                     .icon(icon("plus"))
-                    .tooltip("New chat")
+                    .disabled(creating)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         cx.stop_propagation();
                         this.run_action(Action::NewChat(id.clone()), window, cx);
                     }))
             })
-            .child(self.menu_button(format!("bot-menu-{bot_id}"), menu.to_vec(), cx));
-        let unread_dot = div().size(zpx(7.)).flex_none().rounded_full().when(entry.unread, |d| d.bg(hex(theme::UNREAD_BLUE)));
+            .child(self.menu_button(menu_id, menu, 208., cx));
         // `text-[12.5px] leading-5`, medium (semibold while unread).
-        let mut name = trunc(div().text_size(zpx(12.5)).line_height(zpx(20.)).font_weight(gpui::FontWeight::MEDIUM)).child(entry.bot.name.clone());
-        if entry.unread {
-            name = name.font_weight(gpui::FontWeight::SEMIBOLD);
-        }
-        let row = div()
-            .id(SharedString::from(format!("bot-{bot_id}")))
-            .group(group)
-            .relative()
+        let name = trunc(div().flex_1().text_size(zpx(12.5)).line_height(zpx(20.)))
+            .font_weight(if entry.unread { gpui::FontWeight::SEMIBOLD } else { gpui::FontWeight::MEDIUM })
+            .child(entry.bot.name.clone());
+        let title: SharedString = if entry.hidden { format!("{} (hidden from sidebar)", entry.bot.name).into() } else { entry.bot.name.clone().into() };
+        let main = div()
+            .id(SharedString::from(format!("bot-main-{bot_id}")))
+            .flex_1()
+            .min_w_0()
             .flex()
             .flex_row()
-            .gap_2()
             .items_center()
-            .px_1()
+            .gap_2()
             .py_1()
-            .min_h(zpx(48.))
-            .rounded(zpx(theme::RADIUS))
             .cursor_pointer()
-            .hover(|s| s.bg(hex(t.bg_hover)))
-            .when(selected && !open, |d| d.bg(hex(t.text).opacity(0.08)))
-            .child(chevron)
+            .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
             .child(avatar)
             .child(
                 div()
@@ -1186,28 +1277,52 @@ impl NoopApp {
                         div()
                             .flex()
                             .flex_row()
-                            .gap_1()
+                            .gap_1p5()
                             .items_center()
                             .child(name)
-                            .when(entry.hidden, |d| d.child(div().text_color(hex(t.muted)).child(icon("eye-off").size(zpx(12.)))))
-                            .child(div().flex_1())
-                            .child(div().text_size(zpx(10.)).text_color(hex(t.muted).opacity(0.75)).child(time)),
+                            .when(entry.hidden, |d| d.child(div().flex_none().text_color(hex(t.muted)).child(icon("eye-off").size(zpx(12.)))))
+                            .when_some(time, |d, time| d.child(div().flex_none().text_size(zpx(10.)).text_color(hex(t.muted).opacity(0.75)).child(time))),
                     )
                     .child(
                         div()
                             .flex()
                             .flex_row()
-                            .gap_1()
+                            .gap_1p5()
                             .items_center()
                             .child(trunc(div().flex_1().text_size(zpx(11.5)).line_height(zpx(16.)).text_color(if entry.unread { hex(t.text).opacity(0.8) } else { hex(t.muted) })).child(preview))
-                            .child(unread_dot),
+                            .when(entry.unread, |d| d.child(div().size(zpx(8.)).flex_none().rounded_full().bg(hex(theme::UNREAD_BLUE)))),
                     ),
             )
-            .child(actions)
             .on_click({
                 let id = bot_id.clone();
                 cx.listener(move |this, _, window, cx| this.run_action(Action::ClickBot(id.clone()), window, cx))
             });
+        let row = div()
+            .id(SharedString::from(format!("bot-{bot_id}")))
+            .group(group)
+            .relative()
+            .flex()
+            .flex_row()
+            .gap_1()
+            .items_center()
+            .px_1()
+            .min_h(zpx(48.))
+            .rounded(zpx(theme::RADIUS_MD))
+            .on_hover({
+                let key = format!("av-sidebar-{bot_id}");
+                cx.listener(move |this, hovered: &bool, _, cx| this.avatar_host_hovered(&key, *hovered, cx))
+            })
+            .map(|d| {
+                if selected && !open {
+                    d.bg(hex(t.text).opacity(0.08)).text_color(hex(t.text))
+                } else {
+                    let (hover, text) = (hex(t.bg_hover).opacity(0.6), hex(t.text));
+                    d.text_color(hex(t.text_secondary)).hover(move |s| s.bg(hover).text_color(text))
+                }
+            })
+            .child(chevron)
+            .child(main)
+            .child(actions);
         let row = if self.caps().sidebar_update {
             let row = self.drag_source(row, DragKind::Bot, &bot_id, &entry.bot.name, cx);
             let (id, unassigned) = (bot_id.clone(), matches!(target, BotTarget::Unassigned));
@@ -1231,31 +1346,38 @@ impl NoopApp {
         } else {
             row
         };
-        let row = row.context_menu(move |m, window, cx| build_menu(m, &menu, &app, window, cx));
-        let mut column = div().flex().flex_col().child(row);
+        let mut column = div().flex().flex_col().gap_0p5().child(row);
         if open {
-            let mut children = div().ml_4().pl_1p5().border_l_1().border_color(hex(t.line_soft)).flex().flex_col().gap_0p5();
+            let mut children = div().ml_4().pl_1p5().border_l_1().border_color(hex(t.line_soft).opacity(0.7)).flex().flex_col().gap_0p5();
             for chat in &entry.chats {
                 children = children.child(self.render_chat(chat, t, cx));
             }
             let id = bot_id.clone();
+            let text = hex(t.text);
             children = children.child(
                 div()
                     .id(SharedString::from(format!("bot-newchat-{bot_id}")))
+                    .w_full()
                     .flex()
                     .flex_row()
                     .gap_2()
                     .items_center()
                     .px_2()
                     .py_1()
-                    .rounded(zpx(theme::RADIUS))
-                    .text_xs()
+                    .rounded(zpx(theme::RADIUS_MD))
+                    .text_size(zpx(11.5))
                     .text_color(hex(t.muted))
-                    .cursor_pointer()
-                    .hover(|s| s.bg(hex(t.bg_hover)))
-                    .child(icon("plus").size(zpx(12.)))
-                    .child("New chat")
-                    .on_click(cx.listener(move |this, _, window, cx| this.run_action(Action::NewChat(id.clone()), window, cx))),
+                    .map(|d| {
+                        if creating {
+                            d.opacity(0.5)
+                        } else {
+                            d.cursor_pointer()
+                                .hover(move |s| s.bg(hex(t.bg_hover)).text_color(text))
+                                .on_click(cx.listener(move |this, _, window, cx| this.run_action(Action::NewChat(id.clone()), window, cx)))
+                        }
+                    })
+                    .child(icon("plus").size(zpx(12.)).flex_none())
+                    .child(trunc(div()).child("New chat")),
             );
             column = column.child(children);
         }
@@ -1264,110 +1386,127 @@ impl NoopApp {
 
     fn render_chat(&self, chat: &SidebarChat, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let id = chat.thread.thread_id.clone();
-        let active = self.selected.as_deref() == Some(id.as_str());
+        let active = self.sidebar_ui.page == Page::Chat && self.selected.as_deref() == Some(id.as_str());
         let (_, base, _, _) = sidebar::chat_accent(&id);
         let state = sidebar::thread_state(&chat.thread, self.sidebar.worker_by_thread.get(&id));
         let group = SharedString::from(format!("chat-{id}"));
-        let menu = Rc::new(self.chat_menu(chat));
-        let app = cx.entity().downgrade();
+        let menu_id = format!("chat-menu-{id}");
+        let menu_open = self.menu_open(&menu_id);
         let mark = div()
             .relative()
             .flex_none()
+            .flex()
             .text_color(hex(t.muted))
-            .child(icon("message-square"))
-            .child(
-                div()
-                    .absolute()
-                    .right(zpx(-2.))
-                    .bottom(zpx(-2.))
-                    .size(zpx(7.))
-                    .rounded_full()
-                    .border_1()
-                    .border_color(hex(t.bg_sidebar))
-                    .bg(hex(base)),
-            );
-        let title = match self.rename_field(&RenameTarget::Chat(id.clone()), cx) {
+            .child(icon("message-square").size(zpx(14.)))
+            .child(ring_dot(7., 1.5, hex(t.bg_sidebar), hex(base)).absolute().right(zpx(-2. - 1.5)).bottom(zpx(-2. - 1.5)));
+        let main = match self.rename_field(&RenameTarget::Chat(id.clone()), cx) {
             Some(field) => field,
             None => {
-                let mut title = trunc(div().flex_1().text_xs()).child(chat.title.clone());
-                if chat.unread {
-                    title = title.font_weight(gpui::FontWeight::SEMIBOLD);
+                let weight = if chat.unread {
+                    gpui::FontWeight::SEMIBOLD
                 } else if active {
-                    title = title.font_weight(gpui::FontWeight::MEDIUM);
-                }
-                title.into_any_element()
-            }
-        };
-        let state_line = state.map(|label| {
-            let color = match label {
-                "Running" => t.mint,
-                "Approval required" | "Input required" => t.amber,
-                _ => t.muted,
-            };
-            div()
-                .flex()
-                .flex_row()
-                .gap_1()
-                .items_center()
-                .text_size(zpx(11.))
-                .text_color(hex(color))
-                .when(label == "Running", |d| d.child(div().size(zpx(6.)).rounded_full().bg(hex(t.mint))))
-                .child(label)
-        });
-        div()
-            .id(SharedString::from(format!("chat-{id}")))
-            .group(group.clone())
-            .relative()
-            .flex()
-            .flex_row()
-            .gap_2()
-            .items_center()
-            .px_2()
-            .py_1()
-            .rounded(zpx(theme::RADIUS))
-            .cursor_pointer()
-            .hover(|s| s.bg(hex(t.bg_hover)))
-            .when(active, |d| d.bg(hexa(t.coral_soft)))
-            .child(mark)
-            .child(
+                    gpui::FontWeight::MEDIUM
+                } else {
+                    gpui::FontWeight::NORMAL
+                };
+                let title = trunc(div().flex_1().text_size(zpx(12.)).line_height(zpx(20.)).font_weight(weight)).child(chat.title.clone());
+                let state_line = state.map(|label| {
+                    let color = match label {
+                        "Running" => t.mint,
+                        "Approval required" | "Input required" => t.amber,
+                        _ => t.muted,
+                    };
+                    div()
+                        .flex()
+                        .flex_row()
+                        .gap_1p5()
+                        .items_center()
+                        .pl_5()
+                        .text_size(zpx(10.5))
+                        .line_height(gpui::relative(1.25))
+                        .text_color(hex(color))
+                        .when(label == "Running", |d| d.child(div().size(zpx(6.)).flex_none().rounded_full().bg(hex(color))))
+                        .child(trunc(div()).child(label))
+                });
                 div()
+                    .id(SharedString::from(format!("chat-main-{id}")))
                     .flex_1()
                     .min_w_0()
                     .flex()
                     .flex_col()
+                    .gap_0p5()
+                    .px_2()
+                    .py_1()
+                    .cursor_pointer()
                     .child(
                         div()
                             .flex()
                             .flex_row()
-                            .gap_1()
+                            .gap_1p5()
                             .items_center()
+                            .child(mark)
                             .child(title)
                             .when(chat.archived, |d| {
                                 d.child(
-                                    div().px_1().rounded_sm().bg(hex(t.bg_panel)).text_size(zpx(10.)).text_color(hex(t.muted)).child("Archived"),
+                                    div()
+                                        .flex_none()
+                                        .h(zpx(16.))
+                                        .flex()
+                                        .items_center()
+                                        .px_1()
+                                        .rounded(zpx(theme::RADIUS_XS))
+                                        .border_1()
+                                        .border_color(hex(t.line))
+                                        .text_size(zpx(9.5))
+                                        .font_weight(gpui::FontWeight::MEDIUM)
+                                        .text_color(hex(t.muted))
+                                        .child("Archived"),
                                 )
                             })
-                            .when(chat.unread, |d| d.child(div().size(zpx(7.)).rounded_full().bg(hex(theme::UNREAD_BLUE))))
-                            .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(self.sidebar.relative_time(sidebar::thread_activity_at(&chat.thread)))),
+                            .when(chat.unread, |d| d.child(div().size(zpx(6.)).flex_none().rounded_full().bg(hex(t.coral))))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .text_size(zpx(10.))
+                                    .text_color(hex(t.muted).opacity(0.75))
+                                    .child(self.sidebar.relative_time(sidebar::thread_activity_at(&chat.thread))),
+                            ),
                     )
-                    .children(state_line),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .right_1()
-                    .top(zpx(3.))
-                    .rounded(zpx(theme::RADIUS))
-                    .bg(hex(t.bg_hover))
-                    .invisible()
-                    .group_hover(group, |s| s.visible())
-                    .child(self.menu_button(format!("chat-menu-{id}"), menu.to_vec(), cx)),
-            )
-            .on_click({
-                let id = id.clone();
-                cx.listener(move |this, _, window, cx| this.run_action(Action::OpenThread(id.clone()), window, cx))
+                    .children(state_line)
+                    .on_click({
+                        let id = id.clone();
+                        cx.listener(move |this, _, window, cx| this.run_action(Action::OpenThread(id.clone()), window, cx))
+                    })
+                    .into_any_element()
+            }
+        };
+        let editing = matches!(&self.sidebar_ui.rename, Some(Rename { target: RenameTarget::Chat(r), .. }) if *r == id);
+        let menu = (!editing).then(|| {
+            div()
+                .flex_none()
+                .when(!menu_open, |d| d.invisible().group_hover(group.clone(), |s| s.visible()))
+                .child(self.menu_button(menu_id, self.chat_menu(chat), 192., cx))
+        });
+        div()
+            .id(SharedString::from(format!("chat-{id}")))
+            .group(group.clone())
+            .flex()
+            .flex_row()
+            .gap_1()
+            .items_center()
+            .pr_1()
+            .rounded(zpx(theme::RADIUS_MD))
+            .border_1()
+            .map(|d| {
+                if active {
+                    d.border_color(hex(t.line).opacity(0.6)).bg(hex(t.text).opacity(0.08)).text_color(hex(t.text)).shadow(theme::shadow_2xs())
+                } else {
+                    let (hover, text) = (hex(t.bg_hover), hex(t.text));
+                    d.border_color(gpui::transparent_black()).text_color(hex(t.text_secondary)).hover(move |s| s.bg(hover).text_color(text))
+                }
             })
-            .context_menu(move |m, window, cx| build_menu(m, &menu, &app, window, cx))
+            .child(main)
+            .children(menu)
             .into_any_element()
     }
 
@@ -1377,42 +1516,90 @@ impl NoopApp {
         let active = if self.caps().group_chat {
             self.sidebar_ui.page == Page::Group && self.group.as_ref().is_some_and(|g| g.team_id == team_id)
         } else {
-            self.selected.as_ref().is_some_and(|s| *s == leader || group.party_threads.iter().any(|p| &p.thread_id == s))
+            self.sidebar_ui.page == Page::Chat && self.selected.as_ref().is_some_and(|s| *s == leader || group.party_threads.iter().any(|p| &p.thread_id == s))
         };
-        let menu = Rc::new(self.group_menu(group));
-        let app = cx.entity().downgrade();
-        let mut cluster = div().flex().flex_row().flex_none();
-        for (ix, party) in group.parties.iter().take(3).enumerate() {
-            let harness = party.agent_id.clone();
-            cluster = cluster.child(
+        let busy = sidebar::threads_busy_state(&group.party_threads, &self.sidebar.worker_by_thread);
+        let hover_key = SharedString::from(format!("team-{team_id}"));
+        let menu_id = format!("team-menu-{team_id}");
+        let menu_open = self.menu_open(&menu_id);
+        if let Some(field) = self.rename_field(&RenameTarget::Group(team_id.clone()), cx) {
+            return div().min_h(zpx(48.)).flex().items_center().px_1().child(field).into_any_element();
+        }
+        // The ring is the row's own surface (sidebar, hover tint, active tint) so the overlap reads as a gap.
+        let sidebar_bg = hex(t.bg_sidebar);
+        let ring = if active { mix(hex(t.text), sidebar_bg, 0.08) } else { sidebar_bg };
+        let ring_hover = if active { ring } else { mix(hex(t.bg_hover), sidebar_bg, 0.6) };
+        // `AvatarCluster`: the first avatar on top (GPUI paints later children over earlier ones,
+        // so the children go last-first in a reversed row), each with an outside `ring-2`.
+        let shown: Vec<_> = group.parties.iter().take(3).collect();
+        let extra = group.parties.len() - shown.len();
+        let size = 22.;
+        let mut items: Vec<AnyElement> = Vec::new();
+        if extra > 0 {
+            items.push(
                 div()
-                    .when(ix > 0, |d| d.ml(zpx(-8.)))
-                    .rounded(zpx(22. * 0.3 + 2.))
-                    .border_2()
-                    .border_color(hex(t.bg_sidebar))
-                    .child(crate::assets::party_avatar(self.sidebar.bot(&party.bot_id), &party.bot_id, &harness, 22., hex(t.text), hex(t.bg_panel))),
+                    .ml(zpx(-4.))
+                    .rounded_full()
+                    .bg(hex(t.bg_hover))
+                    .px_1()
+                    .text_size(zpx(10.))
+                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .text_color(hex(t.muted))
+                    .child(format!("+{extra}"))
+                    .into_any_element(),
             );
         }
+        for (ix, party) in shown.iter().enumerate().rev() {
+            items.push(
+                div()
+                    .relative()
+                    .when(ix > 0, |d| d.ml(zpx(-8.)))
+                    .size(zpx(size))
+                    .flex_none()
+                    .child(
+                        div()
+                            .absolute()
+                            .top(zpx(-2.))
+                            .left(zpx(-2.))
+                            .size(zpx(size + 4.))
+                            .rounded(zpx(size * 0.3 + 2.))
+                            .bg(ring)
+                            .group_hover(hover_key.clone(), move |s| s.bg(ring_hover)),
+                    )
+                    .child(div().absolute().top_0().left_0().child(crate::assets::party_avatar(
+                        self.sidebar.bot(&party.bot_id),
+                        &party.bot_id,
+                        &party.agent_id,
+                        size,
+                        hex(t.text),
+                        hex(t.bg_panel),
+                    )))
+                    .into_any_element(),
+            );
+        }
+        let cluster = div().flex().flex_row_reverse().items_center().flex_none().children(items);
         let names: Vec<String> = group.parties.iter().map(|p| p.name.clone()).filter(|n| !n.is_empty()).collect();
         let preview = if group.preview.is_empty() { names.join(", ") } else { group.preview.clone() };
-        let title = match self.rename_field(&RenameTarget::Group(team_id.clone()), cx) {
-            Some(field) => field,
-            None => trunc(div().flex_1().text_size(zpx(12.5)).line_height(zpx(20.)).font_weight(gpui::FontWeight::MEDIUM)).child(group.title.clone()).into_any_element(),
-        };
-        div()
-            .id(SharedString::from(format!("team-{team_id}")))
+        let title: SharedString = group.title.clone().into();
+        let main = div()
+            .id(SharedString::from(format!("team-main-{team_id}")))
+            .flex_1()
+            .min_w_0()
             .flex()
             .flex_row()
-            .gap_2()
             .items_center()
-            .px_2()
+            .gap_2()
             .py_1()
-            .min_h(zpx(48.))
-            .rounded(zpx(theme::RADIUS))
+            .pl_1()
             .cursor_pointer()
-            .hover(|s| s.bg(hex(t.bg_hover)))
-            .when(active, |d| d.bg(hex(t.text).opacity(0.08)))
-            .child(cluster)
+            .tooltip(move |window, cx| Tooltip::new(title.clone()).build(window, cx))
+            .child(
+                div()
+                    .relative()
+                    .flex_none()
+                    .child(cluster)
+                    .when_some(busy, |d, busy| d.child(busy_dot(busy, sidebar_bg, t, SharedString::from(format!("team-busy-{team_id}"))))),
+            )
             .child(
                 div()
                     .flex_1()
@@ -1423,18 +1610,43 @@ impl NoopApp {
                         div()
                             .flex()
                             .flex_row()
-                            .gap_1()
+                            .gap_1p5()
                             .items_center()
-                            .child(title)
-                            .child(div().text_size(zpx(10.)).text_color(hex(t.muted).opacity(0.75)).child(self.sidebar.relative_time(&group.latest_at))),
+                            .child(trunc(div().flex_1().text_size(zpx(12.5)).line_height(zpx(20.)).font_weight(gpui::FontWeight::MEDIUM)).child(group.title.clone()))
+                            .child(div().flex_none().text_size(zpx(10.)).text_color(hex(t.muted).opacity(0.75)).child(self.sidebar.relative_time(&group.latest_at))),
                     )
                     .child(trunc(div().text_size(zpx(11.5)).line_height(zpx(16.)).text_color(hex(t.muted))).child(preview)),
             )
             .on_click({
                 let team_id = team_id.clone();
                 cx.listener(move |this, _, window, cx| this.run_action(Action::OpenGroup(team_id.clone()), window, cx))
+            });
+        div()
+            .id(SharedString::from(format!("team-{team_id}")))
+            .group(hover_key.clone())
+            .relative()
+            .flex()
+            .flex_row()
+            .gap_1()
+            .items_center()
+            .px_1()
+            .min_h(zpx(48.))
+            .rounded(zpx(theme::RADIUS_MD))
+            .map(|d| {
+                if active {
+                    d.bg(hex(t.text).opacity(0.08)).text_color(hex(t.text))
+                } else {
+                    let (hover, text) = (hex(t.bg_hover).opacity(0.6), hex(t.text));
+                    d.text_color(hex(t.text_secondary)).hover(move |s| s.bg(hover).text_color(text))
+                }
             })
-            .context_menu(move |m, window, cx| build_menu(m, &menu, &app, window, cx))
+            .child(main)
+            .child(
+                div()
+                    .flex_none()
+                    .when(!menu_open, |d| d.invisible().group_hover(hover_key, |s| s.visible()))
+                    .child(self.menu_button(menu_id, self.group_menu(group), 192., cx)),
+            )
             .into_any_element()
     }
 
@@ -1443,57 +1655,68 @@ impl NoopApp {
         let collapsed = section.collapsed && self.sidebar.query.is_empty();
         let id = section.id.clone();
         let group = SharedString::from(format!("section-{id}"));
-        let menu = Rc::new(self.section_menu(section, index));
-        let app = cx.entity().downgrade();
+        let menu_id = format!("section-menu-{id}");
+        let menu_open = self.menu_open(&menu_id);
         let unread = bots.iter().filter(|b| b.unread).count();
-        let name = match self.rename_field(&RenameTarget::Section(id.clone()), cx) {
+        let inner = match self.rename_field(&RenameTarget::Section(id.clone()), cx) {
             Some(field) => field,
-            None => trunc(div().flex_1()).child(section.name.clone()).into_any_element(),
+            None => div()
+                .id(SharedString::from(format!("section-toggle-{id}")))
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_row()
+                .gap_1()
+                .items_center()
+                .cursor_pointer()
+                .child(trunc(div().flex_1().text_size(zpx(11.5)).font_weight(gpui::FontWeight::SEMIBOLD)).child(section.name.clone()))
+                .when(collapsed && !bots.is_empty(), |d| {
+                    d.child(
+                        div()
+                            .flex_none()
+                            .font_family(crate::MONO_FONT)
+                            .text_size(zpx(10.))
+                            .text_color(if unread > 0 { hex(t.coral) } else { hex(t.muted).opacity(0.75) })
+                            .child(if unread > 0 { unread.to_string() } else { bots.len().to_string() }),
+                    )
+                })
+                .child(icon(if collapsed { "chevron-right" } else { "chevron-down" }).size(zpx(14.)).flex_none())
+                .on_click({
+                    let id = id.clone();
+                    cx.listener(move |this, _, window, cx| this.run_action(Action::ToggleSection(id.clone()), window, cx))
+                })
+                .into_any_element(),
         };
+        let hover = hex(t.bg_hover).opacity(0.5);
         let mut header = div()
             .id(SharedString::from(format!("section-{id}")))
             .group(group.clone())
+            .h_7()
             .flex()
             .flex_row()
             .gap_1()
             .items_center()
-            .px_2()
-            .pt_3()
-            .pb_1()
-            .text_xs()
-            .font_weight(gpui::FontWeight::SEMIBOLD)
+            .px_1p5()
+            .rounded(zpx(theme::RADIUS_MD))
             .text_color(hex(t.muted))
-            .cursor_pointer()
-            .child(icon(if collapsed { "chevron-right" } else { "chevron-down" }).size(zpx(12.)))
-            .child(name)
-            .when(collapsed, |d| {
-                d.child(if unread > 0 {
-                    div().text_color(hex(theme::UNREAD_BLUE)).child(unread.to_string())
-                } else {
-                    div().child(bots.len().to_string())
-                })
-            })
-            .on_click({
-                let id = id.clone();
-                cx.listener(move |this, _, window, cx| this.run_action(Action::ToggleSection(id.clone()), window, cx))
-            });
+            .hover(move |s| s.bg(hover))
+            .child(inner);
         if caps.sidebar_update {
-            header = header
-                .child(div().invisible().group_hover(group, |s| s.visible()).child(self.menu_button(format!("section-menu-{id}"), menu.to_vec(), cx)));
+            header = header.child(
+                div()
+                    .flex_none()
+                    .when(!menu_open, |d| d.invisible().group_hover(group, |s| s.visible()))
+                    .child(self.menu_button(menu_id, self.section_menu(section, index), 192., cx)),
+            );
         }
-        let header = if caps.sidebar_update {
-            header.context_menu(move |m, window, cx| build_menu(m, &menu, &app, window, cx)).into_any_element()
-        } else {
-            header.into_any_element()
-        };
         let header = if caps.sidebar_update && !matches!(&self.sidebar_ui.rename, Some(Rename { target: RenameTarget::Section(r), .. }) if *r == id) {
             self.drag_source(div().id(SharedString::from(format!("section-drag-{id}"))).child(header), DragKind::Section, &id, &section.name, cx).into_any_element()
         } else {
-            header
+            header.into_any_element()
         };
         let mut column = div().id(SharedString::from(format!("section-box-{id}"))).relative().flex().flex_col().gap_0p5().child(header);
         if caps.sidebar_update {
-            let header_h = zpx(32.);
+            let header_h = zpx(28.);
             let section_id = id.clone();
             let hint = self.sidebar_ui.drop_hint.clone().filter(|h| {
                 h.0 == format!("section:{id}") && self.sidebar_ui.dragging == Some(DragKind::Section) && cx.has_active_drag()
@@ -1516,7 +1739,7 @@ impl NoopApp {
                         this.drop_on(d, BotTarget::Section(id.clone(), None), false, cx);
                     })
                 })
-                .when_some(hint, |c, (_, after)| c.child(drop_line(after, t)));
+                .when_some(hint, |c, (_, after)| c.child(section_drop_line(after, t)));
         }
         if !collapsed {
             if bots.is_empty() {
@@ -1526,7 +1749,7 @@ impl NoopApp {
                     .filter(|b| self.sidebar.bot(b).is_some() && self.sidebar.state.hidden_bot_ids.contains(b))
                     .count();
                 let text = if hidden > 0 { format!("{} hidden bot{}", hidden, if hidden == 1 { "" } else { "s" }) } else { "Drag bots here".into() };
-                column = column.child(div().px_2().py_1().text_size(zpx(11.)).text_color(hex(t.faint)).child(text));
+                column = column.child(div().px_2().py_1().text_size(zpx(11.)).text_color(hex(t.muted).opacity(0.7)).child(text));
             }
             for entry in bots {
                 column = column.child(self.render_bot(entry, &BotTarget::Section(id.clone(), None), t, cx));
@@ -1546,8 +1769,13 @@ impl NoopApp {
         let selected = self.selected.clone().unwrap_or_default();
         let active_bot = self.sidebar.row_bot_of_thread(&selected).map(str::to_string);
         let (mut rows, mut unread_ixs, mut active_ix) = (Vec::new(), Vec::new(), None);
-        let empty = groups.pinned.is_empty() && team_groups.is_empty() && groups.sections.is_empty() && groups.unassigned.is_empty();
-        if empty {
+        if self.sidebar_ui.error.is_some() {
+            rows.push(SidebarRow::Error);
+        }
+        // `showUnassigned`: also while a bot is dragged, as a drop target.
+        let show_unassigned = !groups.unassigned.is_empty() || (cx.has_active_drag() && self.sidebar_ui.dragging == Some(DragKind::Bot));
+        let empty = groups.pinned.is_empty() && team_groups.is_empty() && groups.sections.is_empty() && !show_unassigned;
+        if empty && (!query.trim().is_empty() || self.sidebar.bots.is_empty()) {
             rows.push(SidebarRow::Empty);
         }
         let is_active = |e: &BotEntry| active_bot.as_deref() == Some(e.bot.bot_id.as_str());
@@ -1581,7 +1809,7 @@ impl NoopApp {
             }
             rows.push(SidebarRow::Section(i));
         }
-        if !groups.unassigned.is_empty() {
+        if show_unassigned {
             rows.push(SidebarRow::UnassignedHeader);
             for (i, entry) in groups.unassigned.iter().enumerate() {
                 if entry.unread {
@@ -1604,6 +1832,7 @@ impl NoopApp {
             let keep = old.min(rows.len());
             state.splice(keep..old, rows.len() - keep);
         }
+        let estimates = Rc::new(rows.iter().map(|row| zpx(self.row_estimate(*row))).collect::<Vec<_>>());
         self.sidebar_ui.rows = Rc::new(rows);
         if std::mem::take(&mut self.sidebar_ui.reveal_pending)
             && let Some(ix) = active_ix
@@ -1667,15 +1896,39 @@ impl NoopApp {
                     })),
             )
         });
-        let list = div().id("sidebar-list").flex_1().min_h_0().relative().child(list).child(measure).children(more_unreads);
-        // TS shows `⌘K` only on hover or focus; the clear button while there is a query.
-        let search_suffix = (!query.is_empty()).then(|| {
-            Button::new("sidebar-search-clear")
-                .ghost()
-                .xsmall()
-                .icon(icon("close").size(zpx(12.)))
-                .on_click(cx.listener(|this, _, window, cx| this.clear_search(window, cx)))
-        });
+        let list = div().id("sidebar-list").flex_1().min_h_0().relative().child(crate::scrollbar::estimated_list_scrollbar("sidebar-rows", list, &state, estimates)).child(measure).children(more_unreads);
+        // The clear button while there is a query, else `⌘K` on hover or focus.
+        let search_focused = self.sidebar_ui.search.read(cx).focus_handle(cx).is_focused(window);
+        let search_suffix = if query.is_empty() {
+            let m = if cfg!(target_os = "macos") { "⌘" } else { "Ctrl+" };
+            div()
+                .rounded(zpx(theme::RADIUS_XS))
+                .border_1()
+                .border_color(hex(t.line).opacity(0.7))
+                .bg(hex(t.bg_canvas).opacity(0.4))
+                .px_1()
+                .py(zpx(1.))
+                .text_size(zpx(9.5))
+                .font_weight(gpui::FontWeight::MEDIUM)
+                .text_color(hex(t.muted).opacity(0.7))
+                .when(!search_focused, |d| d.hidden().group_hover("sidebar-search", |s| s.flex()))
+                .child(format!("{m}K"))
+                .into_any_element()
+        } else {
+            div()
+                .id("sidebar-search-clear")
+                .rounded(zpx(theme::RADIUS_XS))
+                .p(zpx(2.))
+                .cursor_pointer()
+                .text_color(hex(t.muted))
+                .hover(|s| s.text_color(hex(t.text)))
+                .child(icon("close").size(zpx(12.)))
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.clear_search(window, cx);
+                    this.focus_search_field(window, cx);
+                }))
+                .into_any_element()
+        };
         let new_bot_probe = self.tour_probe("new-bot");
         // The "Bots" header row (`mt-1.5 h-7 px-2`), under the search and the navigation rows.
         let on_bots = self.sidebar_ui.page == Page::Bots;
@@ -1686,18 +1939,22 @@ impl NoopApp {
             .flex()
             .flex_row()
             .items_center()
+            .justify_between()
             .gap_1()
             .px_2()
             .child(
-                div().flex_1().min_w_0().child(
+                div().min_w_0().child(
                     div()
                         .id("sidebar-bots-page")
                         .relative()
                         .children(self.tour_probe("nav-bots"))
+                        .when_some(self.tour_entry_focus("nav-bots"), |d, f| d.track_focus(&f))
                         .cursor_pointer()
+                        .rounded(zpx(theme::RADIUS_XS))
                         .px_2()
                         .py_0p5()
-                        .text_xs()
+                        .t_xs()
+                        .line_height(zpx(16.))
                         .font_weight(gpui::FontWeight::SEMIBOLD)
                         .text_color(if on_bots { hex(t.text) } else { hex(t.muted).opacity(0.8) })
                         .hover(|s| s.text_color(hex(t.text)))
@@ -1705,12 +1962,12 @@ impl NoopApp {
                         .on_click(cx.listener(|this, _, window, cx| this.run_action(Action::ShowPage(Page::Bots), window, cx))),
                 ),
             )
+            .child(div().flex_none().flex().flex_row().items_center().gap_0p5()
             .when(caps.sidebar_update, |d| {
                 d.child(
                     Button::new("sidebar-new-section")
                         .ghost()
-                        .xsmall()
-                        .text_color(hex(t.muted))
+                        .icon_xs()
                         .icon(icon("folder-plus"))
                         .tooltip("New section")
                         .on_click(cx.listener(|this, _, window, cx| this.run_action(Action::NewSection, window, cx))),
@@ -1721,22 +1978,27 @@ impl NoopApp {
                     div().relative().child(
                         Button::new("sidebar-new-bot")
                             .ghost()
-                            .xsmall()
+                            .xs()
+                            .h(zpx(24.))
+                            .gap(zpx(4.))
+                            .px(zpx(6.))
+                            .text_size(zpx(11.5))
                             .icon(icon("plus"))
+                            .icon_size(14.)
                             .label("New bot")
                             .tooltip("New bot")
                             .on_click(cx.listener(|this, _, window, cx| this.run_action(Action::NewBot(None), window, cx))),
                     )
                     .children(new_bot_probe),
                 )
-            });
+            }));
         // With Pinned empty, its drop target covers the header row while a bot is dragged.
         let pin_here = (caps.sidebar_update && groups.pinned.is_empty() && cx.has_active_drag() && self.sidebar_ui.dragging == Some(DragKind::Bot)).then(|| {
             let over = self.sidebar_ui.drop_hint.as_ref().is_some_and(|h| h.0 == "pinned");
             div()
                 .id("sidebar-pinned-drop")
                 .absolute()
-                .top_1()
+                .top_0()
                 .bottom_0()
                 .left_2()
                 .right_2()
@@ -1744,7 +2006,7 @@ impl NoopApp {
                 .items_center()
                 .justify_center()
                 .gap_1p5()
-                .rounded(zpx(theme::RADIUS))
+                .rounded(zpx(theme::RADIUS_MD))
                 .border_1()
                 .border_dashed()
                 .border_color(hex(if over { t.coral } else { t.line }))
@@ -1772,6 +2034,7 @@ impl NoopApp {
         // `sidebar-upper-nav`: the search field (`h-8`, a 5% foreground fill, no border) and the
         // navigation rows.
         let search = div()
+            .group("sidebar-search")
             .h_8()
             .w_full()
             .flex()
@@ -1779,18 +2042,22 @@ impl NoopApp {
             .items_center()
             .gap_2()
             .px_2p5()
-            .rounded(zpx(theme::RADIUS))
-            .bg(hex(t.text).opacity(0.05))
-            .hover(|s| s.bg(hex(t.text).opacity(0.07)))
-            .capture_action(cx.listener(|this, _: &Escape, window, cx| {
-                if !this.sidebar.query.is_empty() {
-                    cx.stop_propagation();
-                    this.clear_search(window, cx);
+            .rounded(zpx(theme::RADIUS_MD))
+            .map(|d| {
+                if search_focused {
+                    d.bg(hex(t.text).opacity(0.08)).border_1().border_color(hex(t.coral).opacity(0.4)).px(zpx(9.))
+                } else {
+                    d.bg(hex(t.text).opacity(0.05)).hover(|s| s.bg(hex(t.text).opacity(0.07)))
                 }
+            })
+            .capture_action(cx.listener(|this, _: &Escape, window, cx| {
+                cx.stop_propagation();
+                this.clear_search(window, cx);
+                window.blur(cx);
             }))
             .child(icon("search").size(zpx(14.)).text_color(hex(t.muted).opacity(0.7)))
             .child(div().flex_1().min_w_0().child(Input::new(&self.sidebar_ui.search).appearance(false).text_size(zpx(13.)).font_weight(gpui::FontWeight::MEDIUM).p_0()))
-            .children(search_suffix);
+            .child(search_suffix);
         let upper_nav = div().flex_none().flex().flex_col().gap_0p5().px_2().pt_2p5().pb_1().child(search).child(self.render_navigation(&t, cx));
         // `sidebar-titlebar-drag` (macOS): clears the traffic lights over the transparent title bar
         // and drags the window.
@@ -1805,33 +2072,38 @@ impl NoopApp {
         let on_archived = self.sidebar_ui.page == Page::Archived;
         let footer = div()
             .id("sidebar-archived")
+            .flex_none()
             .mx_2()
-            .mb_2()
+            .mb_1()
             .px_2()
             .py_1p5()
             .flex()
             .flex_row()
             .gap_2()
             .items_center()
-            .rounded(zpx(theme::RADIUS))
-            .text_xs()
+            .rounded(zpx(theme::RADIUS_MD))
+            .text_size(zpx(12.))
             .font_weight(gpui::FontWeight::MEDIUM)
             .cursor_pointer()
-            .text_color(hex(if on_archived { t.text } else { t.muted }))
-            .when(on_archived, |d| d.bg(hex(t.bg_hover)))
-            .hover(|s| s.bg(hex(t.bg_hover)))
-            .child(icon("archive"))
-            .child(format!("Archived ({archived_count})"))
-            .on_click(cx.listener(move |this, _, window, cx| {
-                let page = if on_archived { Page::Chat } else { Page::Archived };
-                this.run_action(Action::ShowPage(page), window, cx)
-            }));
+            .map(|d| {
+                if on_archived {
+                    d.bg(hex(t.bg_hover)).text_color(hex(t.text))
+                } else {
+                    let (hover, text) = (hex(t.text).opacity(0.06), hex(t.text));
+                    d.text_color(hex(t.muted)).hover(move |s| s.bg(hover).text_color(text))
+                }
+            })
+            .child(icon("archive").size(zpx(14.)).flex_none())
+            .child(trunc(div().flex_1()).child(format!("Archived ({archived_count})")))
+            .on_click(cx.listener(|this, _, window, cx| this.run_action(Action::ShowPage(Page::Archived), window, cx)));
         let shortcuts = self.sidebar_ui.shortcuts_open.then(|| self.render_shortcuts(&t, cx));
         let toolbar = self.render_toolbar(&t, cx);
         let width = self.sidebar_layout_css(window).left_width as f32;
         div()
             .id("sidebar")
             .relative()
+            // The CSS inherited `line-height: 1.5` (each text sets its own size only).
+            .line_height(gpui::relative(1.5))
             .w(zpx(width))
             .h_full()
             .flex_none()
@@ -1843,9 +2115,6 @@ impl NoopApp {
             .children(titlebar)
             .child(upper_nav)
             .child(top)
-            .children(self.sidebar_ui.error.clone().map(|e| {
-                div().mx_2().mb_1().px_2().py_1().rounded(zpx(theme::RADIUS)).bg(hexa(t.danger_soft)).text_xs().text_color(hex(t.danger)).child(e)
-            }))
             .child(list)
             .child(footer)
             .children(shortcuts)
@@ -1855,13 +2124,33 @@ impl NoopApp {
 
     /// `SidebarResizeHandle side="left"` (`z-20`: drawn after the main column, over its edge):
     /// drag to resize, double-click for the default width.
-    pub(crate) fn render_left_resize_handle(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn render_left_resize_handle(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let t = theme::active(cx);
-        let width = self.sidebar_layout_css(window).left_width as f32;
+        let layout = self.sidebar_layout_css(window);
+        let width = layout.left_width as f32;
         let resizing = self.left_resizing();
+        let handle_focus = window.use_keyed_state("left-sidebar-resize-focus", cx, |_, cx| cx.focus_handle()).read(cx).clone();
+        let focus_visible = handle_focus.is_focused(window) && window.last_input_was_keyboard();
+        let (min_width, max_width, current) = (crate::sidebar_resize::MIN_LEFT_SIDEBAR_WIDTH, layout.left_max_width, layout.left_width);
         div()
             .id("left-sidebar-resize-handle")
             .group("left-resize")
+            .track_focus(&handle_focus)
+            .tab_index(0)
+            // `handleKeyDown`: ←/→ 16px (Shift 32px), Home/End to the limits.
+            .on_key_down(cx.listener(move |this, e: &gpui::KeyDownEvent, _, cx| {
+                use crate::sidebar_resize as resize;
+                let step = if e.keystroke.modifiers.shift { resize::KEYBOARD_STEP_LARGE } else { resize::KEYBOARD_STEP };
+                let next = match e.keystroke.key.as_str() {
+                    "right" => resize::clamp_sidebar_width(current + step, min_width, max_width),
+                    "left" => resize::clamp_sidebar_width(current - step, min_width, max_width),
+                    "home" => min_width,
+                    "end" => max_width,
+                    _ => return,
+                };
+                cx.stop_propagation();
+                this.commit_left_width(next, cx);
+            }))
             .absolute()
             .top_0()
             .left(zpx(width - 3.5))
@@ -1876,7 +2165,8 @@ impl NoopApp {
                     .w(zpx(2.))
                     .h_full()
                     .when(resizing, |d| d.bg(hex(t.coral)))
-                    .when(!resizing, |d| d.group_hover("left-resize", |s| s.bg(hex(t.coral).opacity(0.6)))),
+                    .when(!resizing && focus_visible, |d| d.bg(hex(t.coral).opacity(0.8)))
+                    .when(!resizing && !focus_visible, |d| d.group_hover("left-resize", |s| s.bg(hex(t.coral).opacity(0.6)))),
             )
             .on_mouse_down(gpui::MouseButton::Left, cx.listener(|this, e: &gpui::MouseDownEvent, window, cx| {
                 cx.stop_propagation();
@@ -1886,12 +2176,53 @@ impl NoopApp {
     }
 
     /// One row of the virtualized bot list (`SidebarRow`), drawn as the old column drew it.
+    /// A row's height in CSS px before the list has measured it, for the scrollbar: bot rows
+    /// `min-h-12`, chat rows and "New chat" with `gap-0.5`, `h-6` / `h-7` headers.
+    fn row_estimate(&self, row: SidebarRow) -> f32 {
+        const BOT: f32 = 48.;
+        const CHAT: f32 = 30.;
+        const NEW_CHAT: f32 = 26.;
+        const GAP: f32 = 2.;
+        let bot = |entry: &BotEntry| {
+            let open = entry.force_expanded || ((entry.chats.len() > 1) && self.sidebar.is_expanded(&entry.bot.bot_id));
+            if open { BOT + GAP + entry.chats.len() as f32 * (CHAT + GAP) + NEW_CHAT } else { BOT }
+        };
+        let groups = &self.sidebar.groups;
+        match row {
+            SidebarRow::Error => 32.,
+            SidebarRow::Empty => 100.,
+            SidebarRow::PinnedHeader | SidebarRow::GroupsHeader | SidebarRow::UnassignedHeader => 24.,
+            SidebarRow::Pinned(i) => groups.pinned.get(i).map_or(BOT, bot),
+            SidebarRow::Unassigned(i) => groups.unassigned.get(i).map_or(BOT, bot),
+            SidebarRow::Group(_) => BOT,
+            SidebarRow::Section(i) => groups.sections.get(i).map_or(28., |(section, bots)| {
+                if section.collapsed && self.sidebar.query.is_empty() {
+                    28.
+                } else {
+                    28. + bots.iter().map(|b| GAP + bot(b)).sum::<f32>() + if bots.is_empty() { GAP + 26. } else { 0. }
+                }
+            }),
+        }
+    }
+
     fn render_sidebar_row(&self, ix: usize, cx: &mut Context<Self>) -> AnyElement {
         let t = theme::active(cx);
         let rows = &self.sidebar_ui.rows;
         let Some(row) = rows.get(ix).copied() else { return div().into_any_element() };
         let groups = &self.sidebar.groups;
         let el = match row {
+            SidebarRow::Error => div()
+                .mx_1()
+                .px_2()
+                .py_1p5()
+                .rounded(zpx(theme::RADIUS_MD))
+                .border_1()
+                .border_color(hexa(t.danger_border))
+                .bg(hexa(t.danger_soft))
+                .text_size(zpx(11.))
+                .text_color(hex(t.danger))
+                .child(self.sidebar_ui.error.clone().unwrap_or_default())
+                .into_any_element(),
             SidebarRow::Empty => {
                 let no_bots = self.sidebar.query.trim().is_empty();
                 let text = if no_bots { "No bots yet. Create one to start chatting." } else { "No matching bots or chats." };
@@ -1902,12 +2233,12 @@ impl NoopApp {
                     .flex_col()
                     .items_center()
                     .gap_2()
-                    .child(div().text_xs().text_color(hex(t.muted)).text_center().child(text))
+                    .child(div().t_xs().line_height(zpx(16.)).text_color(hex(t.muted)).text_center().child(text))
                     .when(no_bots && self.caps().bot_edit, |d| {
                         d.child(
                             Button::new("sidebar-empty-new-bot")
                                 .outline()
-                                .xsmall()
+                                .xs()
                                 .icon(icon("plus"))
                                 .label("New bot")
                                 .on_click(cx.listener(|this, _, window, cx| this.run_action(Action::NewBot(None), window, cx))),
@@ -1938,8 +2269,21 @@ impl NoopApp {
                 None => div().into_any_element(),
             },
         };
-        // The old column's `px_2` / `gap_0p5` / `pb_2`.
-        div().px_2().pb_0p5().when(ix + 1 == rows.len(), |d| d.pb_2()).child(el).into_any_element()
+        // The list's `px-2 gap-1 pt-0.5 pb-2.5`; inside the Pinned, Groups and Unassigned
+        // blocks (`flex flex-col gap-0.5`) rows are 2px apart.
+        let same_block = matches!(
+            (row, rows.get(ix + 1)),
+            (SidebarRow::PinnedHeader | SidebarRow::Pinned(_), Some(SidebarRow::Pinned(_)))
+                | (SidebarRow::GroupsHeader | SidebarRow::Group(_), Some(SidebarRow::Group(_)))
+                | (SidebarRow::UnassignedHeader | SidebarRow::Unassigned(_), Some(SidebarRow::Unassigned(_)))
+        );
+        div()
+            .px_2()
+            .line_height(gpui::relative(1.5))
+            .when(ix == 0, |d| d.pt_0p5())
+            .map(|d| if ix + 1 == rows.len() { d.pb(zpx(10.)) } else if same_block { d.pb_0p5() } else { d.pb_1() })
+            .child(el)
+            .into_any_element()
     }
 
     /// `navigation`: "Canvas" and "Schedules" (`SidebarNavRow`); the chat view has no entry.
@@ -1948,13 +2292,14 @@ impl NoopApp {
         let canvas_active = self.canvas_active();
         let page = self.sidebar_ui.page;
         let probe_canvas = self.tour_probe("nav-canvas");
+        let canvas_focus = self.tour_entry_focus("nav-canvas");
         let row = |id: &'static str, icon_name: &'static str, label: &'static str, active: bool, badge: Option<String>, action: Action, cx: &mut Context<Self>| {
             div()
                 .id(id)
                 .w_full()
                 .px_2()
                 .py_1p5()
-                .rounded(zpx(theme::RADIUS))
+                .rounded(zpx(theme::RADIUS_MD))
                 .flex()
                 .flex_row()
                 .gap_2p5()
@@ -1963,11 +2308,11 @@ impl NoopApp {
                 .font_weight(gpui::FontWeight::MEDIUM)
                 .cursor_pointer()
                 .when(active, |d| d.bg(hex(t.bg_hover)).text_color(hex(t.text)))
-                .when(!active, |d| d.text_color(hex(t.text).opacity(0.75)).hover(|s| s.bg(hex(t.text).opacity(0.06)).text_color(hex(t.text))))
+                .when(!active, |d| d.text_color(hex(t.text_secondary).opacity(0.75)).hover(|s| s.bg(hex(t.text).opacity(0.06)).text_color(hex(t.text))))
                 .child(icon(icon_name).size(zpx(16.)).text_color(if active { hex(t.text) } else { hex(t.muted).opacity(0.7) }))
                 .child(div().flex_1().min_w_0().child(label))
                 .children(badge.map(|b| {
-                    div().rounded_full().px_1p5().font_family(crate::MONO_FONT).text_size(zpx(10.)).bg(hexa(t.coral_soft)).text_color(hex(t.coral_strong)).child(b)
+                    div().rounded_full().px_1p5().py(zpx(1.)).font_family(crate::MONO_FONT).text_size(zpx(10.)).bg(hexa(t.coral_soft)).text_color(hex(t.coral_strong)).child(b)
                 }))
                 .on_click(cx.listener(move |this, _, window, cx| this.run_action(action.clone(), window, cx)))
         };
@@ -1984,7 +2329,7 @@ impl NoopApp {
             .flex_col()
             .gap_0p5()
             .when(caps.canvas, |d| {
-                d.child(row("sidebar-nav-canvas", "workflow", "Canvas", canvas_active, (busy > 0).then(|| busy.to_string()), Action::ToggleCanvas, cx).relative().children(probe_canvas))
+                d.child(row("sidebar-nav-canvas", "workflow", "Canvas", canvas_active, (busy > 0).then(|| busy.to_string()), Action::ToggleCanvas, cx).relative().children(probe_canvas).when_some(canvas_focus, |d, f| d.track_focus(&f)))
             })
             .when(caps.schedules, |d| {
                 // Local projects only: the daemon host.
@@ -2002,14 +2347,14 @@ impl NoopApp {
                 .items_center()
                 .justify_between()
                 .child(label)
-                .child(div().rounded(zpx(4.)).border_1().border_color(hex(t.line)).bg(hex(t.bg_field)).px_1().text_size(zpx(10.)).child(keys))
+                .child(div().rounded(zpx(theme::RADIUS_XS)).border_1().border_color(hex(t.line)).bg(hex(t.bg_field)).px_1().text_size(zpx(10.)).child(keys))
         };
         div()
             .id("sidebar-shortcuts")
             .mx_2()
             .mb_1p5()
             .p_2p5()
-            .rounded(zpx(8.))
+            .rounded(zpx(theme::RADIUS_LG))
             .border_1()
             .border_color(hex(t.line))
             .bg(hex(t.bg_raised))
@@ -2026,11 +2371,14 @@ impl NoopApp {
                     .text_color(hex(t.text))
                     .child("Keyboard Shortcuts")
                     .child(
-                        Button::new("sidebar-shortcuts-close")
-                            .ghost()
-                            .xsmall()
-                            .icon(icon("close").size(zpx(12.)))
-                            .tooltip("Close shortcuts")
+                        div()
+                            .id("sidebar-shortcuts-close")
+                            .rounded(zpx(theme::RADIUS_XS))
+                            .p(zpx(2.))
+                            .cursor_pointer()
+                            .text_color(hex(t.muted))
+                            .hover(|s| s.text_color(hex(t.text)))
+                            .child(icon("close").size(zpx(12.)))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.sidebar_ui.shortcuts_open = false;
                                 cx.notify();
@@ -2055,9 +2403,12 @@ impl NoopApp {
         let caps = self.caps();
         let m = if cfg!(target_os = "macos") { "⌘" } else { "Ctrl+" };
         let on_settings = self.sidebar_ui.page == Page::Settings;
-        let mut settings = Button::new("sidebar-settings-button").xsmall().icon(icon("settings")).tooltip(format!("Settings ({m},)"));
-        settings = if on_settings { settings.with_variant(gpui_component::button::ButtonVariant::Secondary) } else { settings.ghost() };
-        let settings = settings.on_click(cx.listener(|this, _, window, cx| this.run_action(Action::ShowPage(Page::Settings), window, cx)));
+        let text = hex(t.text);
+        let mut settings = Button::new("sidebar-settings-button").icon_xs().icon(icon("settings")).tooltip(format!("Settings ({m},)"));
+        settings = if on_settings { settings.secondary().text_color(hex(t.muted)).hover(move |s| s.text_color(text)) } else { settings.ghost() };
+        let settings = settings
+            .when_some(self.tour_entry_focus("nav-settings"), |b, f| b.track_focus(&f))
+            .on_click(cx.listener(|this, _, window, cx| this.run_action(Action::ShowPage(Page::Settings), window, cx)));
         let mut help = vec![
             item("Keyboard Shortcuts", "keyboard", Action::ToggleShortcuts),
             item("Agent Setup & Appearance", "school", Action::ShowPage(Page::Settings)),
@@ -2096,16 +2447,16 @@ impl NoopApp {
         let (help, app) = (Rc::new(help), cx.entity().downgrade());
         let help = Button::new("sidebar-help")
             .ghost()
-            .xsmall()
+            .icon_xs()
             .icon(icon("circle-help"))
             .tooltip("Help")
             .dropdown_menu_with_anchor(gpui::Anchor::BottomLeft, move |menu, window, cx| {
-                build_menu(menu.min_w(zpx(208.)), &help, &app, window, cx)
+                build_menu(menu.min_w(zpx(208.) - gpui::px(2.)).max_w(zpx(208.) - gpui::px(2.)), &help, &app, window, cx)
             });
         let canvas_active = self.canvas_active();
         let canvas_label = if canvas_active { "Close workspace Canvas" } else { "Workspace Canvas" };
-        let mut canvas = Button::new("sidebar-toggle-canvas").xsmall().icon(icon("kanban")).tooltip(canvas_label);
-        canvas = if canvas_active { canvas.with_variant(gpui_component::button::ButtonVariant::Secondary) } else { canvas.ghost() };
+        let mut canvas = Button::new("sidebar-toggle-canvas").icon_xs().icon(icon("kanban")).tooltip(canvas_label);
+        canvas = if canvas_active { canvas.secondary().text_color(hex(t.muted)).hover(move |s| s.text_color(text)) } else { canvas.ghost() };
         let canvas = canvas.on_click(cx.listener(|this, _, window, cx| this.run_action(Action::ToggleCanvas, window, cx)));
         div()
             .flex_none()
@@ -2113,20 +2464,22 @@ impl NoopApp {
             .flex_row()
             .items_center()
             .justify_between()
+            .gap_1()
             .px_2()
             .py_2p5()
             .border_t_1()
-            .border_color(hex(t.line))
-            .child(div().flex().items_center().gap_1().child(div().relative().child(settings).children(self.tour_probe("nav-settings"))).child(help).children(account))
+            .border_color(hex(t.line_soft))
+            .child(div().min_w_0().flex().items_center().gap_0p5().child(div().relative().child(settings).children(self.tour_probe("nav-settings"))).child(help).children(account))
             .child(
                 div()
+                    .flex_none()
                     .flex()
                     .items_center()
-                    .gap_1()
+                    .gap_0p5()
                     .child(
                         Button::new("sidebar-reveal-active")
                             .ghost()
-                            .xsmall()
+                            .icon_xs()
                             .icon(icon("crosshair"))
                             .tooltip("Reveal active chat")
                             .on_click(cx.listener(|this, _, window, cx| this.reveal_active(window, cx))),
@@ -2135,7 +2488,7 @@ impl NoopApp {
                         d.child(
                             Button::new("sidebar-assign-agent")
                                 .ghost()
-                                .xsmall()
+                                .icon_xs()
                                 .icon(icon("arrow-right-left"))
                                 .tooltip("Assign / hand off to agent")
                                 .disabled(self.selected.is_none() || self.busy())
@@ -2171,14 +2524,20 @@ impl NoopApp {
         cx.notify();
     }
 
-    /// Cmd/Ctrl+K.
+    /// Cmd/Ctrl+K: focuses the search field and selects its text.
     pub fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.focus_search_field(window, cx);
+        window.dispatch_action(Box::new(gpui_component::input::SelectAll), cx);
+    }
+
+    fn focus_search_field(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.sidebar_ui.search.update(cx, |s, cx| s.focus(window, cx));
     }
 
     /// `ArchivedChatsPage`: archived chats by bot, newest first, with Unarchive and Delete.
-    pub(crate) fn render_archived_page(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn render_archived_page(&mut self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let t = theme::active(cx);
+        let danger = hex(t.danger);
         let caps = self.caps();
         let query = self.sidebar_ui.archived_search.read(cx).value().trim().to_lowercase();
         let mut by_bot: Vec<(String, Vec<sidebar::ArchivedChat>)> = Vec::new();
@@ -2207,7 +2566,7 @@ impl NoopApp {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .rounded(zpx(8.))
+                            .rounded(zpx(theme::RADIUS_LG))
                             .border_1()
                             .border_color(hex(t.line))
                             .bg(hex(t.bg_raised))
@@ -2216,20 +2575,20 @@ impl NoopApp {
                     )
                     .child(div().text_size(zpx(21.)).font_weight(gpui::FontWeight::SEMIBOLD).child("Archived chats")),
             )
-            .children(self.sidebar_ui.error.clone().map(|e| {
-                div().px_3().py_2().rounded(zpx(theme::RADIUS)).bg(hexa(t.danger_soft)).text_xs().text_color(hex(t.danger)).child(e)
+            .children(self.sidebar_ui.archived_error.clone().map(|e| {
+                div().px_3().py_2().rounded(zpx(theme::RADIUS_MD)).border_1().border_color(hexa(t.danger_border)).bg(hexa(t.danger_soft)).t_xs().text_color(hex(t.danger)).child(e)
             }))
-            .child(Input::new(&self.sidebar_ui.archived_search).small().prefix(div().text_color(hex(t.muted)).child(icon("search"))));
+            .child(Input::new(&self.sidebar_ui.archived_search).ts(cx).gap_2().prefix(div().text_color(hex(t.muted)).child(icon("search"))));
         if by_bot.is_empty() {
             let text = if query.is_empty() { "No archived chats." } else { "No matching archived chats." };
-            page = page.child(div().py_8().text_center().text_xs().text_color(hex(t.muted)).child(text));
+            page = page.child(div().py_8().text_center().t_xs().text_color(hex(t.muted)).child(text));
         }
         for (bot_id, items) in by_bot {
             let bot = self.sidebar.bot(&bot_id).cloned();
-            let mut rows = div().flex().flex_col().rounded(zpx(8.)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised));
+            let mut rows = div().flex().flex_col().rounded(zpx(theme::RADIUS_LG)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised));
             for (ix, item) in items.iter().enumerate() {
                 let id = item.thread.thread_id.clone();
-                let archived_at = parse_iso_ms(&item.archived_at).map(local_time).unwrap_or_else(|| item.archived_at.clone());
+                let archived_at = parse_iso_ms(&item.archived_at).map(crate::locale_format::date_time).unwrap_or_else(|| item.archived_at.clone());
                 rows = rows.child(
                     div()
                         .flex()
@@ -2251,7 +2610,7 @@ impl NoopApp {
                             d.child(
                                 Button::new(SharedString::from(format!("unarchive-{id}")))
                                     .outline()
-                                    .small()
+                                    .sm()
                                     .icon(icon("archive-restore"))
                                     .label("Unarchive")
                                     .on_click(cx.listener(move |this, _, window, cx| this.run_action(Action::Unarchive(id.clone()), window, cx))),
@@ -2262,7 +2621,8 @@ impl NoopApp {
                             d.child(
                                 Button::new(SharedString::from(format!("archived-delete-{id}")))
                                     .outline()
-                                    .small()
+                                    .sm()
+                                    .hover(move |s| s.text_color(danger))
                                     .icon(icon("trash"))
                                     .label("Delete")
                                     .on_click(cx.listener(move |this, _, window, cx| this.run_action(Action::DeleteChat(id.clone()), window, cx))),
@@ -2281,7 +2641,7 @@ impl NoopApp {
                             .flex_row()
                             .gap_2()
                             .items_center()
-                            .text_xs()
+                            .t_xs()
                             .font_weight(gpui::FontWeight::SEMIBOLD)
                             .text_color(hex(t.muted))
                             .child(match bot.as_ref() { Some(b) => crate::assets::bot_record_avatar(b, 18., hex(t.text), hex(t.bg_panel)), None => harness_mark("", 18., hex(t.text), hex(t.bg_panel)) })
@@ -2296,72 +2656,60 @@ impl NoopApp {
             .min_w_0()
             .h_full()
             .overflow_y_scroll()
-            .px(zpx(56.))
+            // `px-[clamp(28px,5vw,72px)]`.
+            .px((window.viewport_size().width * 0.05).clamp(zpx(28.), zpx(72.)))
             .pt(zpx(36.))
             .pb(zpx(64.))
             .bg(hex(t.bg_canvas))
             .child(page)
+            .scrollbars()
             .into_any_element()
     }
 
-    /// `confirmDialog`, over everything.
-    pub(crate) fn render_confirm(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// `confirmDialog`, over everything: a native `<dialog>` with the UA's `Canvas` colours,
+    /// Cancel focused, Esc and a backdrop press cancelling.
+    pub(crate) fn render_confirm(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let confirm = self.sidebar_ui.confirm.as_ref()?;
-        let t = theme::active(cx);
-        let accept = Button::new("confirm-accept").small().label(confirm.button).on_click(cx.listener(|this, _, _, cx| this.accept_confirm(cx)));
-        Some(modal(
-            &t,
-            zpx(420.),
-            div()
-                .flex()
-                .flex_col()
-                .gap_3()
-                .child(div().text_size(zpx(14.)).font_weight(gpui::FontWeight::SEMIBOLD).child(confirm.title.clone()))
-                .child(div().text_xs().text_color(hex(t.muted)).child(confirm.body.clone()))
-                .child(
-                    div()
-                        .flex()
-                        .flex_row()
-                        .gap_2()
-                        .justify_end()
-                        .child(Button::new("confirm-cancel").ghost().small().label("Cancel").on_click(cx.listener(|this, _, _, cx| this.cancel_confirm(cx))))
-                        .child(if confirm.danger { accept.danger() } else { accept.primary() }),
-                ),
-        ))
-    }
-}
-
-/// A centered card over a dimmed backdrop.
-pub(crate) fn modal(t: &Tokens, width: gpui::Pixels, body: impl IntoElement) -> AnyElement {
-    let backdrop: Hsla = gpui::hsla(0., 0., 0., 0.45);
-    div()
-        .id("modal-backdrop")
-        .absolute()
-        .inset_0()
-        .bg(backdrop)
-        .flex()
-        .items_center()
-        .justify_center()
-        .occlude()
-        .child(
-            div()
-                .w(width)
-                .p_5()
-                .rounded(zpx(theme::RADIUS_LG))
+        let dark = cx.try_global::<theme::ActiveTheme>().is_some_and(|a| a.0.is_dark());
+        let (canvas, ink) = if dark { (gpui::rgb(0x121212).into(), gpui::white()) } else { (gpui::white(), gpui::black()) };
+        let cancel_focus = crate::dialog::initial_focus("confirm-cancel", window, cx);
+        let button = |id: &'static str, label: &'static str| {
+            Button::new(id)
+                .ghost()
+                .h(zpx(34.))
+                .px(zpx(14.4))
+                .text_size(zpx(14.))
+                .font_weight(gpui::FontWeight::NORMAL)
                 .border_1()
-                .border_color(hex(t.line))
-                .bg(hex(t.bg_raised))
-                .text_color(hex(t.text))
-                .shadow_lg()
-                .child(body),
+                .border_color(ink.opacity(0.2))
+                .text_color(ink)
+                .hover(move |s| s.bg(gpui::transparent_black()).text_color(ink))
+                .label(label)
+        };
+        let (bg, fg) = if confirm.danger { (theme::hex(0xb83b33), gpui::white()) } else { (ink, canvas) };
+        let accept = button("confirm-accept", confirm.button)
+            .border_color(gpui::transparent_black())
+            .bg(bg)
+            .text_color(fg)
+            .hover(move |s| s.bg(bg).text_color(fg))
+            .on_click(cx.listener(|this, _, _, cx| this.accept_confirm(cx)));
+        let cancel = button("confirm-cancel", "Cancel").track_focus(&cancel_focus).on_click(cx.listener(|this, _, _, cx| this.cancel_confirm(cx)));
+        Some(
+            modal(
+                448.,
+                div()
+                    .child(div().mb_2().text_size(zpx(16.)).font_weight(gpui::FontWeight::SEMIBOLD).child(confirm.title.clone()))
+                    .child(div().text_size(zpx(14.)).line_height(gpui::relative(1.5)).child(confirm.body.clone()))
+                    .child(div().mt_5().flex().flex_row().gap_2().justify_end().child(cancel).child(accept)),
+            )
+            .fit()
+            .enter()
+            .backdrop(0.35)
+            .on_close(cx.listener(|this, _, _, cx| this.cancel_confirm(cx)))
+            .card(move |c| c.border_color(ink.opacity(0.15)).bg(canvas).text_color(ink).shadow(vec![gpui::BoxShadow::new(gpui::px(0.), zpx(18.), gpui::hsla(0., 0., 0., 0.18)).blur_radius(zpx(42.))]))
+            .into_any_element(),
         )
-        .into_any_element()
-}
-
-/// `toLocaleString()` without a locale database: `YYYY-MM-DD HH:MM` (UTC).
-fn local_time(ms: i64) -> String {
-    let iso = iso_from_ms(ms);
-    format!("{} {} UTC", &iso[..10], &iso[11..16])
+    }
 }
 
 /// `app-drag` (macOS hidden title bar): a press on a drag bar that no control took moves the

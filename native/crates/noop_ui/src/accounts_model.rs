@@ -187,6 +187,8 @@ pub struct CodexStatus {
     pub requires_credential: bool,
     pub accounts: Vec<CodexAccount>,
     pub login: Login,
+    /// The `model_reasoning_effort` in the user's Codex `config.toml`.
+    pub config_reasoning_effort: Option<String>,
 }
 
 impl CodexStatus {

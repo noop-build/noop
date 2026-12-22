@@ -75,6 +75,11 @@ impl NoopApp {
                 let kind = vault::KINDS.iter().copied().find(|k| *k == item.kind).unwrap_or("env");
                 self.open_vault_editor(kind, Some(item), window, cx);
             }
+            "vaultDetail" => self.open_vault_detail(arg("id"), cx),
+            "vaultLink" => {
+                self.settings.vault.view = Some(crate::desktop_sections_view::VaultView::Link);
+                cx.notify();
+            }
             "vaultField" => self.set_vault_field(&arg("field"), &arg("value"), window, cx),
             "vaultSave" => self.save_vault_item(cx),
             "vaultRevoke" => self.revoke_vault_access(arg("agent"), (arg("scope") == "totp").then_some("totp"), window, cx),
@@ -96,10 +101,7 @@ impl NoopApp {
             }
             "closeTour" => self.close_tour(cx),
             "loadAuth" => self.load_auth(cx),
-            "openAccount" => {
-                self.sidebar_ui.page = crate::sidebar_view::Page::Account;
-                cx.notify();
-            }
+            "openAccount" => self.open_account(cx),
             "signIn" => self.auth_call("desktop:open-login", cx),
             "signOut" => self.auth_call("desktop:sign-out", cx),
             "loadDesktopProject" => self.load_desktop_project(cx),

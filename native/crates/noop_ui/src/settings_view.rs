@@ -6,15 +6,13 @@
 //! Electron main (`classicSettings`) keep their header and offer "Open in classic UI" instead.
 //! Entry: the sidebar's "Settings" and Cmd/Ctrl+, (`BotSidebar` `onOpenSettings`).
 
+use crate::theme::TextSize as _;
+use crate::scrollbar::Scrollbars as _;
 use crate::theme::zpx;
-use crate::controls::TsButton as _;
+use crate::controls::{Button, alert, toggle_group, toggle_item};
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, };
-use gpui_component::{
-    Disableable as _,
-    button::{Button, ButtonVariants as _},
-};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -24,7 +22,7 @@ use crate::{
     composer_model::FollowUp,
     memory_model::MemoryTarget,
     sidebar_view::Page,
-    theme::{self, ThemeId, hex, hexa},
+    theme::{self, ThemeId, hex},
 };
 
 /// `DesktopApprovalRule`.
@@ -61,6 +59,10 @@ pub struct SettingsUi {
     pub vault: crate::desktop_sections_view::VaultUi,
     /// The Noop account (`desktop_auth`) and the Continue-on-account banner.
     pub account: crate::account_view::AccountUi,
+    /// The open category; reset each time Settings or Account opens (`key={section}`).
+    pub category: SettingsCategory,
+    /// The page's width in CSS px (its `@container`), from last frame.
+    pub width: std::rc::Rc<std::cell::Cell<f32>>,
 }
 
 /// `THEME_LABELS`.
@@ -87,11 +89,11 @@ pub(crate) fn error_text(error: &anyhow::Error, fallback: &str) -> String {
     if text.trim().is_empty() { fallback.to_string() } else { text }
 }
 
-/// `SettingsSection`: the card with its icon, title, description and optional header `action`.
+/// `SettingsSection`: `rounded-2xl border bg-card p-5`, the title, description and optional
+/// header `action` over `border-b pb-4`.
 pub(crate) fn settings_section(
     t: &theme::Tokens,
     id: SharedString,
-    icon_name: &'static str,
     title: SharedString,
     description: &'static str,
     action: Option<AnyElement>,
@@ -100,71 +102,78 @@ pub(crate) fn settings_section(
         .id(id)
         .flex()
         .flex_col()
+        .min_w_0()
         .p_5()
-        .rounded(zpx(theme::RADIUS_LG))
+        .rounded(zpx(16.))
         .border_1()
         .border_color(hex(t.line))
-        .bg(hex(t.bg_inset))
+        .bg(hex(t.bg_raised))
+        .text_color(hex(t.text))
         .child(
             div()
                 .flex()
                 .flex_row()
                 .items_start()
-                .gap_2p5()
-                .pb_3p5()
+                .gap_3()
+                .pb_4()
                 .border_b_1()
                 .border_color(hex(t.line_soft))
-                .child(div().mt_0p5().text_color(hex(t.coral)).child(icon(icon_name).size(zpx(17.))))
                 .child(
                     div()
                         .flex_1()
                         .min_w_0()
-                        .child(div().text_size(zpx(13.)).font_weight(gpui::FontWeight::SEMIBOLD).child(title))
-                        .child(div().mt_1().text_size(zpx(11.)).text_color(hex(t.muted)).child(description)),
+                        .child(div().t_sm().font_weight(gpui::FontWeight::MEDIUM).child(title))
+                        .child(div().mt_1().t_xs().line_height(gpui::relative(1.625)).text_color(hex(t.muted)).child(description)),
                 )
                 .children(action),
         )
 }
 
+/// `SettingsCategory`: the Settings page's nav entries.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SettingsCategory {
+    #[default]
+    General,
+    Account,
+    Agents,
+    Connectors,
+    Memory,
+    Permissions,
+    Vault,
+    Mobile,
+}
+
+/// `SETTINGS_CATEGORIES`: (category, title, description, icon).
+const CATEGORIES: [(SettingsCategory, &str, Option<&str>, &str); 8] = [
+    (SettingsCategory::General, "General", None, "settings"),
+    (SettingsCategory::Account, "Account", Some("Sign in to use Noop. Local agent work stays available without an account."), "user-round"),
+    (SettingsCategory::Agents, "Agents", None, "bot"),
+    (SettingsCategory::Connectors, "Connectors", None, "plug"),
+    (SettingsCategory::Memory, "Bots & memory", None, "users"),
+    (SettingsCategory::Permissions, "Permissions", None, "shield-check"),
+    (SettingsCategory::Vault, "Vault", None, "vault"),
+    (SettingsCategory::Mobile, "Mobile", None, "smartphone"),
+];
+
 fn parse_rules(value: Value) -> Vec<ApprovalRule> {
     serde_json::from_value(value).unwrap_or_default()
 }
 
-/// One section that needs Electron main: TS title, icon and description.
-struct ClassicSection {
-    icon: &'static str,
-    title: &'static str,
-    description: &'static str,
-}
-
-/// `section === 'settings'` sections between "Messages while an agent works" and "Runtime
-/// isolation" that need Electron main, in TS order. Sections ported through the desktop bridge
-/// replace their row when their capability is on (Supported coding agents then shows its counts).
-const MAIN_SECTIONS_TOP: [ClassicSection; 1] =
-    [ClassicSection { icon: "vault", title: "Vault", description: "Manage logins, passkeys, cards, contact info and env secrets for your local agents." }];
-const MAIN_SECTIONS_MIDDLE: [ClassicSection; 8] = [
-    ClassicSection { icon: "refresh-cw", title: "Agent runtime", description: "Select one default coordinator driver; all detected agents remain co-hosted." },
-    ClassicSection {
-        icon: "sparkles",
-        title: "Default models",
-        description: "Used when you don't pick a model or effort in a chat. Noop keeps these on its own side and never changes your Codex, Claude Code, or OpenCode config.",
-    },
-    ClassicSection { icon: "bot", title: "Supported coding agents", description: "All Orca-compatible structured and CLI coding agents managed from one unified UI." },
-    ClassicSection {
-        icon: "plug",
-        title: "Connectors",
-        description: "Connect an app or tool once. Every new session on this computer gets it, for the agents and workspaces you choose.",
-    },
-    ClassicSection { icon: "sparkles", title: "Unified Skills", description: "Symlinks all global Agent Skills from your connected agent harnesses into ~/.noop/skills." },
-    ClassicSection { icon: "key-round", title: "Agent accounts", description: "Accounts for the agents you have turned on." },
-    ClassicSection { icon: "smartphone", title: "Mobile", description: "Pair a phone on the same network to follow your local projects." },
-    ClassicSection { icon: "refresh-cw", title: "Updates", description: "Noop installs updates only after the local runtime drains." },
-];
-
 impl NoopApp {
-    /// Opens Settings; Approval rules load each time, as the TS panel does on mount.
+    /// Opens Settings on General (Agents while the product tour shows: `initialCategory`).
     pub fn open_settings(&mut self, cx: &mut Context<Self>) {
-        self.sidebar_ui.page = Page::Settings;
+        self.enter_settings(Page::Settings, SettingsCategory::General, cx);
+    }
+
+    /// The sidebar's account button: the same page on Account.
+    pub fn open_account(&mut self, cx: &mut Context<Self>) {
+        self.enter_settings(Page::Account, SettingsCategory::Account, cx);
+    }
+
+    /// Approval rules load each time, as the TS panel does on mount.
+    fn enter_settings(&mut self, page: Page, category: SettingsCategory, cx: &mut Context<Self>) {
+        self.sidebar_ui.page = page;
+        self.settings.category = if self.tour_shown() { SettingsCategory::Agents } else { category };
         self.settings.theme_error = None;
         self.load_agent_accounts(cx);
         self.load_platform(cx);
@@ -303,9 +312,7 @@ impl NoopApp {
         let t = theme::active(cx);
         let caps = self.caps();
         let current = cx.try_global::<theme::ActiveTheme>().map(|a| a.0).unwrap_or_default();
-        let section = |id: SharedString, icon_name: &'static str, title: SharedString, description: &'static str| {
-            settings_section(&t, id, icon_name, title, description, None)
-        };
+        let section = |id: SharedString, title: SharedString, description: &'static str| settings_section(&t, id, title, description, None);
         let row = || div().flex().flex_row().items_center().justify_between().gap_5().pt_3p5();
         let row_text = |title: SharedString, body: SharedString| {
             div()
@@ -313,329 +320,426 @@ impl NoopApp {
                 .flex_col()
                 .gap_1()
                 .min_w_0()
-                .child(div().text_xs().font_weight(gpui::FontWeight::MEDIUM).child(title))
+                .child(div().t_xs().font_weight(gpui::FontWeight::MEDIUM).child(title))
                 .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(body))
         };
-        let classic_row = |id: SharedString, cx: &mut Context<Self>| {
-            row().child(
-                Button::new(id)
-                    .outline()
-                    .ts_sm()
-                    .icon(icon("external-link"))
-                    .label("Open in classic UI")
-                    .on_click(cx.listener(|this, _, _, cx| this.switch_to_classic(cx))),
-            )
+        // A section that needs Electron main and has no native port (or its capability is off).
+        let classic = |id: &'static str, title: &'static str, description: &'static str, cx: &mut Context<Self>| {
+            section(id.into(), title.into(), description)
+                .child(
+                    row().child(
+                        Button::new(SharedString::from(format!("{id}-classic")))
+                            .outline()
+                            .sm()
+                            .icon(icon("external-link"))
+                            .label("Open in classic UI")
+                            .on_click(cx.listener(|this, _, _, cx| this.switch_to_classic(cx))),
+                    ),
+                )
+                .into_any_element()
         };
-        let toggle = |id: SharedString, on: bool| {
-            div()
-                .id(id)
-                .px_3()
-                .py_1()
-                .rounded(zpx(theme::RADIUS))
-                .border_1()
-                .text_xs()
-                .cursor_pointer()
-                .when(on, |d| d.bg(hexa(t.coral_soft)).border_color(hex(t.coral).opacity(0.42)).text_color(hex(t.coral)).font_weight(gpui::FontWeight::MEDIUM))
-                .when(!on, |d| d.border_color(gpui::transparent_black()).text_color(hex(t.muted)).hover(|s| s.bg(hex(t.bg_hover))))
-        };
-
+        let shown: Vec<_> = CATEGORIES
+            .iter()
+            .filter(|(c, ..)| match c {
+                SettingsCategory::Memory => caps.memory,
+                SettingsCategory::Account => caps.desktop_auth || caps.classic_settings,
+                SettingsCategory::Agents | SettingsCategory::Connectors | SettingsCategory::Vault | SettingsCategory::Mobile => caps.classic_settings,
+                _ => true,
+            })
+            .copied()
+            .collect();
+        let (category, title, description, _) = shown.iter().find(|(c, ..)| *c == self.settings.category).copied().unwrap_or(shown[0]);
         let mut sections: Vec<AnyElement> = Vec::new();
 
-        // Appearance.
-        let mut theme_group = None;
-        if caps.appearance_write {
-            let mut group = div().flex().flex_row().gap_0p5().p_1().rounded(zpx(theme::RADIUS_LG)).border_1().border_color(hex(t.line)).bg(hex(t.bg_panel));
-            for id in [ThemeId::Dark, ThemeId::Dim, ThemeId::Light, ThemeId::Warm] {
-                group = group.child(
-                    toggle(SharedString::from(format!("settings-theme-{}", id.as_str())), current == id)
-                        .child(theme_label(id))
-                        .on_click(cx.listener(move |this, _, _, cx| this.set_settings_theme(id, cx))),
-                );
-            }
-            theme_group = Some(group.into_any_element());
-        }
-        let mut appearance = settings_section(
-            &t,
-            "settings-appearance".into(),
-            if current.is_dark() { "moon" } else { "sun" },
-            "Appearance".into(),
-            "Light, warm, dark, and dim themes apply across the desktop shell.",
-            theme_group,
-        );
-        if let Some(error) = &self.settings.theme_error {
-            appearance = appearance.child(div().pt_3().text_size(zpx(11.)).text_color(hex(t.danger)).child(error.clone()));
-        }
-        // `NativeUiSettingRow`: here the switch is on by definition; turning it off is "Switch to classic UI".
-        appearance = appearance.child(
-            row()
-                .child(row_text(
-                    "Native UI (experimental)".into(),
-                    "Opens the Rust/GPUI client on the same data in place of this window. It is incomplete and some features are missing.".into(),
-                ))
-                .child(
-                    crate::controls::Switch::new("settings-switch-classic")
-                        .checked(true)
-                        .small()
-                        .tooltip("Switch to classic UI")
-                        .on_click(cx.listener(|this, _: &bool, _, cx| this.switch_to_classic(cx))),
-                ),
-        );
-        sections.push(appearance.into_any_element());
-
-        // Messages while an agent works (Desktop keeps it; the web composer always queues).
-        if !cfg!(target_family = "wasm") {
-            let follow_up = self.chat.follow_up;
-            let steer = follow_up == FollowUp::Steer;
-            let group = div()
-                .flex()
-                .flex_row()
-                .gap_0p5()
-                .p_1()
-                .rounded(zpx(theme::RADIUS_LG))
-                .border_1()
-                .border_color(hex(t.line))
-                .bg(hex(t.bg_panel))
-                .child(toggle("settings-follow-up-queue".into(), !steer).child("Queue").on_click(cx.listener(|this, _, _, cx| this.set_follow_up_behavior(FollowUp::Queue, cx))))
-                .child(toggle("settings-follow-up-steer".into(), steer).child("Steer").on_click(cx.listener(|this, _, _, cx| this.set_follow_up_behavior(FollowUp::Steer, cx))));
-            let body = if steer {
-                "The agent reads your message at its next step and changes course. Codex, Claude, and Pi only; other agents queue."
-            } else {
-                "Your message waits and runs as the next turn once the agent finishes."
-            };
-            sections.push(
-                section(
-                    "settings-follow-up".into(),
-                    "corner-down-right",
-                    "Messages while an agent works".into(),
-                    "Choose what Enter does when you send a message during a running turn. Cmd/Ctrl+Enter does the other.",
-                )
-                .child(row().child(row_text(if steer { "Steer" } else { "Queue" }.into(), body.into())).child(group))
-                .into_any_element(),
-            );
-        }
-
-        if caps.classic_settings {
-            for (ix, s) in MAIN_SECTIONS_TOP.iter().chain(MAIN_SECTIONS_MIDDLE.iter()).enumerate() {
-                let (id, button) = (format!("settings-classic-{ix}").into(), format!("settings-classic-open-{ix}").into());
-                // Ported sections that call Electron main through the desktop bridge.
-                if s.title == "Agent accounts" && caps.desktop_accounts {
-                    sections.push(section("settings-agent-accounts".into(), s.icon, s.title.into(), s.description).children(self.render_agent_accounts(window, cx)).into_any_element());
-                    continue;
-                }
-                if s.title == "Agent runtime" && caps.desktop_runtime {
-                    sections.push(section("settings-agent-runtime".into(), s.icon, s.title.into(), s.description).children(self.render_agent_runtime(cx)).into_any_element());
-                    continue;
-                }
-                if s.title == "Default models" && caps.desktop_models {
-                    sections.push(section("settings-default-models".into(), s.icon, s.title.into(), s.description).children(self.render_default_models(cx)).into_any_element());
-                    continue;
-                }
-                if s.title == "Vault" && caps.desktop_vault {
-                    sections.push(self.render_vault_section(&t, cx));
-                    continue;
-                }
-                if s.title == "Unified Skills" && caps.desktop_skills {
-                    sections.push(self.render_skills(&t, window, cx));
-                    continue;
-                }
-                if s.title == "Mobile" && caps.desktop_mobile {
-                    sections.push(self.render_mobile(&t, cx));
-                    continue;
-                }
-                if s.title == "Updates" && caps.desktop_updates {
-                    sections.push(section("settings-updates".into(), s.icon, s.title.into(), s.description).children(self.render_updates(&t, cx)).into_any_element());
-                    continue;
-                }
-                if s.title == "Connectors" && caps.desktop_connectors {
-                    sections.push(self.render_connectors(&t, window, cx));
-                    continue;
-                }
-                if s.title == "Supported coding agents" && caps.desktop_agents {
-                    sections.push(self.render_local_agents(&t, s.icon, s.description, window, cx));
-                    continue;
-                }
-                sections.push(section(id, s.icon, s.title.into(), s.description).child(classic_row(button, cx)).into_any_element());
-            }
-            // Runtime isolation: static.
-            sections.push(
-                section("settings-runtime-isolation".into(), "shield-check", "Runtime isolation".into(), "Private loopback transport and renderer sandbox are active.")
-                    .child(
-                        row()
-                            .child(row_text("Local-only by default".into(), "Agent Protocol v1 · Runtime Protocol v1".into()))
-                            .child(div().text_color(hex(t.mint)).child(icon("circle-check").size(zpx(18.)))),
-                    )
-                    .into_any_element(),
-            );
-        }
-
-        // Bots & memory: the two switches are main's (`appearance`, over the desktop bridge); "About you" is the memory panel.
-        if caps.memory {
-            let mut bots = section("settings-bots-memory".into(), "users", "Bots & memory".into(), "What every bot knows about you, and each bot's own notes.");
-            match self.appearance.as_ref().filter(|_| caps.desktop_onboarding) {
-                Some(appearance) => {
-                    let note = |text: String, color: u32| div().text_size(zpx(11.)).text_color(hex(color)).child(text);
-                    let memory_text = row_text("Memory".into(), crate::onboarding_view::AI_MEMORY_NOTICE.into())
-                        .children(appearance.memory_warning.clone().filter(|_| appearance.memory_enabled).map(|w| note(w, t.amber)))
-                        .children(self.settings.memory_error.clone().map(|e| note(e, t.danger)));
-                    let busy = self.settings.memory_busy;
-                    bots = bots.child(
-                        row().child(memory_text).child(
-                            div()
-                                .flex()
-                                .flex_row()
-                                .items_center()
-                                .gap_2()
-                                .children(busy.map(|on| {
-                                    div().flex_shrink_0().whitespace_nowrap().text_size(zpx(11.)).text_color(hex(t.muted)).child(if on { "Turning memory on…" } else { "Turning memory off…" })
-                                }))
-                                .child(
-                                    crate::controls::Switch::new("settings-ai-memory")
-                                        .checked(appearance.memory_enabled)
-                                        .disabled(busy.is_some())
-                                        .small()
-                                        .on_click(cx.listener(|this, _: &bool, _, cx| this.toggle_settings_memory(cx))),
-                                ),
-                        ),
-                    );
-                    let worktrees_text = row_text(
-                        "Worktrees for repository work".into(),
-                        "When a bot works in a git repository, give it its own worktree on a new branch so your checkout stays untouched. Off: it works in the repository folder itself.".into(),
-                    )
-                    .children(self.settings.worktrees_error.clone().map(|e| note(e, t.danger)));
-                    bots = bots.child(
-                        row().child(worktrees_text).child(
-                            crate::controls::Switch::new("settings-worker-worktrees")
-                                .checked(appearance.worker_worktrees)
-                                .small()
-                                .on_click(cx.listener(|this, _: &bool, _, cx| this.toggle_settings_worktrees(cx))),
-                        ),
-                    );
-                }
-                None if caps.classic_settings => bots = bots.child(classic_row("settings-bots-memory-classic".into(), cx)),
-                None => {}
-            }
-            bots = bots.child(
-                row().child(row_text("About you".into(), "Shared memory (USER.md) that every bot reads. Edit or undo anything.".into())).child(
-                    Button::new("settings-about-you")
-                        .outline()
-                        .ts_sm()
-                        .icon(icon("user-round"))
-                        .label("Open")
-                        .on_click(cx.listener(|this, _, _, cx| this.open_memory(MemoryTarget::User, cx))),
-                ),
-            );
-            sections.push(bots.into_any_element());
-        }
-
-        // Approval rules.
-        if caps.approval_rules {
-            let mut rules = section(
-                "settings-approval-rules".into(),
-                "shield-check",
-                "Approval rules".into(),
-                "Commands you chose to always allow. Matching commands run without asking; Noop never edits harness settings.",
-            );
-            if let Some(error) = &self.settings.rules_error {
-                rules = rules.child(
-                    div().mt_3().px_3().py_2().rounded(zpx(theme::RADIUS)).bg(hexa(t.danger_soft)).text_xs().text_color(hex(t.danger)).child(error.clone()),
-                );
-            }
-            match &self.settings.rules {
-                None => {}
-                Some(list) if list.is_empty() => {
-                    rules = rules.child(div().pt_3p5().text_xs().text_color(hex(t.muted)).child("No rules yet. Choose “Always allow” on a command approval to add one."));
-                }
-                Some(list) => {
-                    let busy = self.settings.busy_rule.is_some();
-                    let mut rows = div().mt_3().flex().flex_col().rounded(zpx(theme::RADIUS_LG)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised));
-                    for (ix, rule) in list.iter().enumerate() {
-                        let id = rule.id.clone();
-                        rows = rows.child(
-                            div()
-                                .flex()
-                                .flex_row()
-                                .items_center()
-                                .justify_between()
-                                .gap_3()
-                                .px_3p5()
-                                .py_2p5()
-                                .text_xs()
-                                .when(ix > 0, |d| d.border_t_1().border_color(hex(t.line_soft)))
-                                .child(
-                                    div()
-                                        .flex()
-                                        .flex_col()
-                                        .gap_0p5()
-                                        .min_w_0()
-                                        .child(div().font_family(crate::MONO_FONT).font_weight(gpui::FontWeight::MEDIUM).overflow_hidden().whitespace_nowrap().text_ellipsis().child(rule.prefix.clone()))
-                                        .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(rule_scope(rule))),
-                                )
-                                .child(
-                                    Button::new(SharedString::from(format!("settings-rule-remove-{}", rule.id)))
-                                        .ghost()
-                                        .ts_sm()
-                                        .icon(icon("trash"))
-                                        .label("Remove")
-                                        .disabled(busy)
-                                        .on_click(cx.listener(move |this, _, _, cx| this.remove_approval_rule(id.clone(), cx))),
-                                ),
+        match category {
+            SettingsCategory::General => {
+                let mut theme_group = None;
+                if caps.appearance_write {
+                    let mut group = toggle_group(cx);
+                    for id in [ThemeId::Dark, ThemeId::Dim, ThemeId::Light, ThemeId::Warm] {
+                        group = group.child(
+                            toggle_item(SharedString::from(format!("settings-theme-{}", id.as_str())), theme_label(id), current == id, cx)
+                                .on_click(cx.listener(move |this, _, _, cx| this.set_settings_theme(id, cx))),
                         );
                     }
-                    rules = rules.child(rows);
+                    theme_group = Some(group.into_any_element());
+                }
+                // `NativeUiSettingRow`: here the switch is on by definition; turning it off is "Switch to classic UI".
+                sections.push(
+                    settings_section(&t, "settings-appearance".into(), "Appearance".into(), "Light, warm, dark, and dim themes apply across the desktop shell.", theme_group)
+                        .child(
+                            row()
+                                .child(row_text(
+                                    "Native UI (experimental)".into(),
+                                    "Opens the Rust/GPUI client on the same data in place of this window. It is incomplete and some features are missing.".into(),
+                                ))
+                                .child(
+                                    crate::controls::Switch::new("settings-switch-classic")
+                                        .checked(true)
+                                        .on_click(cx.listener(|this, _: &bool, _, cx| this.switch_to_classic(cx))),
+                                ),
+                        )
+                        .into_any_element(),
+                );
+                // Messages while an agent works (Desktop keeps it; the web composer always queues).
+                if !cfg!(target_family = "wasm") {
+                    let steer = self.chat.follow_up == FollowUp::Steer;
+                    let group = toggle_group(cx)
+                        .child(toggle_item("settings-follow-up-queue", "Queue", !steer, cx).on_click(cx.listener(|this, _, _, cx| this.set_follow_up_behavior(FollowUp::Queue, cx))))
+                        .child(toggle_item("settings-follow-up-steer", "Steer", steer, cx).on_click(cx.listener(|this, _, _, cx| this.set_follow_up_behavior(FollowUp::Steer, cx))));
+                    let body = if steer {
+                        "The agent reads your message at its next step and changes course. Codex, Claude, and Pi only; other agents queue."
+                    } else {
+                        "Your message waits and runs as the next turn once the agent finishes."
+                    };
+                    sections.push(
+                        section(
+                            "settings-follow-up".into(),
+                            "Messages while an agent works".into(),
+                            "Choose what Enter does when you send a message during a running turn. Cmd/Ctrl+Enter does the other.",
+                        )
+                        .child(row().child(row_text(if steer { "Steer" } else { "Queue" }.into(), body.into())).child(group))
+                        .into_any_element(),
+                    );
+                }
+                const UPDATES: &str = "Noop installs updates only after the local runtime drains.";
+                if caps.desktop_updates {
+                    sections.push(section("settings-updates".into(), "Updates".into(), UPDATES).children(self.render_updates(&t, cx)).into_any_element());
+                } else if caps.classic_settings {
+                    sections.push(classic("settings-updates", "Updates", UPDATES, cx));
                 }
             }
-            sections.push(rules.into_any_element());
+            SettingsCategory::Account => {
+                if caps.desktop_auth {
+                    sections.push(self.render_account_panel(cx));
+                } else {
+                    sections.push(
+                        row()
+                            .child(
+                                Button::new("settings-account-classic")
+                                    .outline()
+                                    .sm()
+                                    .icon(icon("external-link"))
+                                    .label("Open in classic UI")
+                                    .on_click(cx.listener(|this, _, _, cx| this.switch_to_classic(cx))),
+                            )
+                            .into_any_element(),
+                    );
+                }
+            }
+            SettingsCategory::Agents => {
+                const RUNTIME: &str = "Select one default coordinator driver; all detected agents remain co-hosted.";
+                const MODELS: &str = "Used when you don't pick a model or effort in a chat. Noop keeps these on its own side and never changes your Codex, Claude Code, or OpenCode config.";
+                const AGENTS: &str = "All Orca-compatible structured and CLI coding agents managed from one unified UI.";
+                const ACCOUNTS: &str = "Accounts for the agents you have turned on.";
+                sections.push(if caps.desktop_runtime {
+                    section("settings-agent-runtime".into(), "Agent runtime".into(), RUNTIME).children(self.render_agent_runtime(cx)).into_any_element()
+                } else {
+                    classic("settings-agent-runtime", "Agent runtime", RUNTIME, cx)
+                });
+                sections.push(if caps.desktop_models {
+                    section("settings-default-models".into(), "Default models".into(), MODELS).children(self.render_default_models(cx)).into_any_element()
+                } else {
+                    classic("settings-default-models", "Default models", MODELS, cx)
+                });
+                sections.push(if caps.desktop_agents { self.render_local_agents(&t, AGENTS, window, cx) } else { classic("settings-local-agents", "Supported coding agents", AGENTS, cx) });
+                sections.push(if caps.desktop_accounts {
+                    section("settings-agent-accounts".into(), "Agent accounts".into(), ACCOUNTS).children(self.render_agent_accounts(window, cx)).into_any_element()
+                } else {
+                    classic("settings-agent-accounts", "Agent accounts", ACCOUNTS, cx)
+                });
+            }
+            SettingsCategory::Connectors => {
+                sections.push(if caps.desktop_connectors {
+                    self.render_connectors(&t, window, cx)
+                } else {
+                    classic("settings-connectors", "Connectors", "Connect an app or tool once. Every new session on this computer gets it, for the agents and workspaces you choose.", cx)
+                });
+                sections.push(if caps.desktop_skills {
+                    self.render_skills(&t, window, cx)
+                } else {
+                    classic("settings-unified-skills", "Unified Skills", "Symlinks all global Agent Skills from your connected agent harnesses into ~/.noop/skills.", cx)
+                });
+            }
+            SettingsCategory::Memory => sections.push(self.render_bots_memory_section(&t, cx)),
+            SettingsCategory::Permissions => {
+                if caps.approval_rules {
+                    sections.push(self.render_approval_rules(&t, cx));
+                }
+                sections.push(
+                    section("settings-runtime-isolation".into(), "Runtime isolation".into(), "Private loopback transport and renderer sandbox are active.")
+                        .child(
+                            row()
+                                .child(row_text("Local-only by default".into(), "Agent Protocol v1 · Runtime Protocol v1".into()))
+                                .child(div().flex_none().text_color(hex(t.mint)).child(icon("circle-check").size(zpx(18.)))),
+                        )
+                        .into_any_element(),
+                );
+            }
+            SettingsCategory::Vault => sections.push(if caps.desktop_vault {
+                self.render_vault_section(&t, window, cx)
+            } else {
+                classic("settings-vault", "Vault", "Manage logins, passkeys, cards, contact info and env secrets for your local agents.", cx)
+            }),
+            SettingsCategory::Mobile => sections.push(if caps.desktop_mobile {
+                self.render_mobile(&t, cx)
+            } else {
+                classic("settings-mobile", "Mobile", "Pair a phone on the same network to follow your local projects.", cx)
+            }),
         }
 
-        // `SettingsLayout`.
-        let header = div()
-            .flex()
-            .flex_row()
-            .items_start()
-            .gap_3p5()
-            .mb_7()
-            .child(
+        // `SettingsLayout`: an `@container`; the nav is a column from 640px, else a scrolling row.
+        let width = self.settings.width.get();
+        let wide = width >= 640.;
+        let pad = (width * 0.05).clamp(20., 40.);
+        let mut nav = div().id("settings-nav").flex_none().flex().gap_1().px_3();
+        nav = if wide { nav.w(zpx(200.)).flex_col().py_6().border_r_1() } else { nav.flex_row().overflow_x_scroll().py_2().border_b_1() }.border_color(hex(t.line));
+        for (id, title, _, icon_name) in shown.iter().copied() {
+            let on = id == category;
+            let (text, hover_bg) = (hex(t.text), hex(t.bg_hover));
+            nav = nav.child(
                 div()
-                    .size(zpx(38.))
+                    .id(SharedString::from(format!("settings-nav-{title}")))
                     .flex_none()
-                    .rounded(zpx(8.))
-                    .border_1()
-                    .border_color(hex(t.line))
-                    .bg(hex(t.bg_raised))
+                    .h(zpx(36.))
                     .flex()
+                    .flex_row()
                     .items_center()
-                    .justify_center()
-                    .text_color(hex(t.coral))
-                    .child(icon("settings").size(zpx(20.))),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(div().text_size(zpx(21.)).font_weight(gpui::FontWeight::SEMIBOLD).child("Settings"))
-                    .child(div().mt_1p5().text_xs().text_color(hex(t.muted)).child("Manage the local agent runtime and updates.")),
-            )
-            .child(
-                Button::new("settings-back")
-                    .outline()
-                    .ts_sm()
-                    .label("Back to agent")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.sidebar_ui.page = Page::Chat;
+                    .gap_2p5()
+                    .px_3()
+                    .rounded(zpx(theme::RADIUS_XL))
+                    .text_size(zpx(13.))
+                    .whitespace_nowrap()
+                    .cursor_pointer()
+                    .map(|d| if on { d.bg(hover_bg).text_color(text) } else { d.text_color(hex(t.text_secondary)).hover(move |s| s.bg(hover_bg.opacity(0.6)).text_color(text)) })
+                    .child(icon(icon_name).size(zpx(16.)))
+                    .child(title)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.settings.category = id;
+                        if id == SettingsCategory::Vault && this.caps().desktop_vault {
+                            this.open_vault(cx);
+                        }
                         cx.notify();
                     })),
             );
+        }
+        let header = div()
+            .mb_7()
+            .pr_10()
+            .child(div().text_size(zpx(22.)).font_weight(gpui::FontWeight::MEDIUM).child(title))
+            .children(description.map(|d| div().mt_1p5().text_size(zpx(13.)).line_height(gpui::relative(1.625)).text_color(hex(t.muted)).child(d)));
+        let back = Button::new("settings-back").ghost().icon_pill().icon(icon("close")).text_color(hex(t.muted)).absolute().top_4().right_4().on_click(cx.listener(|this, _, _, cx| {
+            this.sidebar_ui.page = Page::Chat;
+            cx.notify();
+        }));
+        let probe = {
+            let (cell, view) = (self.settings.width.clone(), cx.entity_id());
+            gpui::canvas(
+                move |bounds, _, cx| {
+                    let w = f32::from(bounds.size.width) / theme::ZOOM;
+                    let old = cell.replace(w);
+                    if (old >= 640.) != (w >= 640.) || (old * 0.05).clamp(20., 40.) != (w * 0.05).clamp(20., 40.) {
+                        cx.notify(view);
+                    }
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .size_full()
+        };
         div()
             .id("settings-page")
             .relative()
-            .children(self.tour_probe("scroll:settings"))
             .flex_1()
             .min_w_0()
             .h_full()
-            .overflow_y_scroll()
+            .overflow_hidden()
             .bg(hex(t.bg_canvas))
-            .child(div().w_full().max_w(zpx(860.)).mx_auto().px_10().pt_9().pb_16().child(header).child(div().flex().flex_col().gap_3p5().children(sections)))
+            .child(probe)
+            .child(
+                div().size_full().flex().map(|d| if wide { d.flex_row() } else { d.flex_col() }).child(nav).child(
+                    div()
+                        .relative()
+                        .flex_1()
+                        .min_w_0()
+                        .min_h_0()
+                        .child(
+                            // The close button sits in the scrolled content (`absolute` in the
+                            // `overflow-y-auto` box), so it scrolls away with it.
+                            div()
+                                .id("settings-scroll")
+                                .relative()
+                                .size_full()
+                                .overflow_y_scroll()
+                                .child(
+                                    div()
+                                        .w_full()
+                                        .max_w(zpx(780.))
+                                        .mx_auto()
+                                        .px(zpx(pad))
+                                        .pt_12()
+                                        .pb_16()
+                                        .child(header)
+                                        .child(div().flex().flex_col().gap_4().children(sections)),
+                                )
+                                .child(back)
+                                // `[scrollbar-gutter:stable]`.
+                                .scrollbars()
+                                .stable_gutter(),
+                        ),
+                ),
+            )
             .into_any_element()
+    }
+
+    /// "Bots & memory": the two switches are main's (`appearance`, over the desktop bridge); "About you" is the memory panel.
+    fn render_bots_memory_section(&mut self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let caps = self.caps();
+        let row = || div().flex().flex_row().items_center().justify_between().gap_5().pt_3p5();
+        let row_text = |title: SharedString, body: SharedString| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .min_w_0()
+                .child(div().t_xs().font_weight(gpui::FontWeight::MEDIUM).child(title))
+                .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(body))
+        };
+        let mut bots = settings_section(t, "settings-bots-memory".into(), "Bots & memory".into(), "What every bot knows about you, and each bot's own notes.", None);
+        match self.appearance.as_ref().filter(|_| caps.desktop_onboarding) {
+            Some(appearance) => {
+                let note = |text: String, color: u32| div().text_size(zpx(11.)).text_color(hex(color)).child(text);
+                let memory_text = row_text("Memory".into(), crate::onboarding_view::AI_MEMORY_NOTICE.into())
+                    .children(appearance.memory_warning.clone().filter(|_| appearance.memory_enabled).map(|w| note(w, t.amber)))
+                    .children(self.settings.memory_error.clone().map(|e| note(e, t.danger)));
+                let busy = self.settings.memory_busy;
+                bots = bots.child(
+                    row().child(memory_text).child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap_2()
+                            .children(busy.map(|on| {
+                                div().flex_shrink_0().whitespace_nowrap().text_size(zpx(11.)).text_color(hex(t.muted)).child(if on { "Turning memory on…" } else { "Turning memory off…" })
+                            }))
+                            .child(
+                                crate::controls::Switch::new("settings-ai-memory")
+                                    .checked(appearance.memory_enabled)
+                                    .disabled(busy.is_some())
+                                    .on_click(cx.listener(|this, _: &bool, _, cx| this.toggle_settings_memory(cx))),
+                            ),
+                    ),
+                );
+                let worktrees_text = row_text(
+                    "Worktrees for repository work".into(),
+                    "When a bot works in a git repository, give it its own worktree on a new branch so your checkout stays untouched. Off: it works in the repository folder itself.".into(),
+                )
+                .children(self.settings.worktrees_error.clone().map(|e| note(e, t.danger)));
+                bots = bots.child(
+                    row().child(worktrees_text).child(
+                        crate::controls::Switch::new("settings-worker-worktrees")
+                            .checked(appearance.worker_worktrees)
+                            .on_click(cx.listener(|this, _: &bool, _, cx| this.toggle_settings_worktrees(cx))),
+                    ),
+                );
+            }
+            None if caps.classic_settings => {
+                bots = bots.child(
+                    row().child(
+                        Button::new("settings-bots-memory-classic")
+                            .outline()
+                            .sm()
+                            .icon(icon("external-link"))
+                            .label("Open in classic UI")
+                            .on_click(cx.listener(|this, _, _, cx| this.switch_to_classic(cx))),
+                    ),
+                )
+            }
+            None => {}
+        }
+        bots.child(
+            row().child(row_text("About you".into(), "Shared memory (USER.md) that every bot reads. Edit or undo anything.".into())).child(
+                Button::new("settings-about-you")
+                    .outline()
+                    .sm()
+                    .icon(icon("user-round"))
+                    .label("Open")
+                    .on_click(cx.listener(|this, _, _, cx| this.open_memory(MemoryTarget::User, cx))),
+            ),
+        )
+        .into_any_element()
+    }
+
+    /// `ApprovalRulesPanel`.
+    fn render_approval_rules(&mut self, t: &theme::Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let mut rules = settings_section(
+            t,
+            "settings-approval-rules".into(),
+            "Approval rules".into(),
+            "Commands you chose to always allow. Matching commands run without asking; Noop never edits harness settings.",
+            None,
+        );
+        if let Some(error) = &self.settings.rules_error {
+            rules = rules.child(alert(true, None, error.clone(), cx).mt_3());
+        }
+        match &self.settings.rules {
+            None => {}
+            Some(list) if list.is_empty() => {
+                rules = rules.child(div().pt_3p5().t_xs().text_color(hex(t.muted)).child("No rules yet. Choose “Always allow” on a command approval to add one."));
+            }
+            Some(list) => {
+                let busy = self.settings.busy_rule.is_some();
+                let mut rows = div().mt_3().flex().flex_col().rounded(zpx(theme::RADIUS_LG)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised));
+                for (ix, rule) in list.iter().enumerate() {
+                    let id = rule.id.clone();
+                    rows = rows.child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .justify_between()
+                            .gap_3()
+                            .px_3p5()
+                            .py_2p5()
+                            .t_xs()
+                            .when(ix > 0, |d| d.border_t_1().border_color(hex(t.line_soft)))
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_0p5()
+                                    .min_w_0()
+                                    .child(div().font_family(crate::MONO_FONT).font_weight(gpui::FontWeight::MEDIUM).overflow_hidden().whitespace_nowrap().text_ellipsis().child(rule.prefix.clone()))
+                                    .child({
+                                        let root = rule.project_root.clone().map(SharedString::from);
+                                        div()
+                                            .id(SharedString::from(format!("settings-rule-scope-{}", rule.id)))
+                                            .text_size(zpx(11.))
+                                            .text_color(hex(t.muted))
+                                            .overflow_hidden()
+                                            .whitespace_nowrap()
+                                            .text_ellipsis()
+                                            .child(rule_scope(rule))
+                                            .when_some(root, |d, root| d.tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(root.clone()).build(window, cx)))
+                                    }),
+                            )
+                            .child(
+                                Button::new(SharedString::from(format!("settings-rule-remove-{}", rule.id)))
+                                    .ghost()
+                                    .sm()
+                                    .icon(icon("trash"))
+                                    .icon_size(13.)
+                                    .label("Remove")
+                                    .disabled(busy)
+                                    .on_click(cx.listener(move |this, _, _, cx| this.remove_approval_rule(id.clone(), cx))),
+                            ),
+                    );
+                }
+                rules = rules.child(rows);
+            }
+        }
+        rules.into_any_element()
     }
 
     /// Desktop shows its onboarding until it is completed (`DesktopApp`); onboarding needs Electron
@@ -652,7 +756,6 @@ impl NoopApp {
             .text_color(hex(t.text))
             .child(
                 Button::new("onboarding-open-classic")
-                    .primary()
                     .icon(icon("external-link"))
                     .label("Open in classic UI")
                     .on_click(cx.listener(|this, _, _, cx| this.switch_to_classic(cx))),

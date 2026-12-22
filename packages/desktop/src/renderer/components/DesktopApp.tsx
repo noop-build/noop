@@ -1165,7 +1165,11 @@ export function DesktopApp() {
             onOpenCanvas={toggleCanvas}
             onToggleCanvas={toggleCanvas}
             onOpenSettings={() => setSection('settings')}
-            onStartTour={() => setTourMode('open')}
+            onStartTour={() => {
+              // The tour's first step lives in the chat view, which has no sidebar entry.
+              setSection('agent')
+              setTourMode('open')
+            }}
             onAccount={() => setSection('account')}
             onSelectThread={selectThreadInProject}
             onNewChat={startBotChatFromSidebar}
@@ -1601,13 +1605,13 @@ export function DesktopApp() {
             />
           ) : (
             <DesktopSettings
+              key={section}
               section={section}
+              initialCategory={tourOpen ? 'agents' : undefined}
               agents={platform.agents}
               appearance={platform.appearance}
               localAgents={platform.localAgents}
-              key={section}
               unifier={platform.unifier}
-              initialCategory={tourOpen ? 'agents' : undefined}
               auth={platform.auth}
               codexAuth={platform.codexAuth}
               claudeAuth={platform.claudeAuth}

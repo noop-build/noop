@@ -8,6 +8,9 @@ use serde_json::{Map, Value, json};
 /// `VAULT_KINDS`, in order.
 pub const KINDS: [&str; 5] = ["login", "passkey", "payment", "contact", "env"];
 
+/// `KIND_ORDER`: the renderer's display order (tabs, Add item menu, list groups).
+pub const ORDER: [&str; 5] = ["login", "payment", "contact", "env", "passkey"];
+
 /// `categories[kind]`: title, item name and icon.
 pub fn category(kind: &str) -> (&'static str, &'static str, &'static str) {
     match kind {
@@ -41,13 +44,29 @@ pub struct Item {
     pub sign_in_url: String,
     pub last4: String,
     pub expiry: String,
+    pub brand: Option<String>,
     pub name: String,
     pub email: String,
     pub phone: String,
     pub address: String,
+    pub address_parts: Option<Address>,
+    pub other_emails: Vec<String>,
+    pub other_phones: Vec<String>,
     pub auth: Option<String>,
     pub allowed_agents: Vec<Grant>,
     pub totp_allowed_agents: Vec<Grant>,
+}
+
+/// `VaultAddress`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Address {
+    pub line1: String,
+    pub line2: String,
+    pub city: String,
+    pub region: String,
+    pub postal_code: String,
+    pub country: String,
 }
 
 /// `new URL(origin).host`.
@@ -58,110 +77,134 @@ pub fn url_host(origin: &str) -> String {
     authority.rsplit_once('@').map_or(authority, |(_, h)| h).to_lowercase()
 }
 
-/// `subtitle(item)`.
+/// `itemTitle(item)`.
+pub fn item_title(item: &Item) -> String {
+    if item.kind == "login" && item.label.is_empty() { url_host(item.origin.as_deref().unwrap_or_default()) } else { item.label.clone() }
+}
+
+/// `itemSubtitle(item)`.
 pub fn subtitle(item: &Item) -> String {
+    let host = || url_host(item.origin.as_deref().unwrap_or_default());
     match item.kind.as_str() {
+        "login" => {
+            let host = host();
+            if !item.label.is_empty() && item.label != host { format!("{host} · {}", item.username) } else { item.username.clone() }
+        }
         "contact" => [&item.name, &item.email, &item.phone, &item.address].into_iter().find(|v| !v.is_empty()).cloned().unwrap_or_default(),
-        "payment" => format!("•••• {} · Expires {}", item.last4, item.expiry),
-        "login" => format!("{} · {}{}", url_host(item.origin.as_deref().unwrap_or_default()), item.username, if item.has_totp { " · TOTP" } else { "" }),
-        "passkey" => format!("{} · System passkey", url_host(item.origin.as_deref().unwrap_or_default())),
-        _ => match item.origin.as_deref().filter(|o| !o.is_empty()) {
-            Some(origin) => format!("{} · ••••••••", url_host(origin)),
-            None => "••••••••".into(),
-        },
+        "payment" => format!("{} •••• {}", item.brand.as_deref().unwrap_or("Card"), item.last4),
+        "passkey" => host(),
+        _ => if item.origin.as_deref().unwrap_or_default().is_empty() { String::new() } else { host() },
     }
 }
 
-/// `matches`: the query in the label, hint, or the contact fields / subtitle.
+/// The search (title, hint, the contact fields or the subtitle), sorted as `sortItems`.
 pub fn matches<'a>(items: &'a [Item], query: &str) -> Vec<&'a Item> {
     let needle = query.trim().to_lowercase();
-    items
+    let mut found: Vec<&Item> = items
         .iter()
         .filter(|item| {
             let details: Vec<String> = if item.kind == "contact" {
-                vec![item.name.clone(), item.email.clone(), item.phone.clone(), item.address.clone()]
+                [item.name.clone(), item.email.clone(), item.phone.clone(), item.address.clone()].into_iter().chain(item.other_emails.iter().cloned()).chain(item.other_phones.iter().cloned()).collect()
             } else {
                 vec![subtitle(item)]
             };
-            [item.label.clone(), item.hint.clone()].into_iter().chain(details).any(|v| v.to_lowercase().contains(&needle))
+            [item_title(item), item.hint.clone()].into_iter().chain(details).any(|v| v.to_lowercase().contains(&needle))
         })
-        .collect()
+        .collect();
+    let rank = |item: &Item| ORDER.iter().position(|k| *k == item.kind).unwrap_or(ORDER.len());
+    found.sort_by(|a, b| rank(a).cmp(&rank(b)).then_with(|| item_title(a).to_lowercase().cmp(&item_title(b).to_lowercase())));
+    found
 }
 
-/// The list's empty line.
-pub fn empty_text(loaded: bool, error: bool, query: &str) -> &'static str {
-    if !loaded {
-        if error { "Vault unavailable" } else { "Opening Vault…" }
-    } else if !query.is_empty() {
-        "No matching items"
-    } else {
-        "No items here yet. Choose Add item to get started."
+/// `emptyTitles[filter]`.
+pub fn empty_title(filter: Option<&str>) -> &'static str {
+    match filter {
+        None => "Nothing saved yet",
+        Some("login") => "No logins yet",
+        Some("payment") => "No cards yet",
+        Some("contact") => "No contact info yet",
+        Some("env") => "No env secrets yet",
+        _ => "No passkeys yet",
     }
 }
 
-/// The dialog's title.
-pub fn title(kind: Option<&str>, editing: bool) -> String {
+/// `categories[kind].noun`.
+pub fn noun(kind: &str) -> &'static str {
     match kind {
-        Some(kind) => format!("{} {}", if editing { "Edit" } else { "Add" }, category(kind).1),
-        None => "Vault".into(),
+        "login" => "login",
+        "passkey" => "passkey",
+        "payment" => "card",
+        "contact" => "contact info",
+        _ => "secret",
     }
 }
 
-/// The dialog's description.
-pub fn description(kind: Option<&str>) -> &'static str {
-    match kind {
-        Some("env") => "Choose a trusted API origin. When an agent makes a request, you can allow it once or always allow that agent to use this key on this origin.",
-        Some("payment") => "Noop asks every time before filling a card in Noop Browser. You submit the payment. Noop does not store the security code.",
-        Some("login") => "Allow an agent to sign in once or always on this site. Passwords and TOTP codes have separate permissions.",
-        Some("passkey") => "Save the sign-in page for an existing system passkey. Verify in a separate Chrome window and the agent will continue there. Close the window to end access.",
-        Some("contact") => "Allow an agent to read specific fields once or always. Other fields still need your approval.",
-        _ => "Agents can search names, hints, sites and card endings. Always allow follows a bot across chats and harnesses. In a chat without a bot, permission stays in that chat.",
-    }
-}
+/// `DOTS`.
+pub const DOTS: &str = "••••••••••••";
 
-/// The "Add item" menu label: the item name with a capital first letter.
+/// `categories[kind].menu`: the "Add item" menu label.
 pub fn add_label(kind: &str) -> String {
-    let item = category(kind).1;
-    let mut chars = item.chars();
-    chars.next().map(|c| c.to_uppercase().collect::<String>() + chars.as_str()).unwrap_or_default()
+    match kind {
+        "login" => "Login",
+        "passkey" => "Passkey",
+        "payment" => "Payment card",
+        "contact" => "Contact info",
+        _ => "Env secret",
+    }
+    .into()
 }
 
-/// The editor's fields, in form order: (form name, label, required, max length, masked).
+/// `VaultForm`'s single-line fields, in form order: (form name, label, required, max length,
+/// masked). Contact phones and emails are lists of their own; the country is an input here.
 pub fn fields(kind: &str, editing: Option<&Item>) -> Vec<(&'static str, String, bool, Option<usize>, bool)> {
-    let mut out = vec![("label", if kind == "env" { "Variable name".to_string() } else { "Item name".to_string() }, true, Some(200), false)];
-    if kind == "login" {
-        out.push(("origin", "Website".into(), true, None, false));
-        out.push(("username", "Username or email".into(), true, None, false));
-    }
+    let mut out = vec![("label", if kind == "env" { "Variable name".to_string() } else { "Label".to_string() }, true, Some(200), false)];
     match kind {
-        "passkey" => out.push(("signInUrl", "HTTPS sign-in URL".into(), true, Some(2048), false)),
+        "login" => {
+            out.push(("origin", "Website".into(), true, None, false));
+            out.push(("username", "Username or email".into(), true, None, false));
+        }
+        "passkey" => out.push(("signInUrl", "Sign-in page".into(), true, Some(2048), false)),
         "contact" => {
-            out.push(("name", "Full name".into(), false, None, false));
-            out.push(("email", "Email".into(), false, None, false));
-            out.push(("phone", "Phone".into(), false, None, false));
-            out.push(("address", "Address".into(), false, None, false));
+            out.push(("name", "Full name".into(), false, Some(200), false));
+            out.push(("line1", "Address".into(), false, Some(300), false));
+            out.push(("line2", "Address line 2".into(), false, Some(300), false));
+            out.push(("city", "City".into(), false, Some(200), false));
+            out.push(("region", "State or region".into(), false, Some(200), false));
+            out.push(("country", "Country".into(), false, None, false));
+            out.push(("postalCode", "Postal code".into(), false, Some(40), false));
         }
-        _ => {
-            let label = match kind {
-                "payment" => "Card number",
-                "env" => "Secret value",
-                _ => "Password",
-            };
-            out.push(("secret", label.into(), editing.is_none(), None, true));
-        }
+        _ => {}
     }
-    if kind == "login" {
-        let saved = editing.is_some_and(|i| i.has_totp);
-        out.push(("totp", format!("TOTP setup key {}", if saved { "· Saved" } else { "(optional)" }), false, Some(4096), true));
+    if matches!(kind, "login" | "payment" | "env") {
+        let label = match kind {
+            "payment" => "Card number",
+            "env" => "Secret value",
+            _ => "Password",
+        };
+        out.push(("secret", label.into(), editing.is_none(), None, true));
     }
     if kind == "payment" {
         out.push(("expiry", "Expiration date".into(), true, Some(5), false));
     }
-    if kind == "env" {
-        out.push(("origin", "Allowed API origin (optional)".into(), false, None, false));
+    if kind == "login" {
+        out.push(("totp", "TOTP setup key".into(), false, Some(4096), true));
     }
-    out.push(("hint", "Hint for agents (optional)".into(), false, Some(500), false));
+    if kind == "env" {
+        out.push(("origin", "Allowed API origin".into(), false, None, false));
+    }
+    out.push(("hint", "Hints".into(), false, Some(500), false));
     out
+}
+
+/// The field's help line.
+pub fn help(kind: &str, field: &str) -> Option<&'static str> {
+    match field {
+        "label" if kind != "env" => Some("Agents can see the label and hints."),
+        "signInUrl" => Some("A direct HTTPS link without a query or fragment. Requires Google Chrome."),
+        "secret" if kind == "login" => Some("You can’t view this password after you save it."),
+        "totp" => Some("Noop fills codes for you. Agents never see the key."),
+        _ => None,
+    }
 }
 
 /// A field's placeholder.
@@ -179,14 +222,15 @@ pub fn placeholder(kind: &str, field: &str, editing: Option<&Item>) -> String {
         "origin" => "https://api.example.com".into(),
         "signInUrl" => "https://example.com/login".into(),
         "secret" => match editing {
-            Some(item) if item.kind == "payment" => format!("•••• {} · Leave blank to keep", item.last4),
-            Some(_) => "Leave blank to keep the saved value".into(),
+            Some(item) if item.kind == "payment" => format!("•••• {}", item.last4),
+            Some(_) => DOTS.into(),
             None => String::new(),
         },
-        "totp" if editing.is_some_and(|i| i.has_totp) => "Leave blank to keep the saved key".into(),
-        "totp" => "Base32 setup key or otpauth://totp/ link".into(),
+        "totp" if editing.is_some_and(|i| i.has_totp) => DOTS.into(),
+        "totp" => "Base32 key or otpauth:// link".into(),
         "expiry" => "MM/YY".into(),
-        "hint" => "When should agents use this item?".into(),
+        "hint" => "Tell agents when to use this item".into(),
+        "country" => "Choose".into(),
         _ => String::new(),
     }
 }
@@ -194,6 +238,7 @@ pub fn placeholder(kind: &str, field: &str, editing: Option<&Item>) -> String {
 /// A field's saved value (`defaultValue`); secrets have none.
 pub fn default_value(field: &str, item: Option<&Item>) -> String {
     let Some(item) = item else { return String::new() };
+    let parts = item.address_parts.clone().unwrap_or(Address { line1: item.address.clone(), ..Default::default() });
     match field {
         "label" => item.label.clone(),
         "hint" => item.hint.clone(),
@@ -202,11 +247,40 @@ pub fn default_value(field: &str, item: Option<&Item>) -> String {
         "signInUrl" => item.sign_in_url.clone(),
         "expiry" => item.expiry.clone(),
         "name" => item.name.clone(),
-        "email" => item.email.clone(),
-        "phone" => item.phone.clone(),
-        "address" => item.address.clone(),
+        "line1" => parts.line1,
+        "line2" => parts.line2,
+        "city" => parts.city,
+        "region" => parts.region,
+        "postalCode" => parts.postal_code,
+        "country" => parts.country,
         _ => String::new(),
     }
+}
+
+/// The contact's phones or emails, first the main one (one empty row when there are none).
+pub fn contact_list(item: Option<&Item>, emails: bool) -> Vec<String> {
+    let Some(item) = item else { return vec![String::new()] };
+    let (first, rest) = if emails { (&item.email, &item.other_emails) } else { (&item.phone, &item.other_phones) };
+    std::iter::once(first.clone()).chain(rest.iter().cloned()).collect()
+}
+
+/// The contact part of the draft: the first phone and email, the others, and `addressParts`.
+pub fn contact_draft(map: &mut Value, values: &[(&str, String)], emails: &[String], phones: &[String]) {
+    let clean = |list: &[String]| list.iter().map(|v| v.trim().to_string()).filter(|v| !v.is_empty()).collect::<Vec<_>>();
+    let value = |name: &str| values.iter().find(|(n, _)| *n == name).map(|(_, v)| v.clone()).unwrap_or_default();
+    let (emails, phones) = (clean(emails), clean(phones));
+    let o = map.as_object_mut().unwrap();
+    for name in ["line1", "line2", "city", "region", "postalCode", "country"] {
+        o.remove(name);
+    }
+    o.insert("email".into(), json!(emails.first().cloned().unwrap_or_default()));
+    o.insert("phone".into(), json!(phones.first().cloned().unwrap_or_default()));
+    o.insert("otherEmails".into(), json!(emails.iter().skip(1).collect::<Vec<_>>()));
+    o.insert("otherPhones".into(), json!(phones.iter().skip(1).collect::<Vec<_>>()));
+    o.insert(
+        "addressParts".into(),
+        json!({ "line1": value("line1"), "line2": value("line2"), "city": value("city"), "region": value("region"), "postalCode": value("postalCode"), "country": value("country") }),
+    );
 }
 
 /// The `VaultDraft` the form submits: `{ id?, kind, ...FormData, removeTotp }` (FormData holds the
@@ -235,28 +309,33 @@ pub fn missing_required(fields: &[(&'static str, String, bool, Option<usize>, bo
     fields.iter().find(|(name, _, required, _, _)| *required && values.iter().any(|(n, v)| n == name && v.is_empty())).map(|(name, ..)| *name)
 }
 
-/// The "Always allowed" box's heading.
-pub fn grants_heading(item: &Item) -> String {
-    match item.kind.as_str() {
-        "contact" => "Always allowed for this contact".into(),
-        "login" => format!("Always allowed to use the password on {}", item.origin.as_deref().unwrap_or_default()),
-        _ => format!("Always allowed on {}", item.origin.as_deref().unwrap_or_default()),
+/// `contactFieldLabels`.
+fn contact_field_label(field: &str) -> &str {
+    match field {
+        "name" => "Full name",
+        "email" => "Email",
+        "phone" => "Phone",
+        "address" => "Address",
+        other => other,
     }
 }
 
-/// The note under the grants.
-pub fn grants_note(kind: &str) -> String {
-    let rest = match kind {
-        "contact" => "Editing a field clears access to that field.",
-        "login" => "Changing the website, username or password clears these permissions.",
-        _ => "Changing the key, origin or authentication clears these permissions.",
-    };
-    format!("Revoking takes effect immediately. {rest}")
-}
-
-/// Whether the grants box shows.
-pub fn shows_grants(item: &Item) -> bool {
-    item.kind != "payment" && item.kind != "passkey" && !item.allowed_agents.is_empty()
+/// `grants(item)`: (agent id, label, scope, TOTP).
+pub fn grants(item: &Item) -> Vec<(String, String, String, bool)> {
+    let mut rows = Vec::new();
+    match item.kind.as_str() {
+        "login" => {
+            rows.extend(item.allowed_agents.iter().map(|a| (a.id.clone(), a.label.clone(), "Password".to_string(), false)));
+            rows.extend(item.totp_allowed_agents.iter().map(|a| (a.id.clone(), a.label.clone(), "TOTP codes".to_string(), true)));
+        }
+        "contact" => rows.extend(item.allowed_agents.iter().map(|a| {
+            let scope = a.fields.as_ref().filter(|f| !f.is_empty()).map(|f| f.iter().map(|x| contact_field_label(x)).collect::<Vec<_>>().join(", "));
+            (a.id.clone(), a.label.clone(), scope.unwrap_or_else(|| "Contact info".into()), false)
+        })),
+        "env" => rows.extend(item.allowed_agents.iter().map(|a| (a.id.clone(), a.label.clone(), "API requests".to_string(), false))),
+        _ => {}
+    }
+    rows
 }
 
 /// The env secret's Authentication choices.
@@ -273,12 +352,14 @@ mod tests {
     // VaultSection.tsx `subtitle` for every kind.
     #[test]
     fn subtitles_match_ts() {
-        assert_eq!(subtitle(&item(json!({ "kind": "login", "origin": "https://Example.test:8443/x", "username": "dev", "hasTotp": true }))), "example.test:8443 · dev · TOTP");
-        assert_eq!(subtitle(&item(json!({ "kind": "passkey", "origin": "https://example.test" }))), "example.test · System passkey");
-        assert_eq!(subtitle(&item(json!({ "kind": "payment", "last4": "0000", "expiry": "01/30" }))), "•••• 0000 · Expires 01/30");
+        assert_eq!(subtitle(&item(json!({ "kind": "login", "label": "Work", "origin": "https://Example.test:8443/x", "username": "dev" }))), "example.test:8443 · dev");
+        assert_eq!(subtitle(&item(json!({ "kind": "login", "origin": "https://example.test", "username": "dev" }))), "dev");
+        assert_eq!(item_title(&item(json!({ "kind": "login", "origin": "https://example.test" }))), "example.test");
+        assert_eq!(subtitle(&item(json!({ "kind": "passkey", "origin": "https://example.test" }))), "example.test");
+        assert_eq!(subtitle(&item(json!({ "kind": "payment", "last4": "0000", "brand": "Visa" }))), "Visa •••• 0000");
         assert_eq!(subtitle(&item(json!({ "kind": "contact", "name": "", "email": "a@example.test" }))), "a@example.test");
-        assert_eq!(subtitle(&item(json!({ "kind": "env" }))), "••••••••");
-        assert_eq!(subtitle(&item(json!({ "kind": "env", "origin": "https://api.example.test" }))), "api.example.test · ••••••••");
+        assert_eq!(subtitle(&item(json!({ "kind": "env" }))), "");
+        assert_eq!(subtitle(&item(json!({ "kind": "env", "origin": "https://api.example.test" }))), "api.example.test");
     }
 
     // The search, the category counts' source and the empty lines.
@@ -291,11 +372,9 @@ mod tests {
         assert_eq!(matches(&items, "").len(), 2);
         assert_eq!(matches(&items, " EXAMPLE.TEST ").iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), ["1"]);
         assert_eq!(matches(&items, "road").iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), ["2"]);
-        assert_eq!(empty_text(false, false, ""), "Opening Vault…");
-        assert_eq!(empty_text(false, true, ""), "Vault unavailable");
-        assert_eq!(empty_text(true, false, "x"), "No matching items");
-        assert_eq!(title(Some("payment"), false), "Add payment card");
-        assert_eq!(title(Some("env"), true), "Edit env secret");
+        assert_eq!(empty_title(None), "Nothing saved yet");
+        assert_eq!(empty_title(Some("payment")), "No cards yet");
+        assert_eq!(noun("payment"), "card");
         assert_eq!(add_label("payment"), "Payment card");
     }
 
@@ -305,19 +384,26 @@ mod tests {
         let names = |kind: &str, editing: Option<&Item>| fields(kind, editing).into_iter().map(|f| f.0).collect::<Vec<_>>();
         assert_eq!(names("login", None), ["label", "origin", "username", "secret", "totp", "hint"]);
         assert_eq!(names("passkey", None), ["label", "signInUrl", "hint"]);
-        assert_eq!(names("contact", None), ["label", "name", "email", "phone", "address", "hint"]);
+        assert_eq!(names("contact", None), ["label", "name", "line1", "line2", "city", "region", "country", "postalCode", "hint"]);
         assert_eq!(names("payment", None), ["label", "secret", "expiry", "hint"]);
         assert_eq!(names("env", None), ["label", "secret", "origin", "hint"]);
         let saved = item(json!({ "kind": "payment", "last4": "4242" }));
         assert!(!fields("payment", Some(&saved))[1].2, "the card number may stay blank when editing");
-        assert_eq!(placeholder("payment", "secret", Some(&saved)), "•••• 4242 · Leave blank to keep");
+        assert_eq!(placeholder("payment", "secret", Some(&saved)), "•••• 4242");
         let f = fields("payment", None);
         assert_eq!(missing_required(&f, &[("label", "Card".into()), ("secret", "".into())]), Some("secret"));
         let d = draft("env", Some("e1"), &[("label", "K".into()), ("secret", "".into())], Some("x-api-key"), false);
         assert_eq!(d, json!({ "id": "e1", "kind": "env", "label": "K", "secret": "", "auth": "x-api-key", "removeTotp": false }));
-        let login = item(json!({ "kind": "login", "origin": "https://example.test", "allowedAgents": [{ "id": "a", "label": "Codex" }] }));
-        assert!(shows_grants(&login));
-        assert_eq!(grants_heading(&login), "Always allowed to use the password on https://example.test");
-        assert_eq!(grants_note("contact"), "Revoking takes effect immediately. Editing a field clears access to that field.");
+        let mut c = draft("contact", None, &[("label", "Home".into()), ("city", "Paris".into())], None, false);
+        contact_draft(&mut c, &[("label", "Home".into()), ("city", "Paris".into())], &[" a@example.test ".into(), "b@example.test".into()], &["".into()]);
+        assert_eq!(c["email"], "a@example.test");
+        assert_eq!(c["otherEmails"], json!(["b@example.test"]));
+        assert_eq!(c["phone"], "");
+        assert_eq!(c["addressParts"]["city"], "Paris");
+        assert!(c.get("city").is_none());
+        let login = item(json!({ "kind": "login", "origin": "https://example.test", "allowedAgents": [{ "id": "a", "label": "Codex" }], "totpAllowedAgents": [{ "id": "b", "label": "Claude" }] }));
+        assert_eq!(grants(&login).iter().map(|g| g.2.as_str()).collect::<Vec<_>>(), ["Password", "TOTP codes"]);
+        let contact = item(json!({ "kind": "contact", "allowedAgents": [{ "id": "a", "label": "Codex", "fields": ["name", "email"] }] }));
+        assert_eq!(grants(&contact)[0].2, "Full name, Email");
     }
 }

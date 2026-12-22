@@ -15,8 +15,11 @@ event batches, the sidebar in one normalized shape (`SidebarData`), and "switch 
   Protocol and daemon types it reads.
 - `crates/noop_ui`: the GPUI app "Noop (native, experimental)". On wasm32, `JsHost`
   (`src/js_host.rs`) wraps the JS object the page passes to `mount(host)`; the interface is
-  `web/noop-native-host.d.ts`. Fonts (IBM Plex Sans, Lilex; SIL OFL 1.1, `assets/fonts`) are
-  bundled on both targets; in the browser, CJK and emoji come from system fonts.
+  `web/noop-native-host.d.ts`. Fonts follow the TS stack (`tailwind.css` `--font-sans` /
+  `--font-mono`, no bundled font): on macOS the UI uses Inter or Geist when installed, else the
+  system UI font, and mono uses `.AppleSystemUIFontMonospaced` (SF Mono). Elsewhere, and on
+  wasm32, IBM Plex Sans and Lilex (SIL OFL 1.1, `assets/fonts`) are bundled; in the browser,
+  CJK and emoji come from system fonts.
   - the four Desktop themes (`light`, `warm`, `dark`, `dim`; `src/theme.rs`, values from the TS
     `tailwind.css`), read once at start from `$NOOP_HOME/config/desktop-appearance.json` when
     `capabilities.appearance` is on (light otherwise), per-chat accents (`chat-accent.ts`),
@@ -94,7 +97,9 @@ event batches, the sidebar in one normalized shape (`SidebarData`), and "switch 
     "New bot", "New bot in section" and "Edit bot" open the same editor. Everything that writes
     needs `capabilities.botEdit` (desktop only: the agents offered are `managedAgentIds`);
   - Settings (`DesktopSettings`, `src/settings_view.rs`; the sidebar's Settings row or
-    Cmd/Ctrl+,): theme (`appearanceWrite`: edits only `theme` in `desktop-appearance.json`),
+    Cmd/Ctrl+,), laid out like the TS page: a category nav (General, Account, Agents, Connectors,
+    Bots & memory, Permissions, Vault, Mobile; a row on narrow windows) and one category's
+    sections at a time: theme (`appearanceWrite`: edits only `theme` in `desktop-appearance.json`),
     "Native UI (experimental)" as a switch that is on (turning it off is "Switch to classic UI"),
     "Messages while an agent works" (desktop), approval rules (`approvalRules`:
     `approval-rules/list` / `remove`), Bots & memory (its Memory and worktree switches go to
@@ -117,10 +122,29 @@ event batches, the sidebar in one normalized shape (`SidebarData`), and "switch 
     fork, hand off, close, new chat and reveal folder (`bot/folder`, `capabilities.revealPath`,
     desktop only). It needs `capabilities.canvas`. The Browser tab needs Electron and shows only
     "Open in classic UI" (`classicSettings`);
+  - SPIKE, the Browser tab docked (`capabilities.desktopBrowserDock`, on with the desktop bridge;
+    `src/browser_dock.rs`): the tab body stays empty and the native UI sends
+    `desktop/invoke desktop:native-browser-dock [{ visible, x, y, width, height, active }]` (the body's
+    screen rectangle in points, top-left origin; `active`: the native window is key) whenever it changes.
+    Main (`packages/desktop/src/core/native-browser-dock.ts`) shows a frameless window with only
+    `BrowserPane` (`?view=browser-dock`) at that rectangle, floating while either window is key;
   - the sidebar's Canvas / Schedules rows (the chat view has no entry) and its bottom toolbar: Settings, a Help
     menu (Keyboard Shortcuts, Agent Setup & Appearance, Product Tour with the bridge or else Open in
     classic UI, Docs, GitHub; links open with the platform opener, `window.open` on the web),
     the account button (with the bridge), Reveal active chat, Assign to agent and the Canvas toggle.
+  - bot avatars move as in `BotAvatar`: a hover bounce, a pulse while the bot's chat runs and the
+    rotating ring on the selected running row (sidebar rows, the header chip, group chat live rows,
+    the bot editor); reduced motion keeps them still (`src/assets.rs`);
+  - dictation in the composer (macOS desktop): the microphone button sends
+    `--toggle-transcription` to the Handy app (`/Applications/Handy.app`), which records and pastes
+    the text; the button is disabled when Handy is not installed.
+  Shared pieces: `src/controls.rs` (the TS `ui/*` controls: Button variants and sizes, toggle
+  group, switch, alert, at CSS sizes under the window zoom), `src/dialog.rs` (the dialog shell and
+  Esc routing), `src/locale_format.rs` (dates as `toLocale*String` prints them),
+  `src/code_view.rs` (Markdown and code blocks), `src/composer_view.rs` (the composer's view),
+  `src/shell_view.rs` (loading / failure pages and notices from `DesktopApp`),
+  `src/vault_card_view.rs` (Save to Vault cards after a turn) and `src/team_command.rs`
+  (`noop-orch` team command cards).
   `src/bin/snapshot.rs` drives the same view headless and writes PNGs and stats.
 
 ## Desktop bridge
@@ -179,6 +203,11 @@ off. One task reads the bridge's events for every section. Ported today:
 - Desktop project (`desktopWorkspace`: the selected project's uncommitted file count on the empty
   state, and `ensureProject` + project select when a chat opens; `src/project_view.rs`). Canvas
   and sidebar harness icons follow main's account lists while the bridge is connected.
+- Smaller channels: `desktop:get-capabilities`, `desktop:reveal-chat-file` (Connectors' "Reveal in Finder" for an agent config
+  file), `desktop:get-file-access-prompted` / `desktop:open-full-disk-access-settings` and
+  the `desktop:file-access-prompted` event (the Full Disk Access tip), `desktop:vault-cards` /
+  `desktop:vault-dismiss-card` and the `desktop:vault-cards-changed` event (Save to Vault cards), `desktop:select-workspace` /
+  `desktop:workspace-git-status` / `desktop:bots-ensure-project` (the desktop project).
 Skills, Updates, Mobile and Vault views are in `src/desktop_sections_view.rs`.
 The model and state rules are in `src/platform_model.rs`, the views in `src/platform_view.rs`.
 Keys, tokens, codes and secrets go only into the call's arguments and are never logged.

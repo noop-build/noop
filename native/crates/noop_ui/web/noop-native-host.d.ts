@@ -167,6 +167,9 @@ export interface SidebarChat {
   canvasTitle?: string;
   /** The card text without a generated recap (`deriveThreadSummary`); else `preview`. */
   canvasSummary?: string;
+  /** The thread's own model and effort (the Schedules form's chat line). */
+  modelRef?: string | null;
+  reasoningEffort?: string | null;
 }
 
 /** `orchestration/snapshot` team, the fields the Groups section reads. */

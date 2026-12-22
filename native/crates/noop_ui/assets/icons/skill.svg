@@ -1,0 +1,14 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="12"
+  height="12"
+  viewBox="0 0 12 12"
+  fill="currentColor"
+>
+  <rect width="5.25" height="5.25" rx="1.15" />
+  <g fill="none" stroke="currentColor" stroke-width="1.5">
+    <rect x="7.5" y=".75" width="3.75" height="3.75" rx=".6" />
+    <rect x=".75" y="7.5" width="3.75" height="3.75" rx=".6" />
+  </g>
+  <rect x="6.75" y="6.75" width="5.25" height="5.25" rx="1.15" />
+</svg>

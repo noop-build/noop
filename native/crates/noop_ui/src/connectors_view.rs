@@ -5,8 +5,10 @@
 //! Header values and secret env values typed here go only into the call's arguments: never logged.
 //! Change notices (`announceMcpChange`) are toasts next to the agents' notices.
 
+use crate::theme::TextSize as _;
+use crate::scrollbar::Scrollbars as _;
 use crate::theme::zpx;
-use crate::controls::Switch;
+use crate::controls::{Button, Checkbox, Switch, TsInput as _, switch_label};
 use std::collections::HashMap;
 
 use gpui::{
@@ -14,11 +16,8 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, prelude::FluentBuilder as _, px,
 };
 use gpui_component::{
-    Disableable as _, Sizable as _,
-    button::{Button, ButtonVariants as _},
-    checkbox::Checkbox,
     input::{Input, InputEvent, InputState, Textarea, TextareaState},
-    menu::{DropdownMenu as _, PopupMenuItem},
+    menu::DropdownMenu as _,
 };
 use noop_client::protocol::Warning;
 use serde_json::{Value, json};
@@ -28,7 +27,7 @@ use crate::{
     assets::icon,
     connectors_model::{self as model, Draft, KvRow, McpAgent, McpError, McpWorkspace, PasteCandidate, Server, ServerStatus, Transport, WorkspaceChange},
     sidebar_view::{Confirm, Confirmed},
-    theme::{self, Tokens, hex, hexa},
+    theme::{self, Tokens, hex},
 };
 
 /// Which edit block an input belongs to.
@@ -176,6 +175,9 @@ fn set_value(state: &Entity<InputState>, value: &str, window: &mut Window, cx: &
     let value = value.to_string();
     state.update(cx, |s, cx| s.set_value(value, window, cx));
 }
+
+/// `AddMcpServerDialog`'s paste box placeholder.
+const PASTE_PLACEHOLDER: &str = "Paste a URL, a command, an mcpServers block, or a claude mcp add / codex mcp add line";
 
 impl NoopApp {
     fn mcp_agents(&self) -> Vec<McpAgent> {
@@ -799,7 +801,7 @@ impl NoopApp {
     // ---- The add dialog ----
 
     pub fn open_add_connector(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let paste = cx.new(|cx| TextareaState::new(window, cx).rows(4).placeholder("Paste a URL, a command, an mcpServers block, or a claude mcp add / codex mcp add line"));
+        let paste = cx.new(|cx| TextareaState::new(window, cx).auto_grow(3, 14));
         let name = input(window, cx, "", "", false);
         let url = input(window, cx, "", "", false);
         let command = input(window, cx, "", "", false);
@@ -1040,45 +1042,78 @@ impl NoopApp {
             .child(
                 Button::new("mcp-refresh")
                     .outline()
-                    .small()
-                    .icon(icon(if checking { "loader-circle" } else { "refresh-cw" }))
+                    .sm()
+                    .icon(icon("refresh-cw"))
+                    .icon_size(13.)
+                    .spinning(checking)
                     .label("Refresh")
                     .disabled(checking)
                     .on_click(cx.listener(|this, _, _, cx| this.refresh_connectors(cx))),
             )
-            .child(Button::new("mcp-add").primary().small().icon(icon("plus")).label("Add a connector").on_click(cx.listener(|this, _, window, cx| this.open_add_connector(window, cx))));
-        let mut section = crate::settings_view::settings_section(
-            t,
-            "settings-connectors".into(),
-            "plug",
-            "Connectors".into(),
-            "Connect an app or tool once. Every new session on this computer gets it, for the agents and workspaces you choose.",
-            Some(action.into_any_element()),
-        );
+            .child(Button::new("mcp-add").sm().icon(icon("plus")).icon_size(13.).label("Add a connector").on_click(cx.listener(|this, _, window, cx| this.open_add_connector(window, cx))));
+        // `Card as="section" className="gap-0 bg-inset p-5"`: `rounded-lg border shadow-2xs`, a
+        // `grid-cols-[20px_1fr_auto] gap-2.5` header with the plug, over `border-b pb-3.5`.
+        let mut section = div()
+            .id("settings-connectors")
+            .flex()
+            .flex_col()
+            .min_w_0()
+            .p_5()
+            .rounded(zpx(theme::RADIUS_LG))
+            .border_1()
+            .border_color(hex(t.line))
+            .bg(hex(t.bg_inset))
+            .shadow(theme::shadow_2xs())
+            .text_color(hex(t.text))
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_start()
+                    .gap(zpx(10.))
+                    .pb(zpx(14.))
+                    .border_b_1()
+                    .border_color(hex(t.line_soft))
+                    .child(div().w(zpx(20.)).flex_none().mt_0p5().text_color(hex(t.coral)).child(icon("plug").size(zpx(17.))))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(div().text_size(zpx(13.)).font_weight(gpui::FontWeight::SEMIBOLD).child("Connectors"))
+                            .child(
+                                div()
+                                    .mt_1()
+                                    .text_size(zpx(11.))
+                                    .line_height(gpui::relative(1.625))
+                                    .text_color(hex(t.muted))
+                                    .child("Connect an app or tool once. Every new session on this computer gets it, for the agents and workspaces you choose."),
+                            ),
+                    )
+                    .child(action),
+            );
         if ui.list.as_ref().is_some_and(|l| l.credentials_unavailable) {
-            section = section.child(alert(t, false, "Noop can't unlock saved secrets on this computer, so connectors that need a key or a sign-in won't work until secure storage is available.".into()));
+            section = section.child(alert(false, "Noop can't unlock saved secrets on this computer, so connectors that need a key or a sign-in won't work until secure storage is available.".into(), cx));
         }
         let body = if self.open_server().is_some() && ui.page.is_some() {
             self.render_server_page(t, cx)
         } else if let Some(error) = ui.list_error.clone() {
-            div()
-                .mt_3p5()
-                .px_3()
-                .py_2()
-                .rounded(zpx(theme::RADIUS))
-                .bg(hexa(t.danger_soft))
-                .flex()
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .gap_3()
-                .text_xs()
-                .text_color(hex(t.danger))
-                .child(error)
-                .child(Button::new("mcp-list-retry").outline().xsmall().label("Retry").on_click(cx.listener(|this, _, _, cx| this.load_connector_list(cx))))
-                .into_any_element()
+            crate::controls::alert(
+                true,
+                None,
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .gap_3()
+                    .child(error)
+                    .child(Button::new("mcp-list-retry").outline().xs().label("Retry").on_click(cx.listener(|this, _, _, cx| this.load_connector_list(cx)))),
+                cx,
+            )
+            .mt_3p5()
+            .into_any_element()
         } else if ui.list.is_none() {
-            div().pt_3p5().text_xs().text_color(hex(t.muted)).child("Loading…").into_any_element()
+            div().pt_3p5().t_xs().text_color(hex(t.muted)).child("Loading…").into_any_element()
         } else {
             self.render_server_lists(t, cx)
         };
@@ -1096,8 +1131,8 @@ impl NoopApp {
                 .items_center()
                 .gap_2p5()
                 .py_8()
-                .child(div().text_xs().text_color(hex(t.muted)).child("No connectors yet."))
-                .child(Button::new("mcp-add-empty").primary().small().icon(icon("plus")).label("Add a connector").on_click(cx.listener(|this, _, window, cx| this.open_add_connector(window, cx))))
+                .child(div().t_xs().text_color(hex(t.muted)).child("No connectors yet."))
+                .child(Button::new("mcp-add-empty").sm().icon(icon("plus")).icon_size(13.).label("Add a connector").on_click(cx.listener(|this, _, window, cx| this.open_add_connector(window, cx))))
                 .into_any_element();
         }
         let agents = self.mcp_agents();
@@ -1110,13 +1145,11 @@ impl NoopApp {
             group(t, "Yours", None, rows)
         });
         let in_agents = self.render_agent_servers(t, &agent_rows, first_run, &agents, cx);
-        let mut out = div().flex().flex_col();
-        if first_run {
-            out = out.children(in_agents).children(yours);
-        } else {
-            out = out.children(yours).children(in_agents);
-        }
-        out.into_any_element()
+        let mut groups: Vec<gpui::Div> = if first_run { in_agents.into_iter().chain(yours).collect() } else { yours.into_iter().chain(in_agents).collect() };
+        // `border-b … last:border-b-0`.
+        let last = groups.pop();
+        let groups = groups.into_iter().map(|g| g.border_b_1().border_color(hex(t.line_soft))).chain(last);
+        div().flex().flex_col().children(groups).into_any_element()
     }
 
     fn render_server_row(&self, t: &Tokens, server: &Server, agents: &[McpAgent], workspaces: &[McpWorkspace], separated: bool, cx: &mut Context<Self>) -> AnyElement {
@@ -1131,7 +1164,7 @@ impl NoopApp {
             right = right.children(status_text(t, &status));
             if status == ServerStatus::NeedsSignIn {
                 let (id, name) = (server.id.clone(), server.name.clone());
-                right = right.child(Button::new(SharedString::from(format!("mcp-sign-in-{id}"))).primary().xsmall().label("Sign in").on_click(cx.listener(move |this, _, _, cx| {
+                right = right.child(Button::new(SharedString::from(format!("mcp-sign-in-{id}"))).xs().label("Sign in").on_click(cx.listener(move |this, _, _, cx| {
                     this.start_mcp_sign_in(id.clone(), name.clone(), cx)
                 })));
             }
@@ -1154,7 +1187,7 @@ impl NoopApp {
                     .gap_0p5()
                     .cursor_pointer()
                     .on_click(cx.listener(move |this, _, window, cx| this.open_connector(id.clone(), window, cx)))
-                    .child(truncate(div().text_xs().font_weight(gpui::FontWeight::MEDIUM).child(server.name.clone())))
+                    .child(truncate(div().t_xs().font_weight(gpui::FontWeight::MEDIUM).child(server.name.clone())))
                     .child(truncate(div().font_family(crate::MONO_FONT).text_size(zpx(11.)).text_color(hex(t.muted)).child(model::server_address(server))))
                     .child(truncate(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(model::audience_summary(server, agents, workspaces)))),
             )
@@ -1162,7 +1195,7 @@ impl NoopApp {
             .into_any_element()
     }
 
-    fn render_agent_servers(&self, t: &Tokens, rows: &[model::DiscoveredRow], first_run: bool, agents: &[McpAgent], cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn render_agent_servers(&self, t: &Tokens, rows: &[model::DiscoveredRow], first_run: bool, agents: &[McpAgent], cx: &mut Context<Self>) -> Option<gpui::Div> {
         let ui = &self.settings.connectors;
         if rows.is_empty() && ui.discovery_error.is_none() {
             return None;
@@ -1171,8 +1204,7 @@ impl NoopApp {
         let catalog = self.mcp_catalog();
         let action = first_run.then(|| {
             Button::new("mcp-move-all")
-                .primary()
-                .small()
+                .sm()
                 .label("Move all to Noop")
                 .disabled(busy)
                 .on_click(cx.listener(|this, _, _, cx| {
@@ -1197,7 +1229,7 @@ impl NoopApp {
                 let key = key.clone();
                 Button::new(SharedString::from(format!("mcp-move-{}", row.key)))
                     .outline()
-                    .xsmall()
+                    .xs()
                     .label(if ui.row_busy.as_ref() == Some(&row.key) { "Moving…" } else { "Move to Noop" })
                     .disabled(busy)
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -1219,20 +1251,19 @@ impl NoopApp {
             let menu_key = key.clone();
             let more = Button::new(SharedString::from(format!("mcp-more-{}", row.key)))
                 .ghost()
-                .xsmall()
+                .icon_xs()
                 .icon(icon("ellipsis"))
-                .tooltip(format!("More for {}", row.name))
                 .disabled(busy)
                 .dropdown_menu(move |mut menu, _, _| {
                     if movable {
                         let (app, key) = (app.clone(), menu_key.clone());
-                        menu = menu.item(PopupMenuItem::new("Copy to Noop").on_click(move |_, _, cx| {
+                        menu = menu.item(crate::controls::menu_item("Copy to Noop").on_click(move |_, _, cx| {
                             let _ = app.update(cx, |this, cx| this.run_connector_row("copy", key.clone(), cx));
                         }));
                     }
                     for (label, path) in &reveal {
                         let (app, path) = (app.clone(), path.clone());
-                        menu = menu.item(PopupMenuItem::new(label.clone()).on_click(move |_, _, cx| {
+                        menu = menu.item(crate::controls::menu_item(label.clone()).on_click(move |_, _, cx| {
                             let path = path.clone();
                             let _ = app.update(cx, |this, cx| this.reveal_chat_file(path, cx));
                         }));
@@ -1256,7 +1287,7 @@ impl NoopApp {
                                 .flex()
                                 .flex_col()
                                 .gap_0p5()
-                                .child(truncate(div().text_xs().font_weight(gpui::FontWeight::MEDIUM).child(row.name.clone())))
+                                .child(truncate(div().t_xs().font_weight(gpui::FontWeight::MEDIUM).child(row.name.clone())))
                                 .child(truncate(div().font_family(crate::MONO_FONT).text_size(zpx(11.)).text_color(hex(t.muted)).child(row.transport_summary.clone())))
                                 .child(truncate(div().text_size(zpx(11.)).text_color(hex(t.muted)).child(model::join_names(&harnesses)))),
                         )
@@ -1326,16 +1357,22 @@ impl NoopApp {
         let signs_in = model::uses_sign_in(&server, problem);
         let page = ui.page.as_ref().unwrap();
         let mut out = div().flex().flex_col().gap_3().pt_3p5();
-        out = out.child(div().flex().child(Button::new("mcp-page-back").ghost().xsmall().icon(icon("chevron-left")).label("Connectors").on_click(cx.listener(|this, _, _, cx| this.close_connector(cx)))));
+        out = out.child(div().flex().child(Button::new("mcp-page-back").ghost().xs().ml(-zpx(8.)).icon(icon("chevron-left")).label("Connectors").on_click(cx.listener(|this, _, _, cx| this.close_connector(cx)))));
         out = out.child(
             div()
                 .flex()
                 .flex_col()
                 .gap_1()
-                .child(div().max_w(zpx(384.)).child(Input::new(&page.name).disabled(page.name_saving)))
+                .child(div().max_w(zpx(384.)).child(Input::new(&page.name).ts(cx).h(zpx(36.)).t_sm().font_weight(gpui::FontWeight::SEMIBOLD).invalid(page.name_error.is_some(), cx).disabled(page.name_saving)))
                 .children(field_error(t, page.name_error.clone())),
         );
-        out = out.child(truncate(div().font_family(crate::MONO_FONT).text_size(zpx(11.)).text_color(hex(t.muted)).child(model::server_address(&server))));
+        let address = model::server_address(&server);
+        let address_title = address.clone();
+        out = out.child(
+            truncate(div().mt(-zpx(6.)).font_family(crate::MONO_FONT).text_size(zpx(11.)).text_color(hex(t.muted)).child(address))
+                .id("mcp-page-address")
+                .tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(address_title.clone()).build(window, cx)),
+        );
         if signs_in {
             out = out.child(self.render_sign_in_block(t, &server, problem, cx));
         }
@@ -1355,42 +1392,59 @@ impl NoopApp {
             for agent in &agents {
                 let on = !server.agents_off.contains(&agent.id);
                 let a = agent.clone();
-                list = list.child(
-                    div().flex().flex_row().items_center().justify_between().gap_3().text_xs().child(agent.name.clone()).child(
-                        Switch::new(SharedString::from(format!("mcp-agent-{}", agent.id)))
-                            .checked(on)
-                            .small()
-                            .disabled(page.agents_busy.is_some())
-                            .on_click(cx.listener(move |this, checked: &bool, _, cx| this.set_connector_agent(a.clone(), *checked, cx))),
-                    ),
-                );
+                let agents_busy = page.agents_busy.is_some();
+                list = list.child(switch_label(
+                    div()
+                        .id(SharedString::from(format!("mcp-agent-row-{}", agent.id)))
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .justify_between()
+                        .gap_3()
+                        .t_xs()
+                        .child(agent.name.clone())
+                        .child(Switch::new(SharedString::from(format!("mcp-agent-{}", agent.id))).checked(on).disabled(agents_busy)),
+                    on,
+                    agents_busy,
+                    cx.listener(move |this, checked: &bool, _, cx| this.set_connector_agent(a.clone(), *checked, cx)),
+                ));
             }
             agents_block = agents_block.child(list);
         }
         out = out.child(agents_block.children(field_error(t, page.agents_error.clone())));
         // Workspaces.
-        let mut ws_block = block(t, "Workspaces").child(div().text_size(px(1.)).text_color(gpui::transparent_black()).child(format!("Workspaces that get {}", server.name)));
+        // `fieldset grid gap-2` (its legend is `sr-only`).
+        let mut ws_list = div().flex().flex_col().gap_2();
         let busy = page.workspaces_busy;
         for workspace in &workspaces {
             let key = model::workspace_key(workspace);
             let checked = model::is_on_for_workspace(&server, &key);
-            ws_block = ws_block.child(
-                Checkbox::new(SharedString::from(format!("mcp-ws-{key}")))
-                    .checked(checked)
-                    .disabled(busy)
-                    .label(workspace.display_name.clone())
-                    .text_xs()
-                    .on_click(cx.listener(move |this, on: &bool, _, cx| this.set_connector_workspaces(WorkspaceChange::Key { key: key.clone(), on: *on }, cx))),
+            let root = workspace.root.clone();
+            ws_list = ws_list.child(
+                div()
+                    .id(SharedString::from(format!("mcp-ws-row-{key}")))
+                    .min_w_0()
+                    .t_xs()
+                    .tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(root.clone()).build(window, cx))
+                    .child(
+                        Checkbox::new(SharedString::from(format!("mcp-ws-{key}")))
+                            .checked(checked)
+                            .disabled(busy)
+                            .label(truncate(div()).child(workspace.display_name.clone()))
+                            .on_click(cx.listener(move |this, on: &bool, _, cx| this.set_connector_workspaces(WorkspaceChange::Key { key: key.clone(), on: *on }, cx))),
+                    ),
             );
         }
-        ws_block = ws_block.child(
-            Checkbox::new("mcp-ws-later")
-                .checked(server.workspaces.later)
-                .disabled(busy)
-                .label("Workspaces added later")
-                .text_xs()
-                .on_click(cx.listener(|this, on: &bool, _, cx| this.set_connector_workspaces(WorkspaceChange::Later(*on), cx))),
+        ws_list = ws_list.child(
+            div().t_xs().child(
+                Checkbox::new("mcp-ws-later")
+                    .checked(server.workspaces.later)
+                    .disabled(busy)
+                    .label("Workspaces added later")
+                    .on_click(cx.listener(|this, on: &bool, _, cx| this.set_connector_workspaces(WorkspaceChange::Later(*on), cx))),
+            ),
         );
+        let ws_block = block(t, "Workspaces").child(ws_list);
         out = out.child(ws_block.children(field_error(t, page.workspaces_error.clone())));
         if stdio {
             out = out.child(
@@ -1409,13 +1463,12 @@ impl NoopApp {
                                     .min_w_0()
                                     .flex_col()
                                     .gap_1()
-                                    .child(div().text_xs().font_weight(gpui::FontWeight::MEDIUM).child("Share one process across agents"))
+                                    .child(div().t_xs().font_weight(gpui::FontWeight::MEDIUM).child("Share one process across agents"))
                                     .child(div().text_size(zpx(11.)).text_color(hex(t.muted)).child("Noop runs the command once and every agent connects to it, instead of each agent starting its own copy. The shared copy runs outside your workspaces and keeps one state for all agents, so leave this off for connectors that work on the current folder.")),
                             )
                             .child(
                                 Switch::new("mcp-shared-process")
                                     .checked(server.shared_process)
-                                    .small()
                                     .disabled(page.advanced_busy)
                                     .on_click(cx.listener(|this, on: &bool, _, cx| this.set_connector_shared(*on, cx))),
                             ),
@@ -1432,7 +1485,7 @@ impl NoopApp {
                 .child(
                     Button::new("mcp-remove")
                         .outline()
-                        .small()
+                        .sm()
                         .icon(icon("trash"))
                         .label(if page.removing { "Removing…" } else { "Remove" })
                         .disabled(page.removing)
@@ -1455,16 +1508,16 @@ impl NoopApp {
         let (id, name) = (server.id.clone(), server.name.clone());
         let mut buttons = div().flex().flex_row().items_center().gap_2();
         if pending {
-            buttons = buttons.child(Button::new("mcp-sign-in-cancel").outline().small().label("Cancel").on_click(cx.listener(|this, _, _, cx| this.cancel_mcp_sign_in(cx))));
+            buttons = buttons.child(Button::new("mcp-sign-in-cancel").outline().sm().label("Cancel").on_click(cx.listener(|this, _, _, cx| this.cancel_mcp_sign_in(cx))));
         } else if signed_in {
             let (id2, name2) = (id.clone(), name.clone());
             buttons = buttons
-                .child(Button::new("mcp-sign-in-again").outline().small().label("Sign in again").disabled(page.signing_out).on_click(cx.listener(move |this, _, _, cx| {
+                .child(Button::new("mcp-sign-in-again").outline().sm().label("Sign in again").disabled(page.signing_out).on_click(cx.listener(move |this, _, _, cx| {
                     this.start_mcp_sign_in(id2.clone(), name2.clone(), cx)
                 })))
-                .child(Button::new("mcp-sign-out").ghost().small().label(if page.signing_out { "Signing out…" } else { "Sign out" }).disabled(page.signing_out).on_click(cx.listener(|this, _, _, cx| this.sign_out_connector(cx))));
+                .child(Button::new("mcp-sign-out").ghost().sm().label(if page.signing_out { "Signing out…" } else { "Sign out" }).disabled(page.signing_out).on_click(cx.listener(|this, _, _, cx| this.sign_out_connector(cx))));
         } else {
-            buttons = buttons.child(Button::new("mcp-page-sign-in").primary().small().label("Sign in").on_click(cx.listener(move |this, _, _, cx| this.start_mcp_sign_in(id.clone(), name.clone(), cx))));
+            buttons = buttons.child(Button::new("mcp-page-sign-in").sm().label("Sign in").on_click(cx.listener(move |this, _, _, cx| this.start_mcp_sign_in(id.clone(), name.clone(), cx))));
         }
         block(t, "Sign-in")
             .child(
@@ -1476,7 +1529,7 @@ impl NoopApp {
                     .items_center()
                     .justify_between()
                     .gap_3()
-                    .child(div().text_xs().child(if pending { "Finish in your browser" } else if signed_in { "Signed in" } else { "Needs sign-in" }))
+                    .child(div().t_xs().child(if pending { "Finish in your browser" } else if signed_in { "Signed in" } else { "Needs sign-in" }))
                     .child(buttons),
             )
             .children(field_error(t, page.sign_out_error.clone().or(outcome)))
@@ -1488,10 +1541,10 @@ impl NoopApp {
         let page = self.settings.connectors.page.as_ref().unwrap();
         let mut b = block(t, title);
         if stdio {
-            b = b.child(labeled(t, "Command", Input::new(&page.command).font_family(crate::MONO_FONT))).child(labeled(t, "Arguments", Input::new(&page.args).font_family(crate::MONO_FONT)));
+            b = b.child(labeled(t, "Command", Input::new(&page.command).ts(cx).font_family(crate::MONO_FONT))).child(labeled(t, "Arguments", Input::new(&page.args).ts(cx).font_family(crate::MONO_FONT)));
             b = b.child(self.render_kv_editor(t, "Environment", &page.rows, Block::Page, false, cx));
         } else {
-            b = b.child(labeled(t, "URL", Input::new(&page.url).font_family(crate::MONO_FONT)));
+            b = b.child(labeled(t, "URL", Input::new(&page.url).ts(cx).font_family(crate::MONO_FONT)));
             b = b.child(self.render_kv_editor(t, "Headers", &page.rows, Block::Page, false, cx));
         }
         // `SaveLine`: one reserved line for "Saving…" or the error.
@@ -1507,11 +1560,13 @@ impl NoopApp {
     fn render_kv_editor(&self, t: &Tokens, label: &'static str, editor: &KvEditor, block: Block, disabled: bool, cx: &mut Context<Self>) -> AnyElement {
         let env = !editor.header;
         let tag = if block == Block::Page { "page" } else { "add" };
-        let mut out = div().flex().flex_col().gap_1p5().child(div().mb_1p5().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child(label));
+        let mut out = div().flex().flex_col().gap_1p5().child(div().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child(label));
         for (ix, row) in editor.rows.iter().enumerate() {
             let value: AnyElement = if row.saved {
                 div()
-                    .flex_1()
+                    .flex_grow(3.)
+                    .flex_basis(px(0.))
+                    .min_w_0()
                     .h(zpx(32.))
                     .flex()
                     .flex_row()
@@ -1519,46 +1574,46 @@ impl NoopApp {
                     .justify_between()
                     .gap_2()
                     .px_2p5()
-                    .rounded(zpx(theme::RADIUS))
+                    .rounded(zpx(theme::RADIUS_MD))
                     .border_1()
+                    .border_dashed()
                     .border_color(hex(t.line))
-                    .text_xs()
+                    .t_xs()
                     .text_color(hex(t.muted))
                     .child("Saved")
-                    .child(Button::new(SharedString::from(format!("kv-replace-{tag}-{ix}"))).ghost().xsmall().label("Replace").on_click(cx.listener(move |this, _, window, cx| {
+                    .child(Button::new(SharedString::from(format!("kv-replace-{tag}-{ix}"))).ghost().xs().label("Replace").on_click(cx.listener(move |this, _, window, cx| {
                         this.replace_kv_row(block, ix, window, cx)
                     })))
                     .into_any_element()
             } else {
-                div().flex_1().min_w_0().child(Input::new(&row.value).font_family(crate::MONO_FONT).disabled(disabled)).into_any_element()
+                div().flex_grow(3.).flex_basis(px(0.)).min_w_0().child(Input::new(&row.value).ts(cx).font_family(crate::MONO_FONT).disabled(disabled)).into_any_element()
             };
-            let mut line = div().flex().flex_row().items_center().gap_1p5().child(div().w(gpui::relative(0.36)).min_w_0().child(Input::new(&row.key).font_family(crate::MONO_FONT).disabled(disabled))).child(value);
+            let mut line = div().flex().flex_row().items_center().gap_1p5().child(div().flex_grow(2.).flex_basis(px(0.)).min_w_0().child(Input::new(&row.key).ts(cx).font_family(crate::MONO_FONT).disabled(disabled))).child(value);
             if env {
-                line = line.child(
+                // A saved secret's value is unknown here, so it cannot become a plain value.
+                let locked = row.saved || disabled;
+                line = line.child(switch_label(
                     div()
+                        .id(SharedString::from(format!("kv-secret-label-{tag}-{ix}")))
                         .flex()
                         .flex_row()
                         .items_center()
                         .gap_1p5()
                         .text_size(zpx(11.))
                         .text_color(hex(t.muted))
-                        .child(
-                            Switch::new(SharedString::from(format!("kv-secret-{tag}-{ix}")))
-                                .checked(row.secret)
-                                .small()
-                                // A saved secret's value is unknown here, so it cannot become a plain value.
-                                .disabled(row.saved || disabled)
-                                .on_click(cx.listener(move |this, on: &bool, window, cx| this.set_kv_secret(block, ix, *on, window, cx))),
-                        )
+                        .child(Switch::new(SharedString::from(format!("kv-secret-{tag}-{ix}"))).checked(row.secret).disabled(locked))
                         .child("secret"),
-                );
+                    row.secret,
+                    locked,
+                    cx.listener(move |this, on: &bool, window, cx| this.set_kv_secret(block, ix, *on, window, cx)),
+                ));
             }
-            line = line.child(Button::new(SharedString::from(format!("kv-remove-{tag}-{ix}"))).ghost().xsmall().icon(icon("close")).disabled(disabled).on_click(cx.listener(move |this, _, window, cx| {
+            line = line.child(Button::new(SharedString::from(format!("kv-remove-{tag}-{ix}"))).ghost().icon_xs().icon(icon("close")).disabled(disabled).on_click(cx.listener(move |this, _, window, cx| {
                 this.remove_kv_row(block, ix, window, cx)
             })));
             out = out.child(line);
         }
-        out.child(div().flex().child(Button::new(SharedString::from(format!("kv-add-{tag}"))).ghost().xsmall().icon(icon("plus")).label(if env { "Add variable" } else { "Add header" }).disabled(disabled).on_click(
+        out.child(div().flex().child(Button::new(SharedString::from(format!("kv-add-{tag}"))).ghost().xs().icon(icon("plus")).label(if env { "Add variable" } else { "Add header" }).disabled(disabled).on_click(
             cx.listener(move |this, _, window, cx| this.add_kv_row(block, window, cx)),
         )))
         .into_any_element()
@@ -1577,15 +1632,17 @@ impl NoopApp {
             AddStep::Pick => {
                 let mut catalog = div().flex().flex_row().flex_wrap().gap_1p5();
                 for label in model::CATALOG {
-                    catalog = catalog.child(Button::new(SharedString::from(format!("mcp-catalog-{label}"))).outline().small().label(label).on_click(cx.listener(move |this, _, window, cx| {
+                    catalog = catalog.child(Button::new(SharedString::from(format!("mcp-catalog-{label}"))).outline().sm().label(label).on_click(cx.listener(move |this, _, window, cx| {
                         this.show_add_form(model::catalog_draft(label), window, cx)
                     })));
                 }
                 let empty = add.paste.read(cx).value().trim().is_empty();
-                let mut cont = Button::new("mcp-add-continue").primary().small().label("Continue").disabled(busy || empty).on_click(cx.listener(|this, _, _, cx| this.read_connector_paste(cx)));
-                if busy {
-                    cont = cont.icon(icon("loader-circle"));
-                }
+                let cont = Button::new("mcp-add-continue")
+                    .sm()
+                    .when(busy, |b| b.icon(icon("loader-circle")).spinning(true))
+                    .label("Continue")
+                    .disabled(busy || empty)
+                    .on_click(cx.listener(|this, _, _, cx| this.read_connector_paste(cx)));
                 div()
                     .flex()
                     .flex_col()
@@ -1597,27 +1654,37 @@ impl NoopApp {
                             .flex_col()
                             .gap_1p5()
                             .child(field_label(&t, "Custom connector"))
-                            .child(Textarea::new(&add.paste).font_family(crate::MONO_FONT).h(zpx(96.)))
+                            .child(
+                                div()
+                                    .relative()
+                                    .child(Textarea::new(&add.paste).ts(cx).font_family(crate::MONO_FONT))
+                                    .children(
+                                        crate::controls::textarea_placeholder(&add.paste, PASTE_PLACEHOLDER, 12., 16., cx)
+                                            .map(|p| p.font_family(crate::MONO_FONT)),
+                                    ),
+                            )
                             .child(div().min_h(zpx(16.)).text_size(zpx(11.)).text_color(hex(t.danger)).children(add.paste_error.clone()))
                             .child(div().flex().flex_row().justify_end().child(cont)),
                     )
                     .into_any_element()
             }
             AddStep::Form => {
-                let mut fields = div().flex().flex_col().gap_3().child(labeled(&t, "Name", Input::new(&add.name).disabled(busy))).children(field_error(&t, add.name_error.clone()));
+                let mut fields = div().flex().flex_col().gap_3().child(labeled(&t, "Name", Input::new(&add.name).ts(cx).invalid(add.name_error.is_some(), cx).disabled(busy)).children(field_error(&t, add.name_error.clone())));
                 if add.http {
-                    fields = fields.child(labeled(&t, "URL", Input::new(&add.url).font_family(crate::MONO_FONT).disabled(busy))).child(self.render_kv_editor(&t, "Headers", &add.rows, Block::Add, busy, cx));
+                    fields = fields.child(labeled(&t, "URL", Input::new(&add.url).ts(cx).font_family(crate::MONO_FONT).disabled(busy))).child(self.render_kv_editor(&t, "Headers", &add.rows, Block::Add, busy, cx));
                 } else {
                     fields = fields
-                        .child(labeled(&t, "Command", Input::new(&add.command).font_family(crate::MONO_FONT).disabled(busy)))
-                        .child(labeled(&t, "Arguments", Input::new(&add.args).font_family(crate::MONO_FONT).disabled(busy)))
+                        .child(labeled(&t, "Command", Input::new(&add.command).ts(cx).font_family(crate::MONO_FONT).disabled(busy)))
+                        .child(labeled(&t, "Arguments", Input::new(&add.args).ts(cx).font_family(crate::MONO_FONT).disabled(busy)))
                         .child(self.render_kv_editor(&t, "Environment", &add.rows, Block::Add, busy, cx));
                 }
                 let ready = self.add_draft(cx).is_some_and(|d| model::draft_ready(&d));
-                let mut submit = Button::new("mcp-add-submit").primary().small().label("Add connector").disabled(busy || !ready).on_click(cx.listener(|this, _, _, cx| this.submit_add_connector(cx)));
-                if busy {
-                    submit = submit.icon(icon("loader-circle"));
-                }
+                let submit = Button::new("mcp-add-submit")
+                    .sm()
+                    .when(busy, |b| b.icon(icon("loader-circle")).spinning(true))
+                    .label("Add connector")
+                    .disabled(busy || !ready)
+                    .on_click(cx.listener(|this, _, _, cx| this.submit_add_connector(cx)));
                 div()
                     .flex()
                     .flex_col()
@@ -1631,40 +1698,36 @@ impl NoopApp {
                 let mut list = div().flex().flex_col().gap_2();
                 for (ix, (candidate, picked)) in add.candidates.iter().enumerate() {
                     list = list.child(
-                        div()
-                            .flex()
-                            .flex_row()
-                            .items_start()
-                            .gap_2()
-                            .text_xs()
-                            .child(Checkbox::new(SharedString::from(format!("mcp-candidate-{ix}"))).checked(*picked).disabled(busy).on_click(cx.listener(move |this, on: &bool, _, cx| {
-                                if let Some(add) = this.settings.connectors.add.as_mut()
-                                    && let Some(c) = add.candidates.get_mut(ix)
-                                {
-                                    c.1 = *on;
-                                }
-                                cx.notify();
-                            })))
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .min_w_0()
-                                    .child(div().font_weight(gpui::FontWeight::MEDIUM).child(candidate.name.clone()))
-                                    .child(truncate(div().font_family(crate::MONO_FONT).text_size(zpx(11.)).text_color(hex(t.muted)).child(model::candidate_address(candidate)))),
-                            ),
+                        div().t_xs().child(
+                            Checkbox::new(SharedString::from(format!("mcp-candidate-{ix}")))
+                                .checked(*picked)
+                                .disabled(busy)
+                                .label(
+                                    div()
+                                        .flex()
+                                        .flex_col()
+                                        .min_w_0()
+                                        .child(div().font_weight(gpui::FontWeight::MEDIUM).child(candidate.name.clone()))
+                                        .child(truncate(div().font_family(crate::MONO_FONT).text_size(zpx(11.)).text_color(hex(t.muted)).child(model::candidate_address(candidate)))),
+                                )
+                                .on_click(cx.listener(move |this, on: &bool, _, cx| {
+                                    if let Some(add) = this.settings.connectors.add.as_mut()
+                                        && let Some(c) = add.candidates.get_mut(ix)
+                                    {
+                                        c.1 = *on;
+                                    }
+                                    cx.notify();
+                                })),
+                        ),
                     );
                 }
                 let n = add.candidates.iter().filter(|(_, p)| *p).count();
-                let mut submit = Button::new("mcp-add-picked")
-                    .primary()
-                    .small()
+                let submit = Button::new("mcp-add-picked")
+                    .sm()
+                    .when(busy, |b| b.icon(icon("loader-circle")).spinning(true))
                     .label(format!("Add {n} connector{}", if n == 1 { "" } else { "s" }))
                     .disabled(busy || n == 0)
                     .on_click(cx.listener(|this, _, _, cx| this.add_picked_connectors(cx)));
-                if busy {
-                    submit = submit.icon(icon("loader-circle"));
-                }
                 div()
                     .flex()
                     .flex_col()
@@ -1683,8 +1746,8 @@ impl NoopApp {
                         .items_center()
                         .justify_between()
                         .gap_3()
-                        .child(div().flex().flex_row().items_center().gap_2().text_xs().child(icon("loader-circle").size(zpx(14.))).child("Finish in your browser"))
-                        .child(Button::new("mcp-add-sign-in-cancel").outline().small().label("Cancel").on_click(cx.listener(|this, _, _, cx| this.cancel_mcp_sign_in(cx))))
+                        .child(div().flex().flex_row().items_center().gap_2().t_xs().child(crate::assets::spin(icon("loader-circle").size(zpx(14.)), "mcp-add-sign-in-spin")).child("Finish in your browser"))
+                        .child(Button::new("mcp-add-sign-in-cancel").outline().sm().label("Cancel").on_click(cx.listener(|this, _, _, cx| this.cancel_mcp_sign_in(cx))))
                         .into_any_element()
                 } else {
                     let outcome = ui.sign_outcome.as_ref().filter(|o| o.0 == server_id).and_then(|o| o.2.clone());
@@ -1699,11 +1762,11 @@ impl NoopApp {
                                 .flex_row()
                                 .justify_end()
                                 .gap_2()
-                                .child(Button::new("mcp-add-sign-in-close").ghost().small().label("Close").on_click(cx.listener(|this, _, _, cx| {
+                                .child(Button::new("mcp-add-sign-in-close").ghost().sm().label("Close").on_click(cx.listener(|this, _, _, cx| {
                                     this.settings.connectors.add = None;
                                     cx.notify();
                                 })))
-                                .child(Button::new("mcp-add-sign-in").primary().small().label("Sign in").on_click(cx.listener(move |this, _, _, cx| {
+                                .child(Button::new("mcp-add-sign-in").sm().label("Sign in").on_click(cx.listener(move |this, _, _, cx| {
                                     this.start_mcp_sign_in(server_id.clone(), name.clone(), cx)
                                 }))),
                         )
@@ -1715,6 +1778,7 @@ impl NoopApp {
             .id("mcp-add-dialog")
             .flex()
             .flex_col()
+            .min_h_0()
             .child(
                 div()
                     .flex()
@@ -1722,19 +1786,27 @@ impl NoopApp {
                     .items_start()
                     .justify_between()
                     .gap_3()
+                    .px_5()
+                    .pt_5()
                     .pb_4()
                     .border_b_1()
                     .border_color(hex(t.line_soft))
-                    .child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child("Add a connector"))
-                    .child(Button::new("mcp-add-close").ghost().xsmall().icon(icon("close")).disabled(busy).on_click(cx.listener(|this, _, _, cx| this.close_add_connector(cx)))),
+                    .child(div().t_sm().font_weight(gpui::FontWeight::SEMIBOLD).child("Add a connector"))
+                    .child(Button::new("mcp-add-close").ghost().icon_xs().icon(icon("close")).icon_size(16.).disabled(busy).on_click(cx.listener(|this, _, _, cx| this.close_add_connector(cx)))),
             )
-            .child(div().id("mcp-add-scroll").pt_4().max_h(zpx(620.)).overflow_y_scroll().child(content));
-        Some(crate::sidebar_view::modal(&t, zpx(560.), body))
+            .child(div().id("mcp-add-scroll").flex_1().min_h_0().px_5().py_4().overflow_y_scroll().child(content).scrollbars());
+        Some(
+            crate::dialog::modal(560., body)
+                .flush()
+                .max_h(720., 48.)
+                .on_close(cx.listener(|this, _, _, cx| this.close_add_connector(cx)))
+                .into_any_element(),
+        )
     }
 }
 
 fn back_button(id: &'static str, busy: bool, cx: &mut Context<NoopApp>) -> Button {
-    Button::new(id).ghost().small().icon(icon("chevron-left")).label("Back").disabled(busy).on_click(cx.listener(|this, _, _, cx| {
+    Button::new(id).ghost().sm().icon(icon("chevron-left")).label("Back").disabled(busy).on_click(cx.listener(|this, _, _, cx| {
         if let Some(add) = this.settings.connectors.add.as_mut() {
             add.step = AddStep::Pick;
         }
@@ -1746,15 +1818,12 @@ fn truncate(d: gpui::Div) -> gpui::Div {
     d.min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis()
 }
 
-/// `Group`: a titled list with an optional action.
-fn group(t: &Tokens, title: &'static str, action: Option<AnyElement>, children: Vec<AnyElement>) -> AnyElement {
+/// `Group`: a titled list with an optional action; the caller draws the divider under all but the last.
+fn group(_t: &Tokens, title: &'static str, action: Option<AnyElement>, children: Vec<AnyElement>) -> gpui::Div {
     div()
         .py_3()
-        .border_b_1()
-        .border_color(hex(t.line_soft))
-        .child(div().min_h(zpx(28.)).flex().flex_row().items_center().justify_between().gap_2().child(div().text_xs().font_weight(gpui::FontWeight::SEMIBOLD).child(title)).children(action))
+        .child(div().min_h(zpx(28.)).flex().flex_row().items_center().justify_between().gap_2().child(div().t_xs().font_weight(gpui::FontWeight::SEMIBOLD).child(title)).children(action))
         .child(div().mt_1().flex().flex_col().children(children))
-        .into_any_element()
 }
 
 /// `Block`: a bordered card with a title.
@@ -1768,7 +1837,7 @@ fn block(t: &Tokens, title: &'static str) -> gpui::Div {
         .border_1()
         .border_color(hex(t.line))
         .bg(hex(t.bg_raised))
-        .child(div().text_xs().font_weight(gpui::FontWeight::SEMIBOLD).child(title))
+        .child(div().t_xs().font_weight(gpui::FontWeight::SEMIBOLD).child(title))
 }
 
 fn field_label(t: &Tokens, text: &'static str) -> gpui::Div {
@@ -1784,17 +1853,9 @@ fn field_error(t: &Tokens, text: Option<String>) -> Option<gpui::Div> {
     text.filter(|s| !s.is_empty()).map(|text| div().text_size(zpx(11.)).text_color(hex(t.danger)).child(text))
 }
 
-/// `Alert` (`destructive` when `danger`).
-pub(crate) fn alert(t: &Tokens, danger: bool, text: String) -> gpui::Div {
-    div()
-        .mt_3p5()
-        .px_3()
-        .py_2()
-        .rounded(zpx(theme::RADIUS))
-        .text_xs()
-        .when(danger, |d| d.bg(hexa(t.danger_soft)).text_color(hex(t.danger)))
-        .when(!danger, |d| d.border_1().border_color(hex(t.line)).bg(hex(t.bg_raised)))
-        .child(text)
+/// `<Alert className="mt-3.5">` (`destructive` when `danger`).
+pub(crate) fn alert(danger: bool, text: String, cx: &gpui::App) -> gpui::Div {
+    crate::controls::alert(danger, None, text, cx).mt_3p5()
 }
 
 /// `StatusText`: a dot and the text; nothing for `none`.

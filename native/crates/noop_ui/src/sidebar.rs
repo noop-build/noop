@@ -214,8 +214,13 @@ pub fn group_bot_sidebar(input: &GroupInput) -> SidebarGroups {
         .filter(|(_, bots)| query.is_empty() || !bots.is_empty())
         .collect();
     let mut unassigned: Vec<BotEntry> = entries.into_values().collect();
-    unassigned.sort_by(|a, b| b.latest_at.cmp(&a.latest_at).then_with(|| a.bot.name.cmp(&b.bot.name)));
+    unassigned.sort_by(|a, b| b.latest_at.cmp(&a.latest_at).then_with(|| locale_compare(&a.bot.name, &b.bot.name)));
     SidebarGroups { pinned, sections, unassigned, archived }
+}
+
+/// `String.prototype.localeCompare` for names: case and accents only break ties.
+pub fn locale_compare(a: &str, b: &str) -> std::cmp::Ordering {
+    a.to_lowercase().cmp(&b.to_lowercase()).then_with(|| b.cmp(a))
 }
 
 /// `teamSenderName`.
@@ -460,12 +465,7 @@ pub fn relative_time(iso: &str, now_ms: i64) -> String {
         m if m < 60 => format!("{m}m"),
         m if m < 24 * 60 => format!("{}h", m / 60),
         m if m < 7 * 24 * 60 => format!("{}d", m / (24 * 60)),
-        _ => {
-            const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-            let month: usize = iso.get(5..7).and_then(|m| m.parse().ok()).unwrap_or(1);
-            let day: u32 = iso.get(8..10).and_then(|d| d.parse().ok()).unwrap_or(0);
-            format!("{} {day}", MONTHS[month.clamp(1, 12) - 1])
-        }
+        _ => crate::locale_format::format(at, crate::locale_format::Style::MonthDay),
     }
 }
 

@@ -91,12 +91,25 @@ export const NATIVE_UI_BRIDGE_CHANNELS: ReadonlySet<string> = new Set([
   'desktop:get-capabilities',
   'desktop:get-update-status',
   'desktop:check-for-update',
+  // The update notice and the Full Disk Access tip (`DesktopUpdateNotice`, `FullDiskAccessTip`).
+  'desktop:download-update',
+  'desktop:install-update',
+  'desktop:get-file-access-prompted',
+  'desktop:open-full-disk-access-settings',
   // Vault (`VaultSection`): the renderer's view, without passwords, keys, card numbers or env values.
   'desktop:vault-list',
   'desktop:vault-save',
   'desktop:vault-remove',
   'desktop:vault-revoke',
   'desktop:vault-copy-env',
+  // Vault's Link wallet (`useLinkWallet`).
+  'desktop:link-wallet-status',
+  'desktop:link-wallet-connect',
+  'desktop:link-wallet-cancel',
+  'desktop:link-wallet-disconnect',
+  // The transcript's Save to Vault cards (`VaultSaveCard`).
+  'desktop:vault-cards',
+  'desktop:vault-dismiss-card',
   // Mobile (`MobileCompanionPanel`).
   'desktop:mobile-companion-get-status',
   'desktop:mobile-companion-create-offer',
@@ -117,6 +130,8 @@ export const NATIVE_UI_BRIDGE_CHANNELS: ReadonlySet<string> = new Set([
   'desktop:select-workspace',
   'desktop:workspace-git-status',
   'desktop:bots-ensure-project',
+  // SPIKE, bridge only (no renderer use): the Browser tab's Electron window (`native-browser-dock.ts`).
+  'desktop:native-browser-dock',
 ])
 
 /** Main → renderer events the native UI listens to. */
@@ -137,6 +152,9 @@ export const NATIVE_UI_BRIDGE_EVENTS: ReadonlySet<string> = new Set([
   'desktop:mobile-companion-changed',
   'desktop:appearance-changed',
   'desktop:auth-status-changed',
+  'desktop:file-access-prompted',
+  'desktop:vault-cards-changed',
+  'desktop:link-wallet-changed',
 ])
 
 export type IpcHandler = (event: unknown, ...args: unknown[]) => unknown

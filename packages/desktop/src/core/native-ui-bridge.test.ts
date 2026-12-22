@@ -16,6 +16,8 @@ import {
 test('the bridge offers only channels and events the renderer preload already uses', () => {
   const preload = fs.readFileSync(path.join(__dirname, '..', 'preload.ts'), 'utf8')
   for (const channel of [...NATIVE_UI_BRIDGE_CHANNELS, ...NATIVE_UI_BRIDGE_EVENTS]) {
+    // The native UI's Browser tab window: a bridge-only channel.
+    if (channel === 'desktop:native-browser-dock') continue
     // `invokeMcp(name)` builds `desktop:mcp-servers:<name>`.
     const mcp = /^desktop:mcp-servers:(.+)$/.exec(channel)
     const literal = mcp ? `invokeMcp('${mcp[1]}'` : `'${channel}'`

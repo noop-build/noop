@@ -4,7 +4,7 @@
 //! `html[data-theme="dim"|"warm"]` overrides); `warm` keeps the light values of the tokens it
 //! does not override, `dim` the dark ones.
 
-use gpui::{App, Hsla, Pixels, px, rgb, rgba};
+use gpui::{App, BoxShadow, Hsla, Pixels, hsla, px, rgb, rgba};
 use gpui_component::{Theme, ThemeMode};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -79,7 +79,19 @@ pub struct Tokens {
     pub danger: u32,
     /// rgba
     pub danger_soft: u32,
+    /// rgba
+    pub danger_border: u32,
     pub danger_foreground: u32,
+    /// rgba
+    pub coral_border: u32,
+    /// rgba `--amber-soft` (`bg-warning-soft`).
+    pub amber_soft: u32,
+    /// rgba `--amber-border` (`border-warning-border`).
+    pub amber_border: u32,
+    /// rgba `--mint-soft` (`bg-success-soft`).
+    pub mint_soft: u32,
+    /// `--text-icon` (`text-ink-icon`).
+    pub text_icon: u32,
 }
 
 const LIGHT: Tokens = Tokens {
@@ -109,7 +121,13 @@ const LIGHT: Tokens = Tokens {
     amber: 0x8f5c0c,
     danger: 0xb83b33,
     danger_soft: 0xb83b3314,
+    danger_border: 0xb83b335c,
     danger_foreground: 0x962923,
+    coral_border: 0xc83d2e6b,
+    amber_soft: 0x8f5c0c1a,
+    amber_border: 0x8f5c0c66,
+    mint_soft: 0x1b7d5b1a,
+    text_icon: 0x5f6064,
 };
 
 const DARK: Tokens = Tokens {
@@ -139,7 +157,13 @@ const DARK: Tokens = Tokens {
     amber: 0xf4b955,
     danger: 0xff7168,
     danger_soft: 0xff71681a,
+    danger_border: 0xff716861,
     danger_foreground: 0xffaaa4,
+    coral_border: 0xff695a70,
+    amber_soft: 0xf4b9551f,
+    amber_border: 0xf4b95573,
+    mint_soft: 0x8fe0bd1f,
+    text_icon: 0xbdbdbd,
 };
 
 const DIM: Tokens = Tokens {
@@ -162,6 +186,7 @@ const DIM: Tokens = Tokens {
     muted: 0x9d9ea3,
     faint: 0x7f8085,
     text_on_accent: 0x2a2b2e,
+    text_icon: 0xb1b2b6,
     ..DARK
 };
 
@@ -185,6 +210,7 @@ const WARM: Tokens = Tokens {
     muted: 0x555a58,
     faint: 0x767b79,
     text_on_accent: 0xfdfcf9,
+    text_icon: 0x555a58,
     ..LIGHT
 };
 
@@ -230,11 +256,72 @@ pub fn zpx(css: f32) -> Pixels {
     px(css * ZOOM)
 }
 
-/// TS `--radius-sm` (6px) for controls, `--radius-xl` (12px) for dialogs and cards.
-pub const RADIUS: f32 = 6.;
-pub const RADIUS_LG: f32 = 12.;
+/// TS radii (`tailwind.css` `@theme`): `rounded-xs` 4, `rounded-sm` 6, `rounded-md` 8,
+/// `rounded-lg` 10, `rounded-xl` 12, in CSS px.
+pub const RADIUS_XS: f32 = 4.;
+pub const RADIUS_SM: f32 = 6.;
+pub const RADIUS_MD: f32 = 8.;
+pub const RADIUS_LG: f32 = 10.;
+pub const RADIUS_XL: f32 = 12.;
+
+/// Tailwind `shadow-2xs`: a hairline, so it stays 1pt.
+pub fn shadow_2xs() -> Vec<BoxShadow> {
+    vec![BoxShadow::new(px(0.), px(1.), hsla(0., 0., 0., 0.05))]
+}
+
+/// Tailwind `shadow-lg`.
+pub fn shadow_lg() -> Vec<BoxShadow> {
+    vec![
+        BoxShadow::new(px(0.), zpx(10.), hsla(0., 0., 0., 0.1)).blur_radius(zpx(15.)).spread_radius(zpx(-3.)),
+        BoxShadow::new(px(0.), zpx(4.), hsla(0., 0., 0., 0.1)).blur_radius(zpx(6.)).spread_radius(zpx(-4.)),
+    ]
+}
+
+/// Tailwind `shadow-xl`.
+pub fn shadow_xl() -> Vec<BoxShadow> {
+    vec![
+        BoxShadow::new(px(0.), zpx(20.), hsla(0., 0., 0., 0.1)).blur_radius(zpx(25.)).spread_radius(zpx(-5.)),
+        BoxShadow::new(px(0.), zpx(8.), hsla(0., 0., 0., 0.1)).blur_radius(zpx(10.)).spread_radius(zpx(-6.)),
+    ]
+}
+
+/// Tailwind `shadow-2xl`.
+pub fn shadow_2xl() -> Vec<BoxShadow> {
+    vec![BoxShadow::new(px(0.), zpx(25.), hsla(0., 0., 0., 0.25)).blur_radius(zpx(50.)).spread_radius(zpx(-12.))]
+}
+/// Tailwind `tabular-nums` (`font-variant-numeric: tabular-nums`): pass to `font_features`.
+pub fn tabular_nums() -> gpui::FontFeatures {
+    gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]))
+}
+
 /// TS `body { font-size: 13px }`; the rem is Tailwind's 16px (both zoomed, `ZOOM`).
 pub const BASE_TEXT: f32 = 13.;
+
+/// Preflight's `html { line-height: 1.5 }`, inherited as a ratio.
+pub const BASE_LEADING: f32 = 1.5;
+
+/// Tailwind v4 font sizes with their paired line heights. v4 writes those as unitless ratios
+/// (`--text-xs--line-height: calc(1 / 0.75)`), so children inherit the ratio, as GPUI's
+/// relative line height does. Arbitrary `text-[Npx]` sets only the size (`text_size`).
+pub(crate) trait TextSize: gpui::Styled + Sized {
+    /// `text-xs`: 12/16.
+    fn t_xs(self) -> Self {
+        self.text_size(zpx(12.)).line_height(gpui::relative(1. / 0.75))
+    }
+    /// `text-sm`: 14/20.
+    fn t_sm(self) -> Self {
+        self.text_size(zpx(14.)).line_height(gpui::relative(1.25 / 0.875))
+    }
+    /// `text-base`: 16/24.
+    fn t_base(self) -> Self {
+        self.text_size(zpx(16.)).line_height(gpui::relative(1.5))
+    }
+    /// `text-lg`: 18/28.
+    fn t_lg(self) -> Self {
+        self.text_size(zpx(18.)).line_height(gpui::relative(1.75 / 1.125))
+    }
+}
+impl<E: gpui::Styled> TextSize for E {}
 
 /// Switches the gpui-component theme to `id`, with the TS palette and radii.
 pub fn apply(id: ThemeId, cx: &mut App) {
@@ -243,10 +330,11 @@ pub fn apply(id: ThemeId, cx: &mut App) {
     Theme::change(if id.is_dark() { ThemeMode::Dark } else { ThemeMode::Light }, None, cx);
     let t = tokens(id);
     Theme::update(cx, |theme| {
-        theme.font_family = crate::UI_FONT.into();
+        theme.font_family = crate::ui_font().into();
         theme.mono_font_family = crate::MONO_FONT.into();
-        theme.radius = zpx(RADIUS);
-        theme.radius_lg = zpx(RADIUS_LG);
+        // gpui-component controls (inputs, menus): TS `rounded-md`; its large radius is `rounded-xl`.
+        theme.radius = zpx(RADIUS_MD);
+        theme.radius_lg = zpx(RADIUS_XL);
         // Root sets the rem from this each frame: Tailwind's 16px rem at Desktop's zoom.
         theme.font_size = zpx(16.);
         let c = &mut theme.colors;
@@ -306,6 +394,7 @@ pub fn apply(id: ThemeId, cx: &mut App) {
     });
     // TextView reads the gpui-base theme, which is rebuilt from these fields here.
     Theme::sync_base(cx);
+    gpui_base::Theme::global_mut(cx).scrollbar = crate::scrollbar::base_theme(t.line);
     cx.refresh_windows();
 }
 

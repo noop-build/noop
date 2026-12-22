@@ -103,9 +103,11 @@ import {
   listDesktopLoginBrowsers,
   openUrlInLoginBrowser
 } from './core/login-browsers'
-import { NativeUiLauncher, resolveNativeUiBin } from './core/native-ui-launcher'
+import { CLASSIC_UI_STATE_SCRIPT, type ClassicUiState, NativeUiLauncher, resolveNativeUiBin } from './core/native-ui-launcher'
+import { NativeBrowserDock, parseNativeBrowserDockState } from './core/native-browser-dock'
 import { NativeUiBridge, captureIpcHandlers, forwardSends, nativeUiBridgeSocketPath } from './core/native-ui-bridge'
 import { resolveNoopHome, type NoopHome } from './core/noop-home'
+import { copyFastSkill } from './core/agentic-fast'
 import {
   DESKTOP_RENDERER_BASE_URL,
   DESKTOP_RENDERER_PROTOCOL,
@@ -533,6 +535,7 @@ const nativeUi = new NativeUiLauncher({
       })
       .catch((error) => console.error('[native-ui] could not sync appearance', error))
     if (exit === 'crashed') console.error('[native-ui] Native UI exited unexpectedly')
+    nativeBrowserDock.destroy()
     showMainWindow()
   },
 })
@@ -553,16 +556,13 @@ function showMainWindow() {
   mainWindow.focus()
 }
 
-/** The chat the classic UI has selected (its `localStorage`), for the native client to open first. */
-async function classicSelectedThread(): Promise<string | undefined> {
+/** What the classic UI shows (its `localStorage` and layout), for the native client to show first. */
+async function classicUiState(): Promise<ClassicUiState | undefined> {
   const contents = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null
   // A page still loading would hold the start until it loads.
   if (!contents || contents.isLoading()) return undefined
   try {
-    const id: unknown = await contents.executeJavaScript(
-      "localStorage.getItem('noop.desktop.selected-thread.v1')"
-    )
-    return typeof id === 'string' && id ? id : undefined
+    return (await contents.executeJavaScript(CLASSIC_UI_STATE_SCRIPT)) as ClassicUiState
   } catch {
     return undefined
   }
@@ -573,7 +573,7 @@ async function startNativeUiAtLaunch() {
   try {
     if (!appServerConnection) throw new Error('App Server connection is not ready.')
     await appServerConnection.client()
-    const started = nativeUi.start(requireNoopHome().run.appServerSocket, await classicSelectedThread())
+    const started = nativeUi.start(requireNoopHome().run.appServerSocket, await classicUiState())
     if (!started.ok) {
       console.error(`[native-ui] ${started.error}`)
       const controller = appearanceController
@@ -2227,7 +2227,14 @@ function createMainWindow() {
     }
   })
 
-  mainWindow.webContents.on(
+  hardenRendererWindow(mainWindow)
+
+  void loadRenderer(mainWindow)
+}
+
+/** Webview guards, guest ownership and navigation rules for a window running the renderer. */
+function hardenRendererWindow(window: BrowserWindow) {
+  window.webContents.on(
     'will-attach-webview',
     (event, webPreferences, params) => {
       delete webPreferences.preload
@@ -2243,7 +2250,7 @@ function createMainWindow() {
     }
   )
 
-  mainWindow.webContents.on('did-attach-webview', (_event, guest) => {
+  window.webContents.on('did-attach-webview', (_event, guest) => {
     guest.setWindowOpenHandler(({ url }) => {
       if (isAllowedBrowserUrl(url) && url !== 'about:blank') {
         void shell.openExternal(url)
@@ -2278,12 +2285,12 @@ function createMainWindow() {
     })
   })
 
-  const ownerWebContentsId = mainWindow.webContents.id
-  mainWindow.webContents.once('destroyed', () => {
+  const ownerWebContentsId = window.webContents.id
+  window.webContents.once('destroyed', () => {
     desktopBrowserGuests.disposeOwner(ownerWebContentsId)
   })
 
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+  window.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) {
       void shell.openExternal(url)
     }
@@ -2291,7 +2298,7 @@ function createMainWindow() {
     return { action: 'deny' }
   })
 
-  mainWindow.webContents.on('will-navigate', (event, url) => {
+  window.webContents.on('will-navigate', (event, url) => {
     if (
       !isTrustedRendererUrl(
         url,
@@ -2302,9 +2309,26 @@ function createMainWindow() {
       event.preventDefault()
     }
   })
-
-  void loadRenderer(mainWindow)
 }
+
+// SPIKE: the native UI's Browser tab, a frameless window holding only `BrowserPane`.
+const nativeBrowserDock = new NativeBrowserDock({
+  webPreferences: () => ({
+    preload: path.join(__dirname, 'preload.js'),
+    contextIsolation: true,
+    nodeIntegration: false,
+    sandbox: true,
+    webviewTag: true,
+    zoomFactor: DEFAULT_WINDOW_ZOOM_FACTOR
+  }),
+  backgroundColor: () => windowBackgroundForTheme(appearanceController?.status().theme ?? 'dark'),
+  harden: hardenRendererWindow,
+  load: async (window) => {
+    const url = new URL(getDevelopmentRendererUrl() ?? DESKTOP_RENDERER_BASE_URL)
+    url.searchParams.set('view', 'browser-dock')
+    await window.loadURL(url.toString())
+  }
+})
 
 async function maybeConsumeProtocolUrl(candidate: string) {
   if (!isDesktopDeepLink(candidate)) {
@@ -2788,7 +2812,7 @@ function registerIpcHandlers() {
           showMainWindow()
           return status
         }
-        const started = nativeUi.start(requireNoopHome().run.appServerSocket, await classicSelectedThread())
+        const started = nativeUi.start(requireNoopHome().run.appServerSocket, await classicUiState())
         if (!started.ok) {
           if (controller.status().nativeUi) publishAppearance(await controller.setNativeUi(false))
           throw new Error(started.error)
@@ -2800,6 +2824,11 @@ function registerIpcHandlers() {
       })
     }
   )
+  // SPIKE: only the native UI calls this, over the desktop bridge.
+  ipcMain.handle('desktop:native-browser-dock', (event, input: unknown) => {
+    assertTrustedSender(event)
+    nativeBrowserDock.update(parseNativeBrowserDockState(input))
+  })
   ipcMain.handle(
     'desktop:discover-local-agents',
     async (event, input: unknown) => {
@@ -4120,6 +4149,7 @@ async function bootstrap() {
     env: process.env,
     onChange: publishHarnessUnifier,
   })
+  await copyFastSkill(requireNoopHome().skills.root)
   await harnessUnifierController.initialize()
   void triggerHarnessUnification('startup').catch(() => undefined)
   await refreshMultiAgentDrivers()
@@ -4233,6 +4263,8 @@ app.on('before-quit', (event) => {
   nativeAuth?.stopServiceAvailabilityMonitor()
   stopFileAccessPromptWatch?.()
   nativeUi.stop()
+  nativeBrowserDock.destroy()
+  integrations?.link.cancel()
   if (quitAfterRuntimeStop) return
 
   event.preventDefault()
@@ -4263,7 +4295,6 @@ async function stopDesktopRuntimeGraph() {
 }
 
 async function ensureDesktopAgentProtocolInitialized() {
-  integrations?.link.cancel()
   return await initializeAgentProtocolConnection({
     jsonrpc: '2.0',
     id: `main-init-${randomUUID()}`,

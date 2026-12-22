@@ -11,3 +11,4 @@ release-oss/
 test-results/
 benchmarks/frontier-harness-eval/
 storybook-static/
+native/target/

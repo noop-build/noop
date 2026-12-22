@@ -163,7 +163,7 @@ pub fn last_seen_text(device: &Device) -> String {
         _ => None,
     };
     match ms {
-        Some(ms) => format!("Last seen {}", crate::local_time::naive_local_text(ms).replace('T', " ")),
+        Some(ms) => format!("Last seen {}", crate::accounts_view::local_text(ms)),
         None => "Never connected".into(),
     }
 }

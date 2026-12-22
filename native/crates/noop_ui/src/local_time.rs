@@ -70,35 +70,6 @@ fn local_offset_ms(_ms: i64) -> i64 {
     0
 }
 
-/// `toLocaleTimeString([], { hour12: false })`: "HH:MM:SS".
-pub fn time_text_seconds(ms: i64) -> String {
-    #[cfg(target_family = "wasm")]
-    {
-        let date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(ms as f64));
-        let options = js_sys::Object::new();
-        let _ = js_sys::Reflect::set(&options, &"hour12".into(), &false.into());
-        date.to_locale_time_string_with_options("default", &options).into()
-    }
-    #[cfg(not(target_family = "wasm"))]
-    {
-        local_iso(ms)[11..19].to_string()
-    }
-}
-
-/// `toLocaleDateString()`; desktop writes "M/D/YYYY".
-pub fn date_text(ms: i64) -> String {
-    #[cfg(target_family = "wasm")]
-    {
-        js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(ms as f64)).to_locale_date_string("default", &wasm_bindgen::JsValue::UNDEFINED).into()
-    }
-    #[cfg(not(target_family = "wasm"))]
-    {
-        let iso = local_iso(ms);
-        let (y, m, d): (u32, u32, u32) = (iso[0..4].parse().unwrap_or(0), iso[5..7].parse().unwrap_or(0), iso[8..10].parse().unwrap_or(0));
-        format!("{m}/{d}/{y}")
-    }
-}
-
 /// `Intl.DateTimeFormat().resolvedOptions().timeZone`; desktop reads `TZ` or `/etc/localtime`.
 pub fn time_zone_name() -> String {
     #[cfg(target_family = "wasm")]

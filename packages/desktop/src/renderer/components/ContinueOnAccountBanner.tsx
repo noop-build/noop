@@ -164,7 +164,7 @@ export function ContinueOnAccountBanner({
   }
 
   return (
-    <div className="mx-auto w-[min(720px,calc(100%-42px))] pb-6" data-testid="continue-on-account">
+    <div className="mx-auto w-[min(720px,calc(100%-48px))] pb-6" data-testid="continue-on-account">
       <div className="grid gap-3 rounded-lg border border-border-subtle bg-inset p-3 text-xs">
         <span className="text-foreground">
           {code === 'codex_usage_limit'

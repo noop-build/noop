@@ -6,7 +6,7 @@ import { createFrameThrottle } from '../../shared/frame-throttle'
 import { useViewportDerivedValue } from '../hooks/useViewportDerivedValue'
 import type { DesktopSection } from './ActivityRail'
 
-/** Where a step's anchor lives: an app section, or the Canvas pane beside Agent Chat. */
+/** Where a step's anchor lives: an app section, or the Canvas pane beside the chat view. */
 export type ProductTourPlace = DesktopSection | 'canvas'
 
 export type ProductTourStep = {
@@ -54,9 +54,11 @@ export const PRODUCT_TOUR_STEPS: readonly ProductTourStep[] = [
   },
 ]
 
-/** The sidebar entry the user clicks to open each place a step can live in. */
+/**
+ * The sidebar entry the user clicks to open each place a step can live in. The chat view has
+ * no entry: the app opens it when the tour starts, and Canvas steps keep it open.
+ */
 const PLACE_ENTRIES: Partial<Record<ProductTourPlace, { target: string; label: string; hint: string }>> = {
-  agent: { target: 'nav-agent', label: 'Agent Chat', hint: 'Click Agent Chat in the sidebar to continue.' },
   canvas: { target: 'nav-canvas', label: 'Canvas', hint: 'Click Canvas in the sidebar to continue.' },
   bots: { target: 'nav-bots', label: 'Bots', hint: 'Click Bots in the sidebar to continue.' },
   settings: {
@@ -107,7 +109,7 @@ export function ProductTour({
   steps?: readonly ProductTourStep[]
   /** The section currently open in the app. */
   section: DesktopSection
-  /** Whether the Canvas pane is open beside Agent Chat. */
+  /** Whether the Canvas pane is open beside the chat view. */
   canvasOpen: boolean
   /** Finished, skipped, or dismissed with Esc. */
   onClose: () => void
@@ -131,7 +133,7 @@ export function ProductTour({
   const step = steps[index]!
   const last = index === steps.length - 1
   const entry = PLACE_ENTRIES[step.place]
-  // Agent Chat steps also count with Canvas open beside it; Canvas steps need the pane.
+  // Chat view steps also count with Canvas open beside it; Canvas steps need the pane.
   const atPlace = step.place === 'canvas' ? canvasOpen : section === step.place
 
   // Layout effect: the new step's spotlight is measured before paint, so a step change never

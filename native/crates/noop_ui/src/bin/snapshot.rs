@@ -248,7 +248,7 @@ fn record_state(app: &NoopApp, cx: &gpui::App, label: &str, started: Instant, co
             "error": app.schedules.error,
             "saving": app.schedules.saving,
         }),
-        "review": app.review.as_ref().map(|d| json!({ "reviewer": d.reviewer, "current": d.current, "ready": d.ready, "projectRoot": d.project_root, "projectId": d.project_id, "running": d.running, "error": d.error, "findings": d.run.as_ref().map(|r| r.result.findings.len()) })),
+        "review": app.review.as_ref().map(|d| json!({ "reviewer": d.reviewer, "current": d.current, "ready": d.ready, "projectRoot": d.project_root, "projectName": d.project_name, "running": d.running, "error": d.error, "findings": d.run.as_ref().map(|r| r.result.findings.len()) })),
         "memory": json!({
             "events": app.memory.events.iter().map(|e| &e.id).collect::<Vec<_>>(),
             "panel": app.memory.panel.as_ref().map(|p| json!({

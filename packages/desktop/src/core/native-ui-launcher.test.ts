@@ -47,10 +47,56 @@ test('exit 75 asks for the classic UI', () => {
   assert.equal(launcher.running(), false)
 })
 
-test('a thread is passed as --thread', () => {
+const UNSET_CLASSIC = {
+  thread: null,
+  group: null,
+  leftSidebarWidth: null,
+  rightSidebarWidth: null,
+  rightSidebarTab: null,
+  rightSidebarOpen: null,
+}
+
+test("the classic UI's chat, group and sidebar layout are passed as args", () => {
   const { launcher, spawned } = setup()
-  launcher.start('/run/app-server.sock', 'thread_1')
-  assert.deepEqual(spawned[0]!.args, ['--socket', '/run/app-server.sock', '--thread', 'thread_1'])
+  launcher.start('/run/app-server.sock', {
+    thread: 'thread_1',
+    group: 'team_1',
+    leftSidebarWidth: '300',
+    rightSidebarWidth: '9999',
+    rightSidebarTab: 'browser',
+    rightSidebarOpen: 'false',
+  })
+  assert.deepEqual(spawned[0]!.args, [
+    '--socket',
+    '/run/app-server.sock',
+    '--thread',
+    'thread_1',
+    '--group',
+    'team_1',
+    '--left-sidebar-width',
+    '300',
+    '--right-sidebar-width',
+    '920',
+    '--right-sidebar-tab',
+    'browser',
+    '--right-sidebar-open',
+    'false',
+  ])
+})
+
+test("unset classic values pass the renderer's defaults", () => {
+  const { launcher, spawned } = setup()
+  launcher.start('/run/app-server.sock', { ...UNSET_CLASSIC, rightSidebarWidth: 'abc' })
+  assert.deepEqual(spawned[0]!.args, [
+    '--socket',
+    '/run/app-server.sock',
+    '--left-sidebar-width',
+    '256',
+    '--right-sidebar-width',
+    '340',
+    '--right-sidebar-tab',
+    'canvas',
+  ])
 })
 
 test('exit 0 is a normal close', () => {

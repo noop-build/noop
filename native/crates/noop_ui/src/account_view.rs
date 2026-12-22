@@ -4,16 +4,13 @@
 //! `desktop:get-capabilities`), and `ContinueOnAccountBanner`: after a Codex account limit fails
 //! a chat's last turn, continue the chat on another signed-in Codex account.
 
+use crate::theme::TextSize as _;
 use crate::theme::zpx;
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, relative,
 };
-use gpui_component::{
-    Disableable as _, Sizable as _,
-    button::{Button, ButtonVariants as _},
-    menu::{DropdownMenu as _, PopupMenuItem},
-};
+use gpui_component::menu::{DropdownMenu as _, PopupMenuItem};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -21,6 +18,7 @@ use crate::{
     NoopApp,
     accounts_model::{CodexAccount, codex_account_badge},
     assets::icon,
+    controls::Button,
     composer_model::InteractionMode,
     sidebar_view::Page,
     theme::{self, Tokens, hex, hexa},
@@ -76,6 +74,8 @@ pub struct BannerUi {
     pub chosen_ref: Option<String>,
     pub busy: bool,
     pub error: Option<String>,
+    /// The tile grid's last laid-out width (points), for `repeat(auto-fill, minmax(220px, 1fr))`.
+    pub grid_width: std::rc::Rc<std::cell::Cell<f32>>,
 }
 
 /// The first letter of `name ?? email ?? fallback` (`AvatarFallback`).
@@ -148,80 +148,68 @@ impl NoopApp {
                 .px_1p5()
                 .flex()
                 .items_center()
-                .rounded(zpx(theme::RADIUS))
+                .rounded(zpx(theme::RADIUS_MD))
                 .text_size(zpx(11.))
                 .font_weight(gpui::FontWeight::MEDIUM)
                 .when(on_page, |d| d.bg(hex(t.bg_hover)).text_color(hex(t.text)))
                 .when(!on_page, |d| d.cursor_pointer().text_color(hex(t.muted)).hover(|s| s.bg(hex(t.bg_hover)).text_color(hex(t.text))))
                 .tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(tooltip.clone()).build(window, cx))
                 .child(content)
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.sidebar_ui.page = Page::Account;
-                    cx.notify();
-                }))
+                .on_click(cx.listener(|this, _, _, cx| this.open_account(cx)))
                 .into_any_element(),
         )
     }
 
-    /// `section === 'account'`: the Account page with `AccountPanel`.
-    pub(crate) fn render_account_page(&mut self, cx: &mut Context<Self>) -> AnyElement {
+    /// Settings → Account: `AccountPanel`.
+    pub(crate) fn render_account_panel(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let t = theme::active(cx);
         let auth = self.settings.account.auth.clone();
-        let avatar = |content: AnyElement| div().size(zpx(44.)).flex_none().rounded_full().bg(hex(t.bg_panel)).flex().items_center().justify_center().text_size(zpx(14.)).text_color(hex(t.muted)).child(content);
-        let text = |title: String, body: String| {
+        // `Avatar size-11` + `AvatarFallback`: a bordered `bg-card` circle, `text-xs font-semibold text-foreground`.
+        let avatar = |content: AnyElement, text_px: f32| {
+            div()
+                .size(zpx(44.))
+                .flex_none()
+                .rounded_full()
+                .border_1()
+                .border_color(hex(t.line))
+                .bg(hex(t.bg_raised))
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_size(zpx(text_px))
+                .font_weight(gpui::FontWeight::SEMIBOLD)
+                .text_color(hex(t.text))
+                .child(content)
+        };
+        // Signed in truncates both lines; "Local mode" alone has `leading-relaxed`.
+        let text = |title: String, body: String, truncate: bool, relaxed: bool| {
+            let clip = |d: gpui::Div| if truncate { d.overflow_hidden().whitespace_nowrap().text_ellipsis() } else { d };
             div()
                 .flex_1()
                 .min_w_0()
-                .child(div().overflow_hidden().whitespace_nowrap().text_ellipsis().text_size(zpx(14.)).font_weight(gpui::FontWeight::SEMIBOLD).child(title))
-                .child(div().mt_1().text_xs().line_height(relative(1.625)).text_color(hex(t.muted)).child(body))
+                .child(clip(div()).t_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(title))
+                .child(clip(div()).mt_1().t_xs().when(relaxed, |d| d.line_height(relative(1.625))).text_color(hex(t.muted)).child(body))
         };
-        let card = div().id("account-panel").flex().flex_row().items_center().gap_3p5().p_5().rounded(zpx(theme::RADIUS_LG)).border_1().border_color(hex(t.line)).bg(hex(t.bg_inset));
+        let card = div().id("account-panel").flex().flex_row().items_center().gap_3p5().p_5().rounded(zpx(theme::RADIUS_LG)).border_1().border_color(hex(t.line)).bg(hex(t.bg_inset)).shadow(theme::shadow_2xs());
         let panel = if auth.signed_in() {
-            card.child(avatar(initial(auth.name().or(auth.email()).unwrap_or("N")).into_any_element()))
-                .child(text(auth.name().unwrap_or("Noop account").into(), auth.email().unwrap_or("Signed in").into()))
-                .child(Button::new("account-sign-out").outline().icon(icon("log-out")).label("Sign out").on_click(cx.listener(|this, _, _, cx| this.auth_call("desktop:sign-out", cx))))
+            card.child(avatar(initial(auth.name().or(auth.email()).unwrap_or("N")).into_any_element(), 14.))
+                .child(text(auth.name().unwrap_or("Noop account").into(), auth.email().unwrap_or("Signed in").into(), true, false))
+                .child(Button::new("account-sign-out").outline().icon(icon("log-out")).icon_size(14.).label("Sign out").on_click(cx.listener(|this, _, _, cx| this.auth_call("desktop:sign-out", cx))))
         } else if !self.settings.account.login_enabled {
-            card.child(avatar(icon("user-round").size(zpx(20.)).into_any_element()))
-                .child(text("Local-only build".into(), "Use your installed Codex or provide your own API credentials.".into()))
+            card.child(avatar(icon("user-round").size(zpx(20.)).into_any_element(), 12.))
+                .child(text("Local-only build".into(), "Use your installed Codex or provide your own API credentials.".into(), false, false))
         } else {
             let signing_in = auth.state == "signingIn";
-            card.child(avatar(icon("user-round").size(zpx(20.)).into_any_element()))
-                .child(text("Local mode".into(), "Sign in to use Noop. Your local projects and agent stay available without an account.".into()))
+            card.child(avatar(icon("user-round").size(zpx(20.)).into_any_element(), 12.))
+                .child(text("Local mode".into(), "Sign in to use Noop. Your local projects and agent stay available without an account.".into(), false, true))
                 .child(
                     Button::new("account-sign-in")
-                        .primary()
                         .label(if signing_in { "Opening…" } else { "Sign in" })
                         .disabled(signing_in)
                         .on_click(cx.listener(|this, _, _, cx| this.auth_call("desktop:open-login", cx))),
                 )
         };
-        let header = div()
-            .flex()
-            .flex_row()
-            .items_start()
-            .gap_3p5()
-            .mb_7()
-            .child(div().size(zpx(38.)).flex_none().rounded(zpx(8.)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised)).flex().items_center().justify_center().text_color(hex(t.coral)).child(icon("user-round").size(zpx(20.))))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(div().text_size(zpx(21.)).font_weight(gpui::FontWeight::SEMIBOLD).child("Account"))
-                    .child(div().mt_1p5().text_xs().line_height(relative(1.625)).text_color(hex(t.muted)).child("Sign in to use Noop. Local agent work stays available without an account.")),
-            )
-            .child(Button::new("account-back").outline().label("Back to agent").on_click(cx.listener(|this, _, _, cx| {
-                this.sidebar_ui.page = Page::Chat;
-                cx.notify();
-            })));
-        div()
-            .id("account-page")
-            .flex_1()
-            .min_w_0()
-            .h_full()
-            .overflow_y_scroll()
-            .bg(hex(t.bg_canvas))
-            .child(div().w_full().max_w(zpx(860.)).mx_auto().px_10().pt_9().pb_16().child(header).child(panel))
-            .into_any_element()
+        panel.into_any_element()
     }
 }
 
@@ -365,9 +353,9 @@ impl NoopApp {
     pub(crate) fn render_continue_on_account(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let banner = self.current_banner()?;
         let t = theme::active(cx);
-        let (chosen_ref, busy, error) = {
+        let (chosen_ref, busy, error, grid_width) = {
             let state = self.banner_state();
-            (state.chosen_ref.clone(), state.busy, state.error.clone())
+            (state.chosen_ref.clone(), state.busy, state.error.clone(), state.grid_width.clone())
         };
         let chosen = banner.choices.iter().take(banner.selectable).find(|c| Some(&c.account.account_ref) == chosen_ref.as_ref()).cloned();
         let use_dropdown = banner.selectable > MAX_TILES;
@@ -378,11 +366,11 @@ impl NoopApp {
             .flex_col()
             .gap_3()
             .p_3()
-            .rounded(zpx(8.))
+            .rounded(zpx(theme::RADIUS_LG))
             .border_1()
             .border_color(hex(t.line_soft))
             .bg(hex(t.bg_inset))
-            .text_xs()
+            .t_xs()
             .child(div().child(if banner.code == "codex_usage_limit" {
                 "This chat's Codex account hit its usage limit."
             } else {
@@ -391,8 +379,7 @@ impl NoopApp {
         let confirm = |label: &'static str, chosen: &AccountChoice, cx: &mut Context<Self>| {
             let (account_ref, prompt) = (chosen.account.account_ref.clone(), prompt.clone());
             Button::new("continue-on-account-confirm")
-                .primary()
-                .small()
+                .sm()
                 .label(label)
                 .disabled(busy || prompt.is_empty())
                 .on_click(cx.listener(move |this, _, _, cx| this.continue_on_account(account_ref.clone(), prompt.clone(), cx)))
@@ -413,21 +400,27 @@ impl NoopApp {
                 .items_center()
                 .gap_2()
                 .child(trigger_content)
-                .child(div().flex_none().text_color(hex(t.muted)).child(icon("chevron-down")));
+                .child(div().flex_none().text_color(hex(t.muted)).child(icon("chevron-down").size(zpx(14.))));
             let tc = t;
             let menu = Button::new("continue-on-account-select")
                 .outline()
                 .h(zpx(44.))
                 .w(zpx(340.))
-                .when(chosen.is_some(), |b| b.border_color(hex(t.coral)))
+                .px(zpx(10.))
+                .bg(hex(t.bg_raised))
+                .shadow_none()
+                .border_color(hex(if chosen.is_some() { t.coral } else { t.line_soft }))
                 .child(trigger)
                 .disabled(busy)
                 .dropdown_menu(move |mut menu, _, _| {
                     for choice in &choices {
                         let (app, account_ref, row) = (app.clone(), choice.account.account_ref.clone(), choice.clone());
+                        // The chosen row is `bg-coral-soft` (no check mark), across the item's 8px padding.
+                        let is_chosen = chosen_for_menu.as_ref() == Some(&account_ref);
                         menu = menu.item(
-                            PopupMenuItem::element(move |_, _| div().py_1().child(account_summary(&tc, &row)))
-                                .checked(chosen_for_menu.as_ref() == Some(&account_ref))
+                            PopupMenuItem::element(move |_, _| {
+                                div().py_1().mx(-zpx(8.)).px(zpx(8.)).rounded(zpx(theme::RADIUS_SM)).when(is_chosen, |d| d.bg(hexa(tc.coral_soft))).child(account_summary(&tc, &row))
+                            })
                                 .disabled(choice.exhausted)
                                 .on_click(move |_, _, cx| {
                                     let account_ref = account_ref.clone();
@@ -443,8 +436,23 @@ impl NoopApp {
             }
             card = card.child(row);
         } else if !banner.choices.is_empty() {
-            // `repeat(auto-fill, minmax(220px, 1fr))` in the 720px column: three tiles a row.
-            let mut grid = div().grid().grid_cols(3).gap_2();
+            // `repeat(auto-fill, minmax(220px, 1fr))`: as many 220px+ columns as the measured width holds.
+            let (gap, min) = (f32::from(zpx(8.)), f32::from(zpx(220.)));
+            let measured = grid_width.get();
+            let cols = if measured > 0. { ((measured + gap) / (min + gap)).floor().max(1.) as u16 } else { 3 };
+            let measure = gpui::canvas(
+                move |bounds, window, _| {
+                    let width = f32::from(bounds.size.width);
+                    if (width - grid_width.get()).abs() > 0.5 {
+                        grid_width.set(width);
+                        window.refresh();
+                    }
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .inset_0();
+            let mut grid = div().relative().grid().grid_cols(cols).gap_2().child(measure);
             for choice in &banner.choices {
                 let is_chosen = chosen.as_ref().is_some_and(|c| c.account.account_ref == choice.account.account_ref);
                 let account_ref = choice.account.account_ref.clone();
@@ -457,7 +465,7 @@ impl NoopApp {
                         .items_center()
                         .px_2p5()
                         .py_2()
-                        .rounded(zpx(theme::RADIUS))
+                        .rounded(zpx(theme::RADIUS_MD))
                         .border_1()
                         .when(exhausted, |d| d.border_color(hex(t.line_soft)).opacity(0.55))
                         .when(!exhausted && is_chosen, |d| d.border_color(hex(t.coral)).bg(hexa(t.coral_soft)))
@@ -479,7 +487,7 @@ impl NoopApp {
                     .items_center()
                     .gap_2()
                     .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(format!("Continue on {}?", account_name(&chosen.account))))
-                    .child(Button::new("continue-on-account-cancel").ghost().small().label("Cancel").disabled(busy).on_click(cx.listener(|this, _, _, cx| this.choose_account(None, cx))))
+                    .child(Button::new("continue-on-account-cancel").ghost().sm().label("Cancel").disabled(busy).on_click(cx.listener(|this, _, _, cx| this.choose_account(None, cx))))
                     .child(confirm("Confirm", chosen, cx)),
             );
         }
@@ -489,7 +497,9 @@ impl NoopApp {
         if let Some(error) = error {
             card = card.child(div().text_color(hex(t.danger)).child(error));
         }
-        Some(div().w_full().max_w(zpx(720.)).mx_auto().px(zpx(21.)).pb_6().child(card).into_any_element())
+        // `w-[min(720px,calc(100%-64px))] @max-[32rem]/chat:w-[calc(100%-32px)]`.
+        let column = crate::transcript_view::chat_column(card).pb_6();
+        Some(if self.transcript_ui.narrow { column.px(zpx(16.)) } else { column }.into_any_element())
     }
 }
 

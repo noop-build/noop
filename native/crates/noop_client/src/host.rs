@@ -129,6 +129,9 @@ pub struct Capabilities {
     /// `desktop:bots-ensure-project`) and its git status (`desktop:workspace-git-status`): the
     /// attention card's "Continue uncommitted work".
     pub desktop_workspace: bool,
+    /// SPIKE: the right sidebar's Browser tab is an Electron window main places over it
+    /// (`desktop:native-browser-dock`, `browser_dock.rs`).
+    pub desktop_browser_dock: bool,
 }
 
 impl Capabilities {
@@ -146,6 +149,7 @@ impl Capabilities {
         self.desktop_onboarding = connected;
         self.desktop_auth = connected;
         self.desktop_workspace = connected;
+        self.desktop_browser_dock = connected;
     }
 }
 
@@ -337,6 +341,9 @@ pub struct ChatSummary {
     pub canvas_title: String,
     /// The card text without a generated recap: the filtered digest, else `deriveThreadSummary`.
     pub canvas_summary: String,
+    /// The thread's own model and effort (the Schedules form's chat line).
+    pub model_ref: Option<String>,
+    pub reasoning_effort: Option<String>,
 }
 
 impl ChatSummary {
@@ -350,6 +357,8 @@ impl ChatSummary {
         self.open_turn = summary::has_open_turn(thread);
         self.thread_preview = thread.preview.clone();
         self.account_ref = thread.account_ref.clone();
+        self.model_ref = thread.model_ref.clone();
+        self.reasoning_effort = thread.reasoning_effort.clone();
         self.turn_count = turns.len();
         self.attention_title = summary::attention_title(thread);
         self.asked_question = summary::asked_question_in_text(thread);

@@ -3,6 +3,7 @@
 //! `memory_model.rs`. Every write is `memory/edit` or `memory/undo`, then a fresh
 //! `memory/read`; nothing is updated optimistically.
 
+use crate::theme::TextSize as _;
 use crate::theme::zpx;
 use std::collections::HashMap;
 
@@ -10,18 +11,15 @@ use gpui::{
     AnyElement, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     Styled as _, Window, div, prelude::FluentBuilder as _, relative,
 };
-use gpui_component::{
-    Disableable as _, Sizable as _,
-    button::{Button, ButtonVariants as _},
-    input::{Escape, InputEvent, Textarea, TextareaState},
-};
+use gpui_component::input::{Escape, InputEvent, Textarea, TextareaState};
 use noop_client::host::parse_iso_ms;
 use serde_json::{Value, json};
 
 use crate::{
     NoopApp,
     assets::icon,
-    local_time,
+    controls::{Button, TsInput as _},
+    local_time, locale_format,
     memory_model::{self as model, MemoryEntry, MemoryEvent, MemoryFile, MemoryTarget, Tone},
     sidebar_view::{Confirm, Confirmed, Page},
     theme::{self, Tokens, hex, hexa},
@@ -69,7 +67,8 @@ fn parse_events(value: &Value) -> Vec<MemoryEvent> {
 /// `formatWhen`: today's writes show the time, older ones the date.
 fn format_when(ts: &str) -> String {
     let Some(ms) = parse_iso_ms(ts) else { return String::new() };
-    if local_time::is_today(ms) { local_time::time_text(ms, "numeric") } else { local_time::short_date_text(ms) }
+    let style = if local_time::is_today(ms) { locale_format::Style::HourMinute } else { locale_format::Style::MonthDay };
+    locale_format::format(ms, style)
 }
 
 impl NoopApp {
@@ -155,11 +154,7 @@ impl NoopApp {
         if self.memory.panel.as_ref().is_some_and(|p| p.target == target) {
             return;
         }
-        let placeholder = match target {
-            MemoryTarget::User => "Something every bot should know about you, e.g. \"Prefers pnpm and small PRs.\"",
-            MemoryTarget::Bot(_) => "A note for this bot, e.g. \"This repo runs tests with pnpm test.\"",
-        };
-        let draft = cx.new(|cx| TextareaState::new(window, cx).rows(2).placeholder(placeholder));
+        let draft = cx.new(|cx| TextareaState::new(window, cx).auto_grow(2, 20));
         cx.subscribe_in(&draft, window, |this, _, event: &InputEvent, _, cx| match event {
             // Cmd/Ctrl+Enter submits (`requestSubmit`).
             InputEvent::PressEnter { secondary: true, .. } => this.memory_add(cx),
@@ -252,7 +247,7 @@ impl NoopApp {
             return;
         };
         let field = cx.new(|cx| {
-            let mut s = TextareaState::new(window, cx).rows(3);
+            let mut s = TextareaState::new(window, cx).auto_grow(3, 20);
             s.set_value(text, window, cx);
             s
         });
@@ -349,6 +344,7 @@ impl NoopApp {
             field.update(cx, |s, cx| s.set_value("", window, cx));
         }
         let t = theme::active(cx);
+        let danger = hex(t.danger);
         let bots = self.memory_bots();
         let all_events = self.memory.events.clone();
         let undoable = model::undoable_memory_event_ids(&all_events);
@@ -383,10 +379,12 @@ impl NoopApp {
                     div()
                         .flex()
                         .flex_row()
+                        .items_baseline()
                         .justify_between()
+                        .gap_2()
                         .text_size(zpx(11.))
                         .child(div().text_color(hex(t.muted)).child(format!("{n} {}", if n == 1 { "entry" } else { "entries" })))
-                        .child(div().text_color(tone_color(budget.tone)).child(format!("{}% · {}", budget.percent, budget.label))),
+                        .child(div().font_features(theme::tabular_nums()).text_color(tone_color(budget.tone)).child(format!("{}% · {}", budget.percent, budget.label))),
                 )
                 .child(
                     div()
@@ -410,7 +408,8 @@ impl NoopApp {
                     .border_1()
                     .border_dashed()
                     .border_color(hex(t.line))
-                    .text_xs()
+                    .t_xs()
+                    .line_height(relative(1.625))
                     .text_color(hex(t.muted))
                     .text_center()
                     .child(empty_hint),
@@ -434,14 +433,18 @@ impl NoopApp {
                             .border_1()
                             .border_color(hex(t.coral).opacity(0.5))
                             .bg(hex(t.bg_raised))
-                            .capture_action(cx.listener(|this, _: &Escape, _, cx| {
-                                cx.stop_propagation();
-                                if let Some(panel) = this.memory.panel.as_mut() {
-                                    panel.editing = None;
-                                }
-                                cx.notify();
-                            }))
-                            .child(Textarea::new(&field).h(zpx(72.)))
+                            // Esc inside the textarea leaves editing (only there).
+                            .child(
+                                div()
+                                    .capture_action(cx.listener(|this, _: &Escape, _, cx| {
+                                        cx.stop_propagation();
+                                        if let Some(panel) = this.memory.panel.as_mut() {
+                                            panel.editing = None;
+                                        }
+                                        cx.notify();
+                                    }))
+                                    .child(Textarea::new(&field).ts(cx).min_h(zpx(64.)).text_size(zpx(13.)).line_height(relative(1.5))),
+                            )
                             .child(
                                 div()
                                     .flex()
@@ -449,7 +452,7 @@ impl NoopApp {
                                     .items_center()
                                     .justify_between()
                                     .gap_2()
-                                    .child(div().text_size(zpx(10.5)).text_color(if over { hex(t.danger) } else { hex(t.muted) }).child(if over {
+                                    .child(div().text_size(zpx(10.5)).font_features(theme::tabular_nums()).text_color(if over { hex(t.danger) } else { hex(t.muted) }).child(if over {
                                         "Over the memory limit — shorten it or remove another entry.".to_string()
                                     } else {
                                         format!("{} / {} chars after saving", model::group_thousands(projected), model::group_thousands(limit))
@@ -459,7 +462,7 @@ impl NoopApp {
                                             .flex()
                                             .flex_row()
                                             .gap_1p5()
-                                            .child(Button::new("memory-edit-cancel").ghost().xsmall().icon(icon("close")).label("Cancel").on_click(cx.listener(|this, _, _, cx| {
+                                            .child(Button::new("memory-edit-cancel").ghost().xs().icon(icon("close")).label("Cancel").on_click(cx.listener(|this, _, _, cx| {
                                                 if let Some(panel) = this.memory.panel.as_mut() {
                                                     panel.editing = None;
                                                 }
@@ -467,8 +470,7 @@ impl NoopApp {
                                             })))
                                             .child(
                                                 Button::new("memory-edit-save")
-                                                    .primary()
-                                                    .xsmall()
+                                                    .xs()
                                                     .icon(icon("check"))
                                                     .label("Save")
                                                     .disabled(busy || text.trim().is_empty() || over)
@@ -480,7 +482,9 @@ impl NoopApp {
                     }
                     None => {
                         let (edit_id, remove_id, remove_text) = (entry.id.clone(), entry.id.clone(), entry.text.clone());
+                        let group = SharedString::from(format!("memory-entry-{}", entry.id));
                         div()
+                            .group(group.clone())
                             .flex()
                             .flex_row()
                             .items_start()
@@ -491,27 +495,28 @@ impl NoopApp {
                             .border_1()
                             .border_color(hex(t.line_soft))
                             .bg(hex(t.bg_raised))
-                            .child(div().flex_1().min_w_0().text_size(zpx(13.)).child(entry.text.clone()))
+                            .child(div().flex_1().min_w_0().text_size(zpx(13.)).line_height(relative(1.625)).text_color(hex(t.text)).child(entry.text.clone()))
                             .child(
                                 div()
                                     .flex()
                                     .flex_row()
                                     .gap_0p5()
+                                    .opacity(0.6)
+                                    .group_hover(group, |s| s.opacity(1.))
                                     .child(
                                         Button::new(SharedString::from(format!("memory-edit-{}", entry.id)))
                                             .ghost()
-                                            .xsmall()
+                                            .icon_xs()
                                             .icon(icon("pencil"))
-                                            .tooltip("Edit entry")
                                             .disabled(busy)
                                             .on_click(cx.listener(move |this, _, window, cx| this.memory_start_edit(edit_id.clone(), window, cx))),
                                     )
                                     .child(
                                         Button::new(SharedString::from(format!("memory-remove-{}", entry.id)))
                                             .ghost()
-                                            .xsmall()
+                                            .icon_xs()
+                                            .hover(move |s| s.text_color(danger))
                                             .icon(icon("trash"))
-                                            .tooltip("Remove entry")
                                             .disabled(busy)
                                             .on_click(cx.listener(move |this, _, _, cx| {
                                                 this.sidebar_ui.confirm = Some(Confirm {
@@ -537,7 +542,21 @@ impl NoopApp {
                 .flex()
                 .flex_col()
                 .gap_2()
-                .child(Textarea::new(&panel.draft).h(zpx(56.)))
+                .child(
+                    div()
+                        .relative()
+                        .child(Textarea::new(&panel.draft).ts(cx).min_h(zpx(64.)).text_size(zpx(13.)).line_height(relative(1.5)))
+                        .children(crate::controls::textarea_placeholder(
+                            &panel.draft,
+                            match panel.target {
+                                MemoryTarget::User => "Something every bot should know about you, e.g. \"Prefers pnpm and small PRs.\"",
+                                MemoryTarget::Bot(_) => "A note for this bot, e.g. \"This repo runs tests with pnpm test.\"",
+                            },
+                            13.,
+                            19.5,
+                            cx,
+                        )),
+                )
                 .child(
                     div()
                         .flex()
@@ -545,7 +564,7 @@ impl NoopApp {
                         .items_center()
                         .justify_between()
                         .gap_2()
-                        .child(div().text_size(zpx(10.5)).text_color(if add_over { hex(t.danger) } else { hex(t.muted) }).child(if add_over {
+                        .child(div().text_size(zpx(10.5)).font_features(theme::tabular_nums()).text_color(if add_over { hex(t.danger) } else { hex(t.muted) }).child(if add_over {
                             "Over the memory limit — shorten it or remove another entry.".to_string()
                         } else if let Some(projected) = projected_add {
                             format!("{} / {} chars after adding", model::group_thousands(projected), model::group_thousands(limit))
@@ -554,9 +573,9 @@ impl NoopApp {
                         }))
                         .child(
                             Button::new("memory-add")
-                                .primary()
-                                .small()
-                                .icon(icon(if busy { "loader" } else { "plus" }))
+                                .sm()
+                                .icon(icon(if busy { "loader-circle" } else { "plus" }))
+                                .spinning(busy)
                                 .label("Add memory")
                                 .disabled(busy || draft.trim().is_empty() || add_over)
                                 .on_click(cx.listener(|this, _, _, cx| this.memory_add(cx))),
@@ -568,20 +587,28 @@ impl NoopApp {
         }
         if !events.is_empty() {
             let mut list = div().flex().flex_col().gap_1();
+            let hover_bg = hex(t.text).opacity(0.04);
             for event in events {
                 let view = model::memory_event_indicator(event, &bots);
-                let mut line = div()
+                // One run: "<actor> <verb>[ · <text>]", the time after it.
+                let mut run = format!("{} {}", view.actor, view.verb.to_lowercase());
+                let actor_end = view.actor.len();
+                let mut highlights = vec![(0..actor_end, gpui::HighlightStyle { color: Some(hex(t.text)), font_weight: Some(gpui::FontWeight::MEDIUM), ..Default::default() })];
+                if !view.text.is_empty() {
+                    run.push_str(" · ");
+                    let start = run.len();
+                    run.push_str(&view.text.replace('\n', " "));
+                    highlights.push((start..run.len(), gpui::HighlightStyle { color: Some(hex(t.text_secondary)), ..Default::default() }));
+                }
+                let line = div()
                     .flex_1()
                     .min_w_0()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .text_ellipsis()
+                    .flex()
+                    .flex_row()
+                    .items_baseline()
                     .text_color(hex(t.muted))
-                    .child(div().flex().flex_row().gap_1().child(div().font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.text)).child(view.actor)).child(view.verb.to_lowercase()));
-                if !view.text.is_empty() {
-                    line = line.child(div().flex().flex_row().child(" · ").child(div().text_color(hex(t.text_secondary)).child(view.text.replace('\n', " "))));
-                }
-                line = line.child(div().ml_1p5().text_size(zpx(10.5)).child(format_when(&event.ts)));
+                    .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(gpui::StyledText::new(run).with_highlights(highlights)))
+                    .child(div().flex_none().ml_1p5().text_size(zpx(10.5)).text_color(hex(t.muted).opacity(0.75)).child(format_when(&event.ts)));
                 let id = event.id.clone();
                 list = list.child(
                     div()
@@ -591,14 +618,15 @@ impl NoopApp {
                         .gap_2()
                         .px_2()
                         .py_1p5()
-                        .rounded(zpx(theme::RADIUS))
-                        .text_xs()
-                        .child(line.flex().flex_row().items_center())
+                        .rounded(zpx(theme::RADIUS_MD))
+                        .t_xs()
+                        .hover(move |s| s.bg(hover_bg))
+                        .child(line)
                         .when(undoable.contains(&event.id), |d| {
                             d.child(
                                 Button::new(SharedString::from(format!("memory-undo-{}", event.id)))
                                     .ghost()
-                                    .xsmall()
+                                    .xs()
                                     .icon(icon("undo-2"))
                                     .label("Undo")
                                     .disabled(busy)
@@ -618,10 +646,10 @@ impl NoopApp {
         }
         div()
             .p_5()
-            .rounded(zpx(theme::RADIUS_LG))
+            .rounded(zpx(theme::RADIUS_XL))
             .border_1()
             .border_color(hex(t.line))
-            .bg(hex(t.bg_panel))
+            .bg(hex(t.bg_inset))
             .child(column)
             .into_any_element()
     }
@@ -655,7 +683,7 @@ impl NoopApp {
                     .border_1()
                     .border_color(hex(t.line_soft))
                     .bg(hex(t.bg_panel))
-                    .text_xs()
+                    .t_xs()
                     .child(div().flex_none().text_color(hex(t.coral)).child(icon("brain").size(zpx(14.))))
                     .child(
                         div()
@@ -676,7 +704,7 @@ impl NoopApp {
                         d.child(
                             Button::new(SharedString::from(format!("memory-note-undo-{}", event.id)))
                                 .ghost()
-                                .xsmall()
+                                .xs()
                                 .icon(icon("undo-2"))
                                 .label("Undo")
                                 .disabled(busy)
@@ -686,7 +714,7 @@ impl NoopApp {
                     .child(
                         Button::new(SharedString::from(format!("memory-note-open-{}", event.id)))
                             .ghost()
-                            .xsmall()
+                            .xs()
                             .icon(icon("external-link"))
                             .label("Open")
                             .on_click(cx.listener(move |this, _, _, cx| this.open_memory(target.clone(), cx))),
@@ -725,11 +753,11 @@ fn error_line(message: &str, t: &Tokens) -> AnyElement {
     div()
         .px_3()
         .py_2()
-        .rounded(zpx(theme::RADIUS))
+        .rounded(zpx(theme::RADIUS_MD))
         .border_1()
-        .border_color(hex(t.danger).opacity(0.4))
+        .border_color(hexa(t.danger_border))
         .bg(hexa(t.danger_soft))
-        .text_xs()
+        .t_xs()
         .text_color(hex(t.danger))
         .child(message.to_string())
         .into_any_element()

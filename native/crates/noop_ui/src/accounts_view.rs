@@ -5,6 +5,7 @@
 //! same main → renderer events. Shown when `Capabilities::desktop_accounts` is on.
 //! Keys, tokens and codes typed here go only into the call's arguments: never logged.
 
+use crate::theme::TextSize as _;
 use crate::theme::zpx;
 use std::collections::{HashMap, HashSet};
 
@@ -14,10 +15,8 @@ use gpui::{
     point, prelude::FluentBuilder as _, px,
 };
 use gpui_component::{
-    Disableable as _, Sizable as _,
-    button::{Button, ButtonVariants as _},
     input::{Input, InputEvent, InputState},
-    menu::{DropdownMenu as _, PopupMenuItem},
+    menu::DropdownMenu as _,
 };
 use serde_json::{Value, json};
 
@@ -25,9 +24,9 @@ use crate::{
     NoopApp,
     accounts_model::{self as model, AccountStatuses, BadgeVariant, StatusView, Tone},
     assets::icon,
-    local_time,
+    controls::{Button, TsInput as _, select_trigger},
     settings_view::error_text,
-    theme::{self, Tokens, hex},
+    theme::{self, Tokens, hex, hexa},
 };
 
 /// The form fields (`useState` strings in TS), made on first render.
@@ -85,6 +84,17 @@ fn status_event(channel: &str) -> &'static str {
     }
 }
 
+/// Whether a panel's `run` ends with `workspace.reconnect()`: Codex after a key or account
+/// change, Claude after every call, Copilot after every call but "Make default".
+fn reconnects(agent: &str, name: &str) -> bool {
+    match agent {
+        "codex" => matches!(name, "save-key" | "remove-account" | "clear-key"),
+        "claude" => true,
+        "copilot" => name != "set-default",
+        _ => false,
+    }
+}
+
 fn value_of(input: &Entity<InputState>, cx: &App) -> String {
     input.read(cx).value().to_string()
 }
@@ -102,7 +112,7 @@ impl NoopApp {
                 let result = host.desktop_invoke(channel, Vec::new()).await;
                 let _ = this.update(cx, |this, cx| {
                     if let Ok(status) = result {
-                        this.settings.accounts.statuses.apply_event(status_event(channel), status);
+                        this.apply_account_status(status_event(channel), status, cx);
                         this.right_ui.tree_dirty = true;
                         this.refresh_claude_usage(false, cx);
                         cx.notify();
@@ -111,6 +121,27 @@ impl NoopApp {
             });
             self._tasks.push(task);
         }
+    }
+
+    /// Takes one account status from main, and reconnects as `DesktopApp`'s effects do: when a
+    /// Codex sign-in ends (waiting/verifying to idle/error), and when OpenCode access connects or
+    /// drops while OpenCode is the driver. True when the status was an account status.
+    pub(crate) fn apply_account_status(&mut self, channel: &str, payload: Value, cx: &mut Context<Self>) -> bool {
+        let statuses = &self.settings.accounts.statuses;
+        let codex_login = |s: &AccountStatuses| s.codex.as_ref().map_or("idle".to_string(), |c| c.login.state.clone());
+        let opencode = |s: &AccountStatuses| s.opencode.as_ref().map_or("required".to_string(), |o| o.state.clone());
+        let (codex_before, opencode_before) = (codex_login(statuses), opencode(statuses));
+        if !self.settings.accounts.statuses.apply_event(channel, payload) {
+            return false;
+        }
+        let statuses = &self.settings.accounts.statuses;
+        let (codex_now, opencode_now) = (codex_login(statuses), opencode(statuses));
+        let codex_ended = matches!(codex_now.as_str(), "idle" | "error") && matches!(codex_before.as_str(), "waiting" | "verifying");
+        let opencode_changed = (opencode_before == "waiting" && opencode_now == "connected") || (opencode_before == "connected" && opencode_now != "connected");
+        if codex_ended || (opencode_changed && self.settings.platform.statuses.driver.driver_id == "opencode") {
+            self.reconnect_workspace(cx);
+        }
+        true
     }
 
     /// `ClaudeAccessPanel`'s usage effect: refetch when the local account's email or auth hint
@@ -165,7 +196,18 @@ impl NoopApp {
                 let ui = &mut this.settings.accounts;
                 ui.operation.remove(agent);
                 match result {
-                    Ok(_) => ui.clear.extend(clear),
+                    Ok(_) => {
+                        ui.clear.extend(clear);
+                        // Codex's `run` empties the key field after every successful call.
+                        if agent == "codex"
+                            && let Some(inputs) = &ui.inputs
+                        {
+                            ui.clear.push(inputs.codex_key.clone());
+                        }
+                        if reconnects(agent, name) {
+                            this.reconnect_workspace(cx);
+                        }
+                    }
                     Err(error) => {
                         ui.error.insert(agent, error_text(&error, fallback));
                     }
@@ -174,6 +216,23 @@ impl NoopApp {
             });
         });
         self._tasks.push(task);
+    }
+
+    /// `workspace.reconnect()`: the chat list and the open chat are read again.
+    pub(crate) fn reconnect_workspace(&mut self, cx: &mut Context<Self>) {
+        self.load_sidebar(cx);
+        self.rehydrate(cx);
+    }
+
+    /// The Codex key form's submit (the button, or Enter in the field).
+    fn save_codex_key(&mut self, cx: &mut Context<Self>) {
+        let ui = &self.settings.accounts;
+        let Some(field) = ui.inputs.as_ref().map(|i| i.codex_key.clone()) else { return };
+        let api_key = value_of(&field, cx);
+        if ui.operation.contains_key("codex") || api_key.is_empty() {
+            return;
+        }
+        self.run_account("codex", "save-key", "desktop:save-codex-api-key", vec![json!({ "provider": "openai", "apiKey": api_key })], "Codex access update failed.", Vec::new(), cx);
     }
 
     fn ensure_account_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -192,8 +251,15 @@ impl NoopApp {
             }));
             state
         };
+        let codex_key = field("sk-…", true, window, cx);
+        // The key row is a `<form>`: Enter submits.
+        let submit = cx.subscribe(&codex_key, |this: &mut Self, _, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) {
+                this.save_codex_key(cx);
+            }
+        });
         let inputs = Inputs {
-            codex_key: field("sk-…", true, window, cx),
+            codex_key,
             claude_label: field("Work", false, window, cx),
             claude_key: field("sk-ant-...", true, window, cx),
             claude_code: field("Paste the code here", false, window, cx),
@@ -205,6 +271,7 @@ impl NoopApp {
             byok_key: field("", true, window, cx),
             _subs: Vec::new(),
         };
+        subs.push(submit);
         self.settings.accounts.inputs = Some(Inputs { _subs: subs, ..inputs });
     }
 
@@ -229,13 +296,17 @@ impl NoopApp {
             input.update(cx, |s, cx| s.set_value("", window, cx));
         }
         let t = theme::active(cx);
+        // TS shows Settings only after every status has loaded (`platform.ready`).
+        if self.settings.accounts.statuses.local_agents.is_none() {
+            return Vec::new();
+        }
         let shown = self.settings.accounts.statuses.shown();
         let mut out = Vec::new();
         if shown.is_empty() {
             out.push(
                 div()
                     .pt_3p5()
-                    .text_xs()
+                    .t_xs()
                     .text_color(hex(t.muted))
                     .child("Turn on Codex, Claude Code, Copilot, or OpenCode above to manage their accounts.")
                     .into_any_element(),
@@ -244,7 +315,7 @@ impl NoopApp {
         let n = shown.len();
         for (ix, id) in shown.into_iter().enumerate() {
             let group = match id {
-                "codex" => self.render_codex_accounts(&t, cx),
+                "codex" => self.render_codex_accounts(&t, window, cx),
                 "claude" => self.render_claude_accounts(&t, cx),
                 "copilot" => self.render_copilot_accounts(&t, cx),
                 _ => self.render_opencode_access(&t, cx),
@@ -254,9 +325,9 @@ impl NoopApp {
         out
     }
 
-    fn render_codex_accounts(&mut self, t: &Tokens, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+    fn render_codex_accounts(&mut self, t: &Tokens, window: &Window, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         let ui = &self.settings.accounts;
-        let Some(status) = ui.statuses.codex.clone() else { return group_frame(t, "accounts-codex", "bot", "Codex", Some("Each profile keeps its own login."), None, cx) };
+        let status = ui.statuses.codex.clone().unwrap_or_default();
         let inputs = ui.inputs.as_ref().unwrap();
         let busy = ui.operation.contains_key("codex");
         let login_active = status.login_active();
@@ -268,7 +339,7 @@ impl NoopApp {
             );
         }
         let mut rows = rows_frame(t);
-        for account in &status.accounts {
+        for (ix, account) in status.accounts.iter().enumerate() {
             let mut actions: Vec<Action> = Vec::new();
             let r = account.account_ref.clone();
             if !account.is_default {
@@ -289,24 +360,40 @@ impl NoopApp {
             let usage = model::codex_ring(account).map(|(used, reached)| {
                 usage_ring(t, SharedString::from(format!("codex-ring-{}", account.account_ref)), used, reached, Card::Codex(account.clone()))
             });
+            // `Not signed in. Run <code className="rounded bg-muted px-1 py-0.5">codex login</code> in a terminal, …`.
             let note = (account.is_local && account.status == "reauth_required").then(|| {
-                div()
-                    .text_size(zpx(11.))
-                    .text_color(hex(t.amber))
-                    .child("Not signed in. Run `codex login` in a terminal, then choose Check again.")
-                    .into_any_element()
+                let base = window.text_style().font();
+                let mono = gpui::Font { family: crate::MONO_FONT.into(), ..base.clone() };
+                let amber = hex(t.amber);
+                let run = |text: &str, font: &gpui::Font, bg: Option<gpui::Hsla>| gpui::TextRun { len: text.len(), font: font.clone(), color: amber, background_color: bg, underline: None, strikethrough: None };
+                let (a, code, b) = ("Not signed in. Run ", "\u{2009}codex login\u{2009}", " in a terminal, then choose Check again.");
+                let runs = vec![run(a, &base, None), run(code, &mono, Some(hex(t.bg_panel))), run(b, &base, None)];
+                div().text_size(zpx(11.)).child(gpui::StyledText::new(format!("{a}{code}{b}")).with_runs(runs)).into_any_element()
             });
+            let top_model = model::top_codex_model_name(&account.models);
+            let expires = (account.kind == "chatgpt").then(|| account.access_token_expires_at.as_deref().and_then(noop_client::host::parse_iso_ms)).flatten();
+            let secondary_title = [
+                Some(model::codex_profile_kind_label(&account.kind).to_string()),
+                top_model.map(|m| format!("Top model {m}")),
+                expires.map(|ms| format!("Token expires {}", local_text(ms))),
+            ]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" · ");
             rows = rows.child(account_row(
                 t,
                 Row {
                     id: format!("codex-{}", account.account_ref),
+                    separated: ix > 0,
                     icon: icon_name,
                     label,
                     secondary: Some(model::codex_profile_kind_label(&account.kind).to_string()),
+                    secondary_title: Some(secondary_title),
                     is_default: account.is_default,
                     status: model::account_status_view(&account.status, "Not checked"),
                     usage,
-                    plan: Some(badge(t, badge_label, model::plan_tier_variant(tier), tier == "unknown")),
+                    plan: Some(codex_plan_badge(t, SharedString::from(format!("codex-plan-{}", account.account_ref)), badge_label, model::plan_tier_variant(tier), tier == "unknown", cx)),
                     trailing: None,
                     actions,
                     disabled: busy || login_active,
@@ -334,7 +421,6 @@ impl NoopApp {
             );
             if !status.accounts.iter().any(|a| a.kind == "byok") {
                 let key = value_of(&inputs.codex_key, cx);
-                let field = inputs.codex_key.clone();
                 form = form.child(
                     div()
                         .flex()
@@ -353,44 +439,26 @@ impl NoopApp {
                                 .flex_row()
                                 .items_center()
                                 .gap_2()
-                                .child(div().w(zpx(224.)).child(Input::new(&inputs.codex_key).small().disabled(busy)))
-                                .child(
-                                    Button::new("codex-save-key")
-                                        .primary()
-                                        .small()
-                                        .label("Save key")
-                                        .disabled(busy || key.is_empty())
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            let api_key = value_of(&field, cx);
-                                            this.run_account(
-                                                "codex",
-                                                "save-key",
-                                                "desktop:save-codex-api-key",
-                                                vec![json!({ "provider": "openai", "apiKey": api_key })],
-                                                "Codex access update failed.",
-                                                vec![field.clone()],
-                                                cx,
-                                            );
-                                        })),
-                                ),
+                                .child(div().w(zpx(224.)).child(Input::new(&inputs.codex_key).ts(cx).disabled(busy)))
+                                .child(Button::new("codex-save-key").sm().label("Save key").disabled(busy || key.is_empty()).on_click(cx.listener(|this, _, _, cx| this.save_codex_key(cx)))),
                         ),
                 );
             }
             group = group.child(form);
         }
         if login_active {
-            group = group.child(self.render_device_login(t, &status.login.user_code, &status.login.verification_url, cx));
+            group = group.child(self.render_device_login(t, &status.login.user_code, &status.login.verification_url, window, cx));
         }
         if status.login.state == "error" {
-            group = group.child(alert(t, status.login.message.clone()));
+            group = group.child(alert(status.login.message.clone(), cx));
         }
         if let Some(error) = self.settings.accounts.error.get("codex") {
-            group = group.child(alert(t, error.clone()));
+            group = group.child(alert(error.clone(), cx));
         }
         group
     }
 
-    fn render_device_login(&mut self, t: &Tokens, user_code: &str, url: &str, cx: &mut Context<Self>) -> AnyElement {
+    fn render_device_login(&mut self, t: &Tokens, user_code: &str, url: &str, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let copied = self.settings.accounts.copied;
         let (code, link) = (user_code.to_string(), url.to_string());
         div()
@@ -400,10 +468,10 @@ impl NoopApp {
             .flex_col()
             .gap_3()
             .p(zpx(14.))
-            .rounded(zpx(8.))
+            .rounded(zpx(theme::RADIUS_LG))
             .border_1()
             .border_color(hex(t.line))
-            .bg(hex(t.bg_hover))
+            .bg(hex(t.bg_panel))
             .child(
                 div()
                     .flex()
@@ -420,21 +488,21 @@ impl NoopApp {
                                 div()
                                     .px_2p5()
                                     .py_1()
-                                    .rounded(zpx(4.))
+                                    .rounded(zpx(theme::RADIUS_XS))
                                     .border_1()
                                     .border_color(hex(t.line))
                                     .bg(hex(t.bg_raised))
                                     .font_family(crate::MONO_FONT)
-                                    .text_sm()
+                                    .t_sm()
                                     .font_weight(gpui::FontWeight::SEMIBOLD)
                                     .child(user_code.to_string()),
                             )
                             .child(
                                 Button::new("codex-copy-code")
                                     .outline()
-                                    .small()
+                                    .sm()
                                     .label(if copied == Some("code") { "Copied" } else { "Copy code" })
-                                    .icon(icon("copy"))
+                                    .child(icon("copy").size(zpx(13.)))
                                     .on_click(cx.listener(move |this, _, _, cx| this.device_copy("code", code.clone(), cx))),
                             ),
                     ),
@@ -446,16 +514,19 @@ impl NoopApp {
                     .gap_1p5()
                     .min_w_0()
                     .child(muted_line(t, "Open this link in the ChatGPT browser profile you want"))
-                    .child(
+                    .child({
+                        let title = SharedString::from(url.to_string());
                         div()
+                            .id("codex-device-login-url")
                             .font_family(crate::MONO_FONT)
-                            .text_xs()
+                            .t_xs()
                             .text_color(hex(t.text_secondary))
                             .overflow_hidden()
                             .whitespace_nowrap()
                             .text_ellipsis()
-                            .child(url.to_string()),
-                    )
+                            .child(url.to_string())
+                            .tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(title.clone()).build(window, cx))
+                    })
                     .child(
                         div()
                             .flex()
@@ -465,16 +536,12 @@ impl NoopApp {
                             .text_size(zpx(11.))
                             .text_color(hex(t.muted))
                             .child(div().mt(px(1.)).flex_none().child(icon("info").size(zpx(12.))))
-                            .child(
-                                div()
-                                    .child("Turn on")
-                                    .child(div().text_color(hex(t.text)).child("Enable device code sign-in for Codex"))
-                                    .child("in ChatGPT Settings → Security first, or sign-in stops with an error.")
-                                    .flex()
-                                    .flex_row()
-                                    .flex_wrap()
-                                    .gap_x_1(),
-                            ),
+                            .child({
+                                let (a, b, c) = ("Turn on ", "Enable device code sign-in for Codex", " in ChatGPT Settings → Security first, or sign-in stops with an error.");
+                                let strong = gpui::HighlightStyle { color: Some(hex(t.text)), ..Default::default() };
+                                let _ = window;
+                                div().min_w_0().child(gpui::StyledText::new(format!("{a}{b}{c}")).with_highlights([(a.len()..a.len() + b.len(), strong)]))
+                            }),
                     )
                     .child(
                         div()
@@ -485,14 +552,14 @@ impl NoopApp {
                             .child(
                                 Button::new("codex-copy-link")
                                     .outline()
-                                    .small()
+                                    .sm()
                                     .label(if copied == Some("link") { "Copied" } else { "Copy link" })
-                                    .icon(icon("copy"))
+                                    .child(icon("copy").size(zpx(13.)))
                                     .on_click(cx.listener(move |this, _, _, cx| this.device_copy("link", link.clone(), cx))),
                             )
                             .child(
                                 // `popupDeviceLoginBrowsers()`: main pops its own browser menu; no error is shown.
-                                Button::new("codex-open-in").outline().small().label("Open in").dropdown_caret(true).on_click(cx.listener(|this, _, _, cx| {
+                                Button::new("codex-open-in").outline().sm().label("Open in").child(icon("chevron-down").size(zpx(13.))).on_click(cx.listener(|this, _, _, cx| {
                                     let host = this.host.clone();
                                     let task = cx.spawn(async move |_, _| {
                                         let _ = host.desktop_invoke("desktop:popup-codex-device-login-browsers", Vec::new()).await;
@@ -508,7 +575,7 @@ impl NoopApp {
     fn render_claude_accounts(&mut self, t: &Tokens, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         let hint = Some("Uses your local Claude Code login by default.");
         let ui = &self.settings.accounts;
-        let Some(status) = ui.statuses.claude.clone() else { return group_frame(t, "accounts-claude", "sparkles", "Claude Code", hint, None, cx) };
+        let status = ui.statuses.claude.clone().unwrap_or_else(|| model::ClaudeStatus { login: model::Login { state: "idle".into(), ..Default::default() }, ..Default::default() });
         let inputs = ui.inputs.as_ref().unwrap();
         let operation = ui.operation.contains_key("claude");
         let login = &status.login;
@@ -520,7 +587,7 @@ impl NoopApp {
             group = group.child(div().py_2().text_size(zpx(11.)).text_color(hex(t.muted)).child("Install the Claude Code CLI and run `claude auth login`."));
         }
         let mut rows = rows_frame(t);
-        for account in &status.accounts {
+        for (ix, account) in status.accounts.iter().enumerate() {
             let r = account.account_ref.clone();
             let local = account.kind == "localCli";
             let mut actions = Vec::new();
@@ -538,8 +605,11 @@ impl NoopApp {
                 let used = u.used();
                 usage_ring(t, SharedString::from(format!("claude-ring-{r}")), used.unwrap_or(0.), used.is_some_and(|u| u >= 100.), Card::Claude(u.clone()))
             });
-            let note = account.models_error.as_ref().map(|_| {
+            let note = account.models_error.clone().map(|error| {
+                let error = SharedString::from(error);
                 div()
+                    .id(SharedString::from(format!("claude-models-error-{r}")))
+                    .tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(error.clone()).build(window, cx))
                     .text_size(zpx(11.))
                     .text_color(hex(t.muted))
                     .overflow_hidden()
@@ -552,13 +622,15 @@ impl NoopApp {
                 t,
                 Row {
                     id: format!("claude-{r}"),
+                    separated: ix > 0,
+                    secondary_title: None,
                     icon: if local { "terminal" } else if account.kind == "oauth" { "user-round" } else { "key-round" },
                     label: account.label.clone().or_else(|| account.email.clone()).unwrap_or_else(|| r.clone()),
                     secondary: Some(model::claude_secondary(account, plan_tier.is_some())),
                     is_default: account.is_default,
                     status: model::account_status_view(&account.status, "Not checked"),
                     usage: ring,
-                    plan: plan_tier.map(|tier| badge(t, model::plan_tier_badge(&tier), BadgeVariant::Outline, false)),
+                    plan: plan_tier.map(|tier| crate::controls::badge(crate::controls::BadgeVariant::Outline, model::plan_tier_badge(&tier), cx).max_w_full().overflow_hidden().text_ellipsis().into_any_element()),
                     trailing: None,
                     actions,
                     disabled: operation,
@@ -605,10 +677,10 @@ impl NoopApp {
                             .pt_3()
                             .border_t_1()
                             .border_color(hex(t.line_soft))
-                            .child(labeled(t, "Label (optional)", Input::new(&inputs.claude_label).small().disabled(operation)).w(zpx(140.)))
-                            .child(labeled(t, "Anthropic API key", Input::new(&inputs.claude_key).small().disabled(operation)).flex_1())
+                            .child(labeled(t, "Label (optional)", Input::new(&inputs.claude_label).ts(cx).disabled(operation)).w(zpx(140.)))
+                            .child(labeled(t, "Anthropic API key", Input::new(&inputs.claude_key).ts(cx).disabled(operation)).flex_1())
                             .child(
-                                Button::new("claude-add-key").primary().small().label("Add key").disabled(operation || key_empty).on_click(cx.listener(move |this, _, _, cx| {
+                                Button::new("claude-add-key").label("Add key").disabled(operation || key_empty).on_click(cx.listener(move |this, _, _, cx| {
                                     let (key, label) = (value_of(&key_field, cx).trim().to_string(), value_of(&label_field, cx).trim().to_string());
                                     let mut input = json!({ "apiKey": key });
                                     if !label.is_empty() {
@@ -631,12 +703,12 @@ impl NoopApp {
                     .flex_col()
                     .gap_3()
                     .p_3()
-                    .rounded(zpx(8.))
+                    .rounded(zpx(theme::RADIUS_LG))
                     .border_1()
                     .border_color(hex(t.line))
-                    .bg(hex(t.bg_hover))
+                    .bg(hex(t.bg_panel))
                     .child(div().text_size(zpx(11.)).text_color(hex(t.text_secondary)).child("Finish signing in in your browser, then paste the code it shows."))
-                    .child(labeled(t, "Authorization code", Input::new(&inputs.claude_code).small().disabled(busy)))
+                    .child(labeled(t, "Authorization code", Input::new(&inputs.claude_code).ts(cx).disabled(busy)))
                     .child(
                         div()
                             .flex()
@@ -647,8 +719,7 @@ impl NoopApp {
                             .child(self.call_button("claude-cancel-oauth", "Cancel", true, operation, "claude", "cancel-oauth", "desktop:cancel-claude-oauth-login", Vec::new(), "Claude access update failed.", Vec::new(), cx))
                             .child(
                                 Button::new("claude-submit-code")
-                                    .primary()
-                                    .small()
+                                    .sm()
                                     .label(if login.state == "verifying" { "Verifying…" } else { "Confirm" })
                                     .disabled(busy || code_empty)
                                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -660,10 +731,10 @@ impl NoopApp {
             );
         }
         if login.state == "error" {
-            group = group.child(alert(t, login.message.clone()));
+            group = group.child(alert(login.message.clone(), cx));
         }
         if let Some(error) = self.settings.accounts.error.get("claude") {
-            group = group.child(alert(t, error.clone()));
+            group = group.child(alert(error.clone(), cx));
         }
         group
     }
@@ -671,13 +742,13 @@ impl NoopApp {
     fn render_copilot_accounts(&mut self, t: &Tokens, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         let hint = Some("Billed to your own Copilot plan or provider.");
         let ui = &self.settings.accounts;
-        let Some(status) = ui.statuses.copilot.clone() else { return group_frame(t, "accounts-copilot", "github", "GitHub Copilot CLI", hint, None, cx) };
+        let status = ui.statuses.copilot.clone().unwrap_or_default();
         let inputs = ui.inputs.as_ref().unwrap();
         let busy = ui.operation.contains_key("copilot");
         let add_open = ui.add_open.contains("copilot");
         let mut group = group_frame(t, "accounts-copilot", "github", "GitHub Copilot CLI", hint, Some(("copilot", add_open, "Add account")), cx);
         let mut rows = rows_frame(t);
-        for account in &status.accounts {
+        for (ix, account) in status.accounts.iter().enumerate() {
             let r = account.account_ref.clone();
             let mut actions = Vec::new();
             if !account.is_default {
@@ -696,6 +767,8 @@ impl NoopApp {
                 t,
                 Row {
                     id: format!("copilot-{r}"),
+                    separated: ix > 0,
+                    secondary_title: None,
                     icon: match account.kind.as_str() {
                         "localCli" => "terminal",
                         "token" => "github",
@@ -727,10 +800,10 @@ impl NoopApp {
                         .flex_row()
                         .items_end()
                         .gap_3()
-                        .child(labeled(t, "Label (optional)", Input::new(&inputs.copilot_label).small().disabled(busy)).w(zpx(140.)))
-                        .child(labeled(t, "GitHub token", Input::new(&inputs.copilot_token).small().disabled(busy)).flex_1())
+                        .child(labeled(t, "Label (optional)", Input::new(&inputs.copilot_label).ts(cx).disabled(busy)).w(zpx(140.)))
+                        .child(labeled(t, "GitHub token", Input::new(&inputs.copilot_token).ts(cx).disabled(busy)).flex_1())
                         .child(
-                            Button::new("copilot-add-token").primary().small().label("Add token").disabled(busy || token_empty).on_click(cx.listener(move |this, _, _, cx| {
+                            Button::new("copilot-add-token").label("Add token").disabled(busy || token_empty).on_click(cx.listener(move |this, _, _, cx| {
                                 let (token, label) = (value_of(&token_field, cx).trim().to_string(), value_of(&label_field, cx).trim().to_string());
                                 let mut input = json!({ "token": token });
                                 if !label.is_empty() {
@@ -750,7 +823,7 @@ impl NoopApp {
                             .flex_row()
                             .items_center()
                             .gap_1p5()
-                            .text_xs()
+                            .t_xs()
                             .font_weight(gpui::FontWeight::MEDIUM)
                             .text_color(hex(t.muted))
                             .cursor_pointer()
@@ -769,16 +842,12 @@ impl NoopApp {
                 let fields = [inputs.byok_label.clone(), inputs.byok_base_url.clone(), inputs.byok_model.clone(), inputs.byok_key.clone()];
                 let can_add = !value_of(&fields[1], cx).trim().is_empty() && !value_of(&fields[2], cx).trim().is_empty();
                 let app = cx.entity().downgrade();
-                let select = Button::new("copilot-provider-type")
-                    .outline()
-                    .small()
-                    .label(provider_label)
-                    .dropdown_caret(true)
+                let select = select_trigger("copilot-provider-type", provider_label, false, cx)
                     .disabled(busy)
                     .dropdown_menu(move |mut menu, _, _| {
                         for (value, label) in model::COPILOT_PROVIDERS {
                             let app = app.clone();
-                            menu = menu.item(PopupMenuItem::new(label).checked(value == provider).on_click(move |_, _, cx| {
+                            menu = menu.item(crate::controls::menu_item(label).checked(value == provider).on_click(move |_, _, cx| {
                                 let _ = app.update(cx, |this, cx| {
                                     this.settings.accounts.provider_type = value;
                                     cx.notify();
@@ -798,7 +867,7 @@ impl NoopApp {
                                 .flex()
                                 .flex_row()
                                 .gap_3()
-                                .child(half().child(labeled(t, "Label (optional)", Input::new(&inputs.byok_label).small().disabled(busy))))
+                                .child(half().child(labeled(t, "Label (optional)", Input::new(&inputs.byok_label).ts(cx).disabled(busy))))
                                 .child(half().child(labeled(t, "Provider type", select))),
                         )
                         .child(
@@ -806,13 +875,13 @@ impl NoopApp {
                                 .flex()
                                 .flex_row()
                                 .gap_3()
-                                .child(half().child(labeled(t, "Base URL", Input::new(&inputs.byok_base_url).small().disabled(busy))))
-                                .child(half().child(labeled(t, "Model", Input::new(&inputs.byok_model).small().disabled(busy)))),
+                                .child(half().child(labeled(t, "Base URL", Input::new(&inputs.byok_base_url).ts(cx).disabled(busy))))
+                                .child(half().child(labeled(t, "Model", Input::new(&inputs.byok_model).ts(cx).disabled(busy)))),
                         )
-                        .child(labeled(t, "API key (optional for local providers)", Input::new(&inputs.byok_key).small().disabled(busy)))
+                        .child(labeled(t, "API key (optional for local providers)", Input::new(&inputs.byok_key).ts(cx).disabled(busy)))
                         .child(
                             div().flex().flex_row().justify_end().child(
-                                Button::new("copilot-add-byok").primary().small().label("Add provider").disabled(busy || !can_add).on_click(cx.listener(move |this, _, _, cx| {
+                                Button::new("copilot-add-byok").label("Add provider").disabled(busy || !can_add).on_click(cx.listener(move |this, _, _, cx| {
                                     let [label, base_url, model, key] = fields.clone().map(|f| value_of(&f, cx).trim().to_string());
                                     let provider = if this.settings.accounts.provider_type.is_empty() { "openai" } else { this.settings.accounts.provider_type };
                                     let mut input = json!({ "providerType": provider, "baseUrl": base_url, "model": model });
@@ -831,7 +900,7 @@ impl NoopApp {
             group = group.child(form);
         }
         if let Some(error) = self.settings.accounts.error.get("copilot") {
-            group = group.child(alert(t, error.clone()));
+            group = group.child(alert(error.clone(), cx));
         }
         group
     }
@@ -839,7 +908,7 @@ impl NoopApp {
     fn render_opencode_access(&mut self, t: &Tokens, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         let hint = Some("Signs in to GitHub Copilot inside Noop's OpenCode data home.");
         let ui = &self.settings.accounts;
-        let Some(status) = ui.statuses.opencode.clone() else { return group_frame(t, "accounts-opencode", "bot", "OpenCode", hint, None, cx) };
+        let status = ui.statuses.opencode.clone().unwrap_or_default();
         let busy = ui.operation.contains_key("opencode");
         let fallback = "OpenCode access update failed.";
         let trailing = match status.state.as_str() {
@@ -851,9 +920,11 @@ impl NoopApp {
             t,
             Row {
                 id: "opencode-github".into(),
+                separated: false,
                 icon: "github",
                 label: "GitHub Copilot".into(),
                 secondary: Some(model::opencode_description(&status)),
+                secondary_title: None,
                 is_default: false,
                 status: model::opencode_status_view(&status),
                 usage: None,
@@ -876,30 +947,30 @@ impl NoopApp {
                     .justify_between()
                     .gap_3()
                     .p_3()
-                    .rounded(zpx(8.))
+                    .rounded(zpx(theme::RADIUS_LG))
                     .border_1()
                     .border_color(hex(t.line))
-                    .bg(hex(t.bg_hover))
+                    .bg(hex(t.bg_panel))
                     .child(
                         div()
                             .flex()
                             .flex_col()
                             .gap_1()
                             .child(muted_line(t, "Enter this code for GitHub Copilot"))
-                            .child(div().font_family(crate::MONO_FONT).text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(status.user_code.clone())),
+                            .child(div().font_family(crate::MONO_FONT).t_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(status.user_code.clone())),
                     )
                     .child(
                         Button::new("opencode-open-login")
                             .outline()
-                            .small()
+                            .sm()
                             .label("Open GitHub")
-                            .icon(icon("external-link"))
+                            .child(icon("external-link").size(zpx(14.)))
                             .on_click(cx.listener(move |this, _, _, cx| this.run_account("opencode", "open-login", "desktop:open-opencode-login", Vec::new(), fallback, Vec::new(), cx))),
                     ),
             );
         }
         if let Some(error) = self.settings.accounts.error.get("opencode") {
-            group = group.child(alert(t, error.clone()));
+            group = group.child(alert(error.clone(), cx));
         }
         group
     }
@@ -920,8 +991,8 @@ impl NoopApp {
         clear: Vec<Entity<InputState>>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let button = Button::new(id).small().label(label).disabled(disabled);
-        let button = if outline { button.outline() } else { button.primary() };
+        let button = Button::new(id).sm().label(label).disabled(disabled);
+        let button = if outline { button.outline() } else { button };
         button
             .on_click(cx.listener(move |this, _, _, cx| this.run_account(agent, name, channel, args.clone(), fallback, clear.clone(), cx)))
             .into_any_element()
@@ -953,9 +1024,13 @@ impl Action {
 /// `AccountRow`'s props.
 struct Row {
     id: String,
+    /// `divide-y`: a line above every row but the first.
+    separated: bool,
     icon: &'static str,
     label: String,
     secondary: Option<String>,
+    /// `secondaryTitle`: the tooltip, else the secondary text itself.
+    secondary_title: Option<String>,
     is_default: bool,
     status: StatusView,
     usage: Option<AnyElement>,
@@ -970,15 +1045,37 @@ struct Row {
 /// (`grid-cols-[28px_minmax(0,1fr)_28px_80px_128px_28px]`, gap 12px) so groups line up.
 fn account_row(t: &Tokens, row: Row, cx: &mut Context<NoopApp>) -> AnyElement {
     let cell = |w: f32| div().w(zpx(w)).flex_none().flex().items_center();
+    let label_title = SharedString::from(row.label.clone());
     let mut name = div().flex().flex_row().items_center().gap_2().min_w_0().child(
-        div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().text_xs().font_weight(gpui::FontWeight::MEDIUM).child(row.label.clone()),
+        div()
+            .id(SharedString::from(format!("account-label-{}", row.id)))
+            .min_w_0()
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .text_ellipsis()
+            .t_xs()
+            .font_weight(gpui::FontWeight::MEDIUM)
+            .child(row.label.clone())
+            .tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(label_title.clone()).build(window, cx)),
     );
     if row.is_default {
-        name = name.child(badge(t, "Default", BadgeVariant::Outline, false));
+        name = name.child(crate::controls::badge(crate::controls::BadgeVariant::Outline, "Default", cx).px_1p5().py_0().text_size(zpx(10.)));
     }
     let mut text = div().flex_1().min_w_0().flex().flex_col().gap_0p5().child(name);
     if let Some(secondary) = row.secondary.filter(|s| !s.is_empty()) {
-        text = text.child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().text_size(zpx(11.)).text_color(hex(t.muted)).child(secondary));
+        let title = SharedString::from(row.secondary_title.unwrap_or_else(|| secondary.clone()));
+        text = text.child(
+            div()
+                .id(SharedString::from(format!("account-secondary-{}", row.id)))
+                .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .text_size(zpx(11.))
+                .text_color(hex(t.muted))
+                .child(secondary)
+                .tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(title.clone()).build(window, cx)),
+        );
     }
     let mut line = div()
         .flex()
@@ -992,7 +1089,7 @@ fn account_row(t: &Tokens, row: Row, cx: &mut Context<NoopApp>) -> AnyElement {
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(zpx(6.))
+                .rounded(zpx(theme::RADIUS_MD))
                 .border_1()
                 .border_color(hex(t.line))
                 .bg(hex(t.bg_raised))
@@ -1014,17 +1111,13 @@ fn account_row(t: &Tokens, row: Row, cx: &mut Context<NoopApp>) -> AnyElement {
             cell(28.).justify_end().child(
                 Button::new(SharedString::from(format!("account-actions-{}", row.id)))
                     .ghost()
-                    .xsmall()
+                    .icon_xs()
                     .icon(icon("ellipsis"))
-                    .tooltip(format!("Actions for {}", row.label))
                     .disabled(row.disabled)
                     .dropdown_menu_with_anchor(gpui::Anchor::TopRight, move |mut menu, _, _| {
                         for action in &actions {
                             let (app, action) = (app.clone(), action.clone());
-                            let mut item = PopupMenuItem::new(action.label);
-                            if action.danger {
-                                item = item.danger();
-                            }
+                            let item = crate::controls::menu_row(action.label, action.danger, false);
                             menu = menu.item(item.on_click(move |_, _, cx| {
                                 let action = action.clone();
                                 let _ = app.update(cx, |this, cx| match action.call {
@@ -1041,7 +1134,7 @@ fn account_row(t: &Tokens, row: Row, cx: &mut Context<NoopApp>) -> AnyElement {
             ),
         );
     }
-    let mut out = div().id(SharedString::from(format!("account-row-{}", row.id))).py_2().child(line);
+    let mut out = div().id(SharedString::from(format!("account-row-{}", row.id))).py_2().when(row.separated, |d| d.border_t_1().border_color(hex(t.line_soft))).child(line);
     if let Some(note) = row.note {
         out = out.child(div().mt_1().pl(zpx(40.)).child(note));
     }
@@ -1072,30 +1165,42 @@ fn status_cell(t: &Tokens, id: SharedString, view: &StatusView) -> AnyElement {
         .into_any_element()
 }
 
-/// `Badge` (`outline`, `success`, `warning`, `coral`), `border-dashed opacity-80` for an unknown plan.
-fn badge(t: &Tokens, label: impl Into<SharedString>, variant: BadgeVariant, dashed: bool) -> AnyElement {
+/// `CodexPlanBadge`: `Badge` (`success`, `warning`, `coral` or `outline`) with `max-w-full truncate
+/// px-2.5 py-0.5 font-semibold`, `border-dashed opacity-80` for an unknown plan, `title={label}`.
+fn codex_plan_badge(t: &Tokens, id: SharedString, label: &'static str, variant: BadgeVariant, dashed: bool, cx: &App) -> AnyElement {
+    let dark = cx.try_global::<theme::ActiveTheme>().is_some_and(|a| a.0.is_dark());
+    // `--mint-soft` / `--mint-border` and the amber pair: the colour at 10% / 40% (12% / 45% dark).
+    let (soft, edge) = if dark { (0.12, 0.45) } else { (0.1, 0.4) };
     let (fg, bg, border) = match variant {
-        BadgeVariant::Success => (hex(t.mint), hex(t.mint).opacity(0.14), hex(t.mint).opacity(0.3)),
-        BadgeVariant::Warning => (hex(t.amber), hex(t.amber).opacity(0.14), hex(t.amber).opacity(0.3)),
-        BadgeVariant::Coral => (hex(t.coral), hex(t.coral).opacity(0.12), hex(t.coral).opacity(0.3)),
-        BadgeVariant::Outline => (hex(t.text), gpui::transparent_black(), hex(t.line)),
+        BadgeVariant::Success => (hex(t.mint), hex(t.mint).opacity(soft), hex(t.mint).opacity(edge)),
+        BadgeVariant::Warning => (hex(t.amber), hex(t.amber).opacity(soft), hex(t.amber).opacity(edge)),
+        BadgeVariant::Coral => (hex(t.coral_strong), hexa(t.coral_soft), hexa(t.coral_border)),
+        BadgeVariant::Outline => (hex(t.text_secondary), hex(t.bg_raised), hex(t.line)),
     };
     div()
+        .id(id)
         .max_w_full()
-        .px_1p5()
-        .rounded(zpx(4.))
+        .px_2p5()
+        .py_0p5()
+        .rounded_full()
         .border_1()
         .when(dashed, |d| d.border_dashed().opacity(0.8))
         .border_color(border)
         .bg(bg)
         .text_color(fg)
-        .text_size(zpx(10.))
+        .text_size(zpx(11.))
         .font_weight(gpui::FontWeight::SEMIBOLD)
         .overflow_hidden()
         .whitespace_nowrap()
         .text_ellipsis()
-        .child(label.into())
+        .child(label)
+        .tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(label).build(window, cx))
         .into_any_element()
+}
+
+/// Tailwind `tabular-nums`.
+pub(crate) fn tabular_nums() -> gpui::FontFeatures {
+    gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]))
 }
 
 /// `AgentAccountsGroup`: the agent's header with its "Add account" toggle.
@@ -1114,13 +1219,13 @@ fn group_frame(
         .items_center()
         .gap_2()
         .child(div().text_color(hex(t.coral)).child(icon(icon_name).size(zpx(14.))))
-        .child(div().text_xs().font_weight(gpui::FontWeight::SEMIBOLD).child(name));
+        .child(div().t_xs().font_weight(gpui::FontWeight::SEMIBOLD).child(name));
     if let Some(hint) = hint {
         header = header.child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().text_size(zpx(11.)).text_color(hex(t.muted)).child(hint));
     }
     if let Some((agent, open, label)) = add {
         header = header.child(div().ml_auto().child(
-            Button::new(SharedString::from(format!("{id}-add"))).ghost().small().icon(icon("plus")).label(label).on_click(cx.listener(move |this, _, _, cx| {
+            Button::new(SharedString::from(format!("{id}-add"))).ghost().sm().icon(icon("plus")).icon_size(13.).label(label).on_click(cx.listener(move |this, _, _, cx| {
                 let set = &mut this.settings.accounts.add_open;
                 if open {
                     set.remove(agent);
@@ -1139,32 +1244,26 @@ fn rows_frame(_t: &Tokens) -> gpui::Div {
 }
 
 fn form_frame(t: &Tokens) -> gpui::Div {
-    div().mt_2().flex().flex_col().gap_3().p_3().rounded(zpx(8.)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised))
+    div().mt_2().flex().flex_col().gap_3().p_3().rounded(zpx(theme::RADIUS_LG)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised))
 }
 
 fn muted_line(t: &Tokens, text: &'static str) -> gpui::Div {
     div().text_size(zpx(11.)).text_color(hex(t.muted)).child(text)
 }
 
-/// `Label` over its field.
+/// `Label` (`text-xs leading-none font-medium text-ink-secondary`) over its field.
 fn labeled(t: &Tokens, label: &'static str, field: impl IntoElement) -> gpui::Div {
-    div().flex().flex_col().gap_1p5().child(div().text_xs().font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.text)).child(label)).child(field)
+    div()
+        .flex()
+        .flex_col()
+        .gap_1p5()
+        .child(div().t_xs().line_height(gpui::relative(1.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.text_secondary)).child(label))
+        .child(field)
 }
 
 /// `Alert variant="destructive"`.
-fn alert(t: &Tokens, text: String) -> AnyElement {
-    div()
-        .mt_2()
-        .px_3()
-        .py_2()
-        .rounded(zpx(8.))
-        .border_1()
-        .border_color(hex(t.danger).opacity(0.4))
-        .bg(theme::hexa(t.danger_soft))
-        .text_xs()
-        .text_color(hex(t.danger))
-        .child(text)
-        .into_any_element()
+fn alert(text: String, cx: &gpui::App) -> AnyElement {
+    crate::controls::alert(true, None, text, cx).mt_2().into_any_element()
 }
 
 /// What a usage ring's hover card shows.
@@ -1186,7 +1285,7 @@ fn usage_ring(t: &Tokens, id: SharedString, used: f64, reached: bool, card: Card
         .flex()
         .items_center()
         .justify_center()
-        .rounded(zpx(6.))
+        .rounded(zpx(theme::RADIUS_MD))
         .hover(|s| s.bg(hex(t.bg_hover)))
         .child(
             canvas(
@@ -1215,6 +1314,8 @@ fn usage_ring(t: &Tokens, id: SharedString, used: f64, reached: bool, card: Card
             )
             .size(zpx(16.)),
         )
+        // `HoverCard openDelay={120}`; GPUI closes a hoverable tooltip after its own 500ms.
+        .tooltip_show_delay(std::time::Duration::from_millis(120))
         .hoverable_tooltip(move |_, cx| {
             let card = card.clone();
             cx.new(|_| QuotaCard(card)).into()
@@ -1223,8 +1324,8 @@ fn usage_ring(t: &Tokens, id: SharedString, used: f64, reached: bool, card: Card
 }
 
 /// `toLocaleString()`.
-fn local_text(ms: i64) -> String {
-    format!("{}, {}", local_time::date_text(ms), local_time::time_text_seconds(ms))
+pub(crate) fn local_text(ms: i64) -> String {
+    crate::locale_format::date_time(ms)
 }
 
 /// The usage card (`ClaudeQuotaRing`, `CodexAccountQuota`, `CopilotQuotaRing` contents).
@@ -1239,17 +1340,31 @@ impl Render for QuotaCard {
                 .h(zpx(4.))
                 .w_full()
                 .rounded_full()
-                .bg(hex(t.line))
+                .bg(hex(t.line_soft))
+                .overflow_hidden()
                 .child(div().h_full().rounded_full().w(gpui::relative((value.clamp(0., 100.) / 100.) as f32)).bg(hex(model::usage_color(value, false))))
         };
-        let boxed = || div().flex().flex_col().gap_2().p_3().rounded(zpx(8.)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised));
+        let boxed = || div().flex().flex_col().gap_2().p_3().rounded(zpx(theme::RADIUS_LG)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised));
         let split = |left: gpui::Div, right: String| {
-            div().flex().flex_row().justify_between().gap_4().child(left).child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(right))
+            div().flex().flex_row().justify_between().gap_4().child(left).child(div().font_weight(gpui::FontWeight::BOLD).font_features(tabular_nums()).child(right))
         };
-        let mut body = div().w(zpx(320.)).flex().flex_col().gap_3().p(zpx(14.)).rounded(zpx(8.)).border_1().border_color(hex(t.line)).bg(hex(t.bg_hover)).text_xs().text_color(hex(t.text));
+        // `HoverCardContent className="w-80 bg-muted p-3.5"`: `rounded-lg border shadow-xl`.
+        let mut body = div()
+            .w(zpx(320.))
+            .flex()
+            .flex_col()
+            .gap_3()
+            .p(zpx(14.))
+            .rounded(zpx(theme::RADIUS_LG))
+            .border_1()
+            .border_color(hex(t.line))
+            .bg(hex(t.bg_panel))
+            .shadow(theme::shadow_xl())
+            .t_xs()
+            .text_color(hex(t.text));
         match &self.0 {
             Card::Claude(usage) => {
-                let mut b = boxed().gap_3().child(div().font_weight(gpui::FontWeight::SEMIBOLD).child("Claude subscription · all sessions"));
+                let mut b = boxed().gap_3().child(div().font_weight(gpui::FontWeight::BOLD).child("Claude subscription · all sessions"));
                 for (label, window) in [("5-hour limit", &usage.five_hour), ("Weekly limit", &usage.weekly)] {
                     let mut w = div().flex().flex_col().gap_1().child(split(div().child(label), window.as_ref().map_or("Unavailable".into(), |w| format!("{}% used", js_num(w.used_percent)))));
                     if let Some(window) = window {
@@ -1272,7 +1387,7 @@ impl Render for QuotaCard {
                             .justify_between()
                             .gap_2()
                             .child(div().overflow_hidden().whitespace_nowrap().text_ellipsis().child(row.bot_id.clone().unwrap_or_else(|| "Direct sessions".into())))
-                            .child(group_digits(row.total_tokens)),
+                            .child(div().font_features(tabular_nums()).child(group_digits(row.total_tokens))),
                     );
                 }
                 body = body.child(b).child(
@@ -1281,7 +1396,7 @@ impl Render for QuotaCard {
                         .flex_col()
                         .gap_1()
                         .px_1()
-                        .child(div().font_weight(gpui::FontWeight::SEMIBOLD).child("Noop · last 24 hours"))
+                        .child(div().font_weight(gpui::FontWeight::BOLD).child("Noop · last 24 hours"))
                         .child(format!("{} tokens including cache reads", group_digits(usage.recent.total_tokens)))
                         .child(rows),
                 );
@@ -1321,7 +1436,7 @@ impl Render for QuotaCard {
                         .gap_2()
                         .child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(bucket.limit_name.clone().unwrap_or_else(|| bucket.limit_id.clone())));
                     if bucket.reached.is_some() {
-                        title = title.child(div().px_1p5().rounded(zpx(4.)).bg(hex(t.danger)).text_color(hex(t.danger_foreground)).text_size(zpx(10.)).child("Limit reached"));
+                        title = title.child(crate::controls::badge(crate::controls::BadgeVariant::Destructive, "Limit reached", cx));
                     }
                     let mut b = boxed().child(title);
                     for (primary, window) in [(true, &bucket.primary), (false, &bucket.secondary)] {
@@ -1346,7 +1461,7 @@ impl Render for QuotaCard {
                     body = body.child(b);
                 }
                 if let Some(ms) = fetched {
-                    body = body.child(muted(format!("Updated {} · refreshes every minute", local_time::time_text_seconds(ms))));
+                    body = body.child(muted(format!("Updated {} · refreshes every minute", crate::locale_format::time(ms))));
                 }
             }
         }

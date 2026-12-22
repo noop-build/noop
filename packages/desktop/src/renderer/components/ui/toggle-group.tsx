@@ -25,7 +25,7 @@ function ToggleGroup({
       data-variant={variant}
       data-size={size}
       className={cn(
-        "group/toggle-group inline-flex w-fit items-center gap-0.5 rounded-lg border bg-field p-1",
+        "group/toggle-group inline-flex w-fit items-center gap-0.5 rounded-lg border bg-muted p-1",
         className
       )}
       {...props}
@@ -55,7 +55,7 @@ function ToggleGroupItem({
           variant: context.variant || variant,
           size: context.size || size,
         }),
-        "rounded-md px-3 data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-2xs",
+        "rounded-md px-3 data-[state=on]:bg-coral-soft data-[state=on]:text-primary data-[state=on]:ring-1 data-[state=on]:ring-coral-border data-[state=on]:shadow-2xs",
         className
       )}
       {...props}

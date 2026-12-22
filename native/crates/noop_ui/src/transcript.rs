@@ -34,7 +34,7 @@ const COMMAND_TOOL_NAMES: &[&str] = &[
     "exec",
     "local_shell",
 ];
-const READ_TOOL_NAMES: &[&str] = &["read", "read_file", "skill_view", "skills_list", "feishu_doc_read"];
+const READ_TOOL_NAMES: &[&str] = &["read", "read_file", "readfile", "readtoolcall", "skill", "skill_view", "skills_list", "feishu_doc_read"];
 const SEARCH_TOOL_NAMES: &[&str] = &["grep", "glob", "search", "search_files", "session_search"];
 const LIST_TOOL_NAMES: &[&str] = &["list", "ls", "list_dir", "find"];
 const EDIT_TOOL_NAMES: &[&str] = &[
@@ -435,6 +435,55 @@ fn tool_name_lower(tool: &ToolCall) -> String {
     tool.tool.name.trim().to_lowercase()
 }
 
+fn skill_from_path(path: &str) -> Option<String> {
+    let mut parts = path.rsplit(['/', '\\']).filter(|part| !part.is_empty());
+    if !parts.next()?.eq_ignore_ascii_case("SKILL.md") {
+        return None;
+    }
+    let name = parts.next()?;
+    (!matches!(name, "." | "..")).then(|| name.to_string())
+}
+
+fn tool_skill_name(lower: &str, args: &Map<String, Value>) -> Option<String> {
+    match lower {
+        "skill" | "skill_view" => string_arg(args, &["skill", "name", "skillName", "skill_name"])
+            .or_else(|| skill_from_path(&string_arg(args, &["path"])?)),
+        "read" | "read_file" | "readfile" | "readtoolcall" => {
+            skill_from_path(&string_arg(args, &["file_path", "filePath", "path", "file"])?)
+        }
+        _ => None,
+    }
+}
+
+/// Keep completed loads visible even when the turn and its tools are folded.
+pub fn loaded_skills(items: &[&Item]) -> Vec<String> {
+    let mut names = Vec::new();
+    for item in items {
+        if item.status != "completed" || item.error.is_some() {
+            continue;
+        }
+        match &item.body {
+            ItemBody::ToolCall(tool) => {
+                let lower = tool_name_lower(tool);
+                if READ_TOOL_NAMES.contains(&lower.as_str()) && parse_mcp_tool_identity(tool).is_none()
+                    && !is_failed(item) && !tool.output.as_ref().is_some_and(|o| o.error.is_some())
+                {
+                    names.extend(tool_skill_name(&lower, &normalize_record_args(tool.arguments.as_ref())));
+                }
+            }
+            ItemBody::CommandExecution(command) if !is_failed(item) => {
+                for action in &command.actions {
+                    if let CommandAction::Read { name, path } = action {
+                        names.extend(skill_from_path(&path.relative_path).or_else(|| skill_from_path(path.shown())).or_else(|| skill_from_path(name)));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    unique_strings(names)
+}
+
 fn command_execution_kind(actions: &[CommandAction]) -> &'static str {
     let types = unique_strings(actions.iter().map(|a| a.type_name().to_string()));
     if types.is_empty() || types.iter().any(|t| t == "unknown") {
@@ -472,7 +521,8 @@ pub fn parse_mcp_tool_identity(tool: &ToolCall) -> Option<McpIdentity> {
             tool: if rest.is_empty() { raw.to_string() } else { rest.to_string() },
         });
     }
-    if tool.tool_call_kind == "mcp" || namespace.is_some() {
+    // An empty namespace is falsy in TS, so it does not make a call MCP.
+    if tool.tool_call_kind == "mcp" || namespace.as_deref().is_some_and(|ns| !ns.is_empty()) {
         return Some(McpIdentity {
             server: namespace.unwrap_or_else(|| "mcp".into()),
             tool: tool.tool.display_name.clone().unwrap_or_else(|| raw.to_string()),
@@ -1360,7 +1410,7 @@ pub fn describe_activity(item: &Item) -> ActivityLabel {
                 (phase("Using browser", "Used browser", None), Some(first_line(&unwrapped)), "Browser")
             } else if kind == "read" {
                 let names = unique_strings(command.actions.iter().map(|a| match a {
-                    CommandAction::Read { name } => basename_of(Some(name)).unwrap_or_default(),
+                    CommandAction::Read { name, .. } => basename_of(Some(name)).unwrap_or_default(),
                     _ => String::new(),
                 }));
                 let target = if names.is_empty() { first_line(&unwrapped) } else { names.join(", ") };
@@ -1421,7 +1471,7 @@ pub fn describe_activity(item: &Item) -> ActivityLabel {
                         ..Default::default()
                     }
                 }
-                None => describe_semantic_tool_call(tool, &phase),
+                None => describe_semantic_tool_call(tool, &phase, is_interrupted(item)),
             };
             out.exit_code = exit_code;
             out
@@ -1475,7 +1525,7 @@ pub fn describe_activity(item: &Item) -> ActivityLabel {
     out
 }
 
-fn describe_semantic_tool_call(tool: &ToolCall, phase: &dyn Fn(&str, &str, Option<&str>) -> String) -> ActivityLabel {
+fn describe_semantic_tool_call(tool: &ToolCall, phase: &dyn Fn(&str, &str, Option<&str>) -> String, interrupted: bool) -> ActivityLabel {
     let args = normalize_record_args(tool.arguments.as_ref());
     let raw_name = tool.tool.name.trim().to_string();
     let lower = raw_name.to_lowercase();
@@ -1504,9 +1554,12 @@ fn describe_semantic_tool_call(tool: &ToolCall, phase: &dyn Fn(&str, &str, Optio
             "Question",
         );
     }
-    if lower == "skill_view" || lower == "skills_list" {
-        let target = string_arg(&args, &["name", "category", "path"]).or(display).unwrap_or(raw_name);
-        return make(phase("Loading skill", "Loaded skill", Some("Tried to load skill")), Some(target), None, "Skill");
+    if let Some(name) = tool_skill_name(lower, &args) {
+        let verb = if interrupted { "Tried to load skill".into() } else { phase("Loading skill", "Loaded skill", Some("Tried to load skill")) };
+        return make(verb, Some(name), string_arg(&args, &["file_path", "filePath", "path", "file"]), "Skill");
+    }
+    if lower == "skills_list" {
+        return make(phase("Listing skills", "Listed skills", Some("Tried to list skills")), string_arg(&args, &["category"]), None, "Skill");
     }
     if READ_TOOL_NAMES.contains(&lower) {
         let path = string_arg(&args, &["file_path", "filePath", "path", "file"]);
@@ -1878,17 +1931,34 @@ pub fn user_message_images(parts: &[InputPart]) -> Vec<ImageRef> {
 
 /// A userMessage's text as the bubble shows it (`inputText`).
 pub fn input_text(parts: &[InputPart]) -> String {
+    // A skill already typed as `$name` in the text is not repeated.
+    let inline_tokens: HashSet<&str> = parts
+        .iter()
+        .filter_map(|part| match part {
+            InputPart::Text { text } => Some(text.split_whitespace()),
+            _ => None,
+        })
+        .flatten()
+        .collect();
     parts
         .iter()
-        .map(|part| match part {
-            InputPart::Text { text } => text.clone(),
-            InputPart::Image { content } => content.name.clone().unwrap_or_else(|| "[image]".into()),
-            InputPart::Audio { content } => content.name.clone().unwrap_or_else(|| "[audio]".into()),
-            InputPart::File { content } => content.name.clone().unwrap_or_else(|| "[file]".into()),
-            InputPart::Skill { name } => format!("${name}"),
-            InputPart::Mention { label } => format!("@{label}"),
-            InputPart::Context { label } => label.clone().unwrap_or_else(|| "[context]".into()),
-            InputPart::Unknown => "[unknown]".into(),
+        .filter_map(|part| {
+            Some(match part {
+                InputPart::Text { text } => text.clone(),
+                InputPart::Image { content } => content.name.clone().unwrap_or_else(|| "[image]".into()),
+                InputPart::Audio { content } => content.name.clone().unwrap_or_else(|| "[audio]".into()),
+                InputPart::File { content } => content.name.clone().unwrap_or_else(|| "[file]".into()),
+                InputPart::Skill { name } => {
+                    let token = format!("${name}");
+                    if inline_tokens.contains(token.as_str()) {
+                        return None;
+                    }
+                    token
+                }
+                InputPart::Mention { label } => format!("@{label}"),
+                InputPart::Context { label } => label.clone().unwrap_or_else(|| "[context]".into()),
+                InputPart::Unknown => "[unknown]".into(),
+            })
         })
         .collect::<Vec<_>>()
         .join("\n")
@@ -2069,7 +2139,8 @@ pub fn parse_team_message_ids(text: &str) -> Option<Vec<String>> {
     }
     let footer = batch.rfind("\n\nReply to one: noop-orch reply --id <message_id> --body \"...\"\n")?;
     let headers = regex::Regex::new(
-        r"(?m)^\[(\d+)\] From (.+?) · (?:to )?(.+?)(?: · mentions (.+?))? · (\w+) (msg-[\w-]+)(?: · [^\n]*)?\n",
+        // As JavaScript reads it: ASCII `\w` and `\d`, and `^` / `.` treat `\r` as a line end.
+        r"(?mR)^\[([0-9]+)\] From (.+?) · (?:to )?(.+?)(?: · mentions (.+?))? · ([0-9A-Za-z_]+) (msg-[0-9A-Za-z_-]+)(?: · [^\n]*)?\n",
     )
     .unwrap();
     let found: Vec<_> = headers.captures_iter(&batch[..footer]).collect();

@@ -3,19 +3,15 @@
 //! (`AssistantHoverActionBar`), the token usage dialog (`TurnUsageAction.tsx`), the
 //! handoff dialog (`HandoffDialog.tsx`), and fork / close / handoff (`DesktopApp.tsx`).
 
+use crate::theme::TextSize as _;
+use crate::scrollbar::Scrollbars as _;
 use crate::theme::zpx;
-use crate::controls::TsButton as _;
 use std::collections::{HashMap, HashSet};
 
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, };
-use gpui_component::{
-    Selectable as _,
-    Disableable as _, Sizable as _,
-    button::{Button, ButtonVariants as _},
-    input::{Enter, Textarea, TextareaState},
-};
+use gpui_component::input::{Enter, Textarea, TextareaState};
 use noop_client::{
     host::unique_id,
     protocol::{LineageRecord, Party, Team, TokenUsage, Turn},
@@ -26,10 +22,11 @@ use web_time::{Duration, Instant};
 use crate::{
     NoopApp,
     assets::{harness_mark, icon},
+    controls::{Button, TsInput as _},
+    dialog::modal,
     attention::{self, AttentionSummary},
     composer_model::format_model_token_count,
     handoff::{self, ForkGraph},
-    sidebar_view::modal,
     theme::{self, Tokens, hex, hexa},
 };
 
@@ -67,6 +64,8 @@ impl NoopApp {
         self.warnings.clear();
         self.list.reset(0);
         self.chat.reset_for_thread();
+        self.shell.thread_state.clear();
+        self.shell.account_ref = None;
         cx.notify();
     }
 
@@ -179,13 +178,16 @@ impl NoopApp {
             .filter(|t| !t.trim().is_empty())
             .or_else(|| (self.selected.as_deref() == Some(from.as_str()) && !self.selected_title.trim().is_empty()).then(|| self.selected_title.clone()))
             .unwrap_or_else(|| "Current conversation".into());
-        let to_bot = self.sidebar.bot_of_thread(&from).map(|b| b.bot_id.clone()).or_else(|| self.sidebar.bots.first().map(|b| b.bot_id.clone()));
+        // `defaultBotId`: the selected chat's bot, else the first bot.
+        let to_bot = self
+            .selected
+            .as_deref()
+            .and_then(|s| self.sidebar.bot_of_thread(s))
+            .map(|b| b.bot_id.clone())
+            .or_else(|| self.sidebar.bots.first().map(|b| b.bot_id.clone()));
         let prompt = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .rows(4)
-                .placeholder("What should the child agent do next? Leave blank to open the child chat and compose interactively…")
+            TextareaState::new(window, cx).auto_grow(5, 30)
         });
-        prompt.update(cx, |state, cx| state.focus(window, cx));
         self.handoff = Some(HandoffDialog {
             from_thread_id: from,
             from_thread_title: title,
@@ -275,11 +277,14 @@ impl NoopApp {
         let has_thread = self.selected.is_some();
         let busy = self.busy();
         let active = self.is_active();
-        let bot = self.selected_bot.as_deref().and_then(|id| self.sidebar.bot(id)).cloned();
+        // `headerIdentity`: only for a selected chat that belongs to a bot.
+        let bot = self.selected.as_deref().and_then(|id| self.sidebar.bot_of_thread(id)).cloned();
         let title = match self.selected.as_deref().and_then(|id| self.sidebar.chat(id)) {
             Some(chat) => self.sidebar.title_of(chat),
             None => self.selected_title.clone(),
         };
+        // The header's container queries: the status line hides below 48rem, its account text below 56rem.
+        let header_width = self.shell.header_width.get();
         let mut left = div().flex_1().min_w_0().flex().flex_row().gap_2().items_center().overflow_hidden();
         if has_thread {
             left = left
@@ -287,6 +292,7 @@ impl NoopApp {
                 .child(
                     div()
                         .min_w(zpx(64.))
+                        .flex_shrink(10.)
                         .overflow_hidden()
                         .whitespace_nowrap()
                         .text_ellipsis()
@@ -298,6 +304,8 @@ impl NoopApp {
         // `BotChatChip`: opens the bot's profile on the Bots page.
         if let Some(bot) = &bot {
             let bot_id = bot.bot_id.clone();
+            let tooltip: SharedString = format!("Talking to {} — open bot", bot.name).into();
+            let (line, hover_bg) = (hex(t.line), hex(t.bg_hover).opacity(0.6));
             left = left.child(
                 div()
                     .id("conversation-bot-chip")
@@ -317,9 +325,16 @@ impl NoopApp {
                     .bg(hex(t.bg_inset))
                     .text_size(zpx(11.5))
                     .font_weight(gpui::FontWeight::MEDIUM)
+                    .text_color(hex(t.text))
                     .cursor_pointer()
-                    .hover(|s| s.border_color(hex(t.line)).bg(hex(t.bg_hover)))
-                    .child(crate::assets::bot_record_avatar(bot, 18., hex(t.text), hex(t.bg_panel)))
+                    .hover(move |s| s.border_color(line).bg(hover_bg))
+                    .tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(tooltip.clone()).build(window, cx))
+                    .child({
+                        // `running={selectedThread.status.state === 'active'}`, `ring={running}`.
+                        let running = self.shell.thread_state == "active";
+                        let motion = self.avatar_motion(format!("av-chip-{bot_id}"), running, running);
+                        crate::assets::bot_record_avatar_motion(bot, 18., hex(t.text), hex(t.bg_panel), &motion, cx.reduce_motion())
+                    })
                     .child(div().max_w(zpx(12. * 7.)).min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(bot.name.clone()))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.sidebar_ui.page = crate::sidebar_view::Page::Bots;
@@ -329,13 +344,47 @@ impl NoopApp {
                     })),
             );
         }
+        if header_width >= 768. {
+            let account = self.shell.account_ref.clone().filter(|_| has_thread && header_width >= 896.).map(|a| self.account_label(&a));
+            left = left.child(
+                div()
+                    .min_w_0()
+                    .flex_shrink(3.)
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap_1()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_size(zpx(11.))
+                    .text_color(hex(t.muted))
+                    .when(has_thread, |d| d.child("·"))
+                    .child(div().min_w_0().overflow_hidden().text_ellipsis().child(if has_thread { self.thread_status_text() } else { "Multi-agent workspace" }))
+                    .children(account.map(|a| div().min_w_0().overflow_hidden().text_ellipsis().child(format!("({a})")))),
+            );
+        }
         let mut right = div().flex_none().flex().flex_row().gap_1().items_center();
         right = right.children(self.crew_pill(cx));
+        if active {
+            let (danger_soft, danger) = (hexa(t.danger_soft), hex(t.danger));
+            right = right.child(
+                Button::new("desktop-interrupt")
+                    .ghost()
+                    .sm()
+                    .hover(move |s| s.bg(danger_soft).text_color(danger))
+                    .icon(icon("square-fill"))
+                    .icon_size(13.)
+                    .label("Stop")
+                    .disabled(busy)
+                    .on_click(cx.listener(|this, _, _, cx| this.stop(cx))),
+            );
+        }
         if caps.handoff {
             right = right.child(
                 Button::new("header-handoff")
                     .ghost()
-                    .ts_icon_sm()
+                    .icon_sm()
+                    .icon_size(15.)
                     .icon(icon("arrow-right-left"))
                     .tooltip("Hand off to child agent")
                     .disabled(!has_thread || busy)
@@ -346,7 +395,8 @@ impl NoopApp {
             right = right.child(
                 Button::new("header-fork")
                     .ghost()
-                    .ts_icon_sm()
+                    .icon_sm()
+                    .icon_size(16.)
                     .icon(icon("git-fork"))
                     .tooltip("Fork thread (new sibling)")
                     .disabled(!has_thread || busy)
@@ -364,7 +414,8 @@ impl NoopApp {
             right = right.child(
                 Button::new("header-review")
                     .ghost()
-                    .ts_icon_sm()
+                    .icon_sm()
+                    .icon_size(16.)
                     .icon(icon("sliders-horizontal"))
                     .tooltip("Review changes")
                     .disabled(!has_thread || busy)
@@ -375,7 +426,8 @@ impl NoopApp {
             right = right.child(
                 Button::new("header-close")
                     .ghost()
-                    .ts_icon_sm()
+                    .icon_sm()
+                    .icon_size(17.)
                     .icon(icon("close"))
                     .tooltip("Close thread")
                     .disabled(!has_thread || active || busy)
@@ -388,7 +440,7 @@ impl NoopApp {
                 // Icon only, so the TS header keeps its room (title and bot chip).
                 Button::new("switch-to-classic")
                     .ghost()
-                    .ts_icon_sm()
+                    .icon_sm()
                     .icon(icon("external-link"))
                     .tooltip("Switch to classic UI")
                     .on_click(cx.listener(|this, _, _, cx| this.switch_to_classic(cx))),
@@ -396,8 +448,25 @@ impl NoopApp {
         });
         // `headerActions`: "Open right sidebar" while it is closed, last in the row.
         right = right.children(self.open_right_sidebar_button(cx));
+        let measure = {
+            let (cell, entity) = (self.shell.header_width.clone(), cx.entity_id());
+            gpui::canvas(
+                move |bounds, _, cx| {
+                    let width = f32::from(bounds.size.width) / theme::ZOOM;
+                    let band = |w: f32| (w >= 768.) as u8 + (w >= 896.) as u8;
+                    if band(cell.replace(width)) != band(width) {
+                        cx.notify(entity);
+                    }
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .size_full()
+        };
         div()
             .id("conversation-header")
+            .relative()
+            .child(measure)
             .h(zpx(44.))
             .flex_none()
             .on_mouse_down(gpui::MouseButton::Left, crate::sidebar_view::titlebar_mouse_down)
@@ -413,15 +482,16 @@ impl NoopApp {
             .into_any_element()
     }
 
-    /// `conversation-empty-state`: the attention card, centered.
+    /// `conversation-empty-state`: the bot picker (`emptyStateExtra`), then the attention card.
     pub(crate) fn render_empty_state(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let t = theme::active(cx);
         let summary = self.attention_summary();
-        let mut section = div().flex_1().min_h_0().flex().flex_col().items_center().justify_center().px_6().py_10();
+        let mut section = div().w_full().max_w(zpx(640.)).mx_auto().min_h_full().flex().flex_col().items_center().justify_center().px_6().py_10().text_center();
+        section = section.child(self.render_bot_picker(&t, cx));
         if summary.has_content() {
             section = section.child(self.render_attention_card(&summary, &t, cx));
         }
-        section.into_any_element()
+        div().id("conversation-empty-scroll").flex_1().min_h_0().overflow_y_scroll().flex().flex_col().child(section).scrollbars().into_any_element()
     }
 
     fn render_attention_card(&self, summary: &AttentionSummary, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
@@ -437,24 +507,29 @@ impl NoopApp {
             .flex()
             .flex_col()
             .gap_1p5()
-            .rounded(zpx(theme::RADIUS_LG))
+            .rounded(zpx(theme::RADIUS_XL))
             .border_1()
-            .border_color(hex(t.line))
-            .bg(hex(t.bg_raised));
+            .border_color(hex(t.line).opacity(0.8))
+            .bg(hex(t.bg_raised).opacity(0.75))
+            .shadow(theme::shadow_2xs())
+            .text_left();
+        let row_hover = hex(t.text).opacity(0.06);
         if let Some(primary) = sessions.first() {
             card = card.child(
                 div()
                     .id("attention-primary")
+                    .mx(zpx(-8.))
                     .flex()
                     .flex_row()
                     .gap_2()
                     .items_center()
                     .px_2()
                     .py_1()
-                    .rounded(zpx(8.))
+                    .rounded(zpx(theme::RADIUS_LG))
                     .cursor_pointer()
-                    .hover(|s| s.bg(hex(t.bg_hover)))
+                    .hover(move |s| s.bg(row_hover))
                     .text_size(zpx(13.5))
+                    .line_height(gpui::relative(1.375))
                     .child(
                         div()
                             .flex_none()
@@ -463,7 +538,7 @@ impl NoopApp {
                             .child(if primary.waiting { "Waiting" } else { "Working" }),
                     )
                     .child(harness_mark(&primary.agent_id, 14., hex(t.text), hex(t.bg_panel)))
-                    .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(gpui::FontWeight::MEDIUM).child(primary.title.clone()))
+                    .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.text)).child(primary.title.clone()))
                     .child(
                         div()
                             .flex_none()
@@ -478,25 +553,32 @@ impl NoopApp {
         }
         if let (Some(label), true) = (more_label, sessions.len() > 1) {
             let expanded = self.attention_expanded;
+            let text = hex(t.text);
             card = card.child(
-                div()
-                    .id("attention-more")
-                    .flex()
-                    .flex_row()
-                    .gap_1p5()
-                    .items_center()
-                    .px_2()
-                    .py_1()
-                    .rounded(zpx(8.))
-                    .cursor_pointer()
-                    .hover(|s| s.bg(hex(t.bg_hover)))
-                    .text_size(zpx(13.5))
-                    .child(label.clone())
-                    .child(div().text_color(hex(t.muted)).child(icon(if expanded { "chevron-up" } else { "chevron-down" })))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.attention_expanded = !this.attention_expanded;
-                        cx.notify();
-                    })),
+                div().flex().flex_row().child(
+                    div()
+                        .id("attention-more")
+                        .mx(zpx(-8.))
+                        .max_w_full()
+                        .flex()
+                        .flex_row()
+                        .gap_1p5()
+                        .items_center()
+                        .px_2()
+                        .py_1()
+                        .rounded(zpx(theme::RADIUS_LG))
+                        .cursor_pointer()
+                        .text_color(hex(t.text).opacity(0.95))
+                        .hover(move |s| s.bg(row_hover).text_color(text))
+                        .text_size(zpx(13.5))
+                        .line_height(gpui::relative(1.375))
+                        .child(div().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(label.clone()))
+                        .child(icon(if expanded { "chevron-up" } else { "chevron-down" }).size(zpx(14.)).flex_none().text_color(hex(t.muted)))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.attention_expanded = !this.attention_expanded;
+                            cx.notify();
+                        })),
+                ),
             );
             if expanded {
                 let mut list = div().mt_1().ml_1().pl_3().border_l_1().border_color(hex(t.line_soft)).flex().flex_col().gap_0p5();
@@ -504,19 +586,21 @@ impl NoopApp {
                     list = list.child(
                         div()
                             .id(SharedString::from(format!("attention-{}", session.thread_id)))
+                            .mx(zpx(-6.))
                             .flex()
                             .flex_row()
                             .gap_2()
                             .items_center()
                             .px_1p5()
                             .py_1()
-                            .rounded(zpx(theme::RADIUS))
+                            .rounded(zpx(theme::RADIUS_MD))
                             .cursor_pointer()
-                            .hover(|s| s.bg(hex(t.bg_hover)))
+                            .hover(move |s| s.bg(row_hover))
                             .text_size(zpx(12.5))
+                            .line_height(gpui::relative(1.375))
                             .child(harness_mark(&session.agent_id, 14., hex(t.text), hex(t.bg_panel)))
-                            .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(gpui::FontWeight::MEDIUM).child(session.title.clone()))
-                            .child(div().flex_none().text_xs().text_color(hex(t.muted)).child(session.reason))
+                            .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.text)).child(session.title.clone()))
+                            .child(div().flex_none().t_xs().text_color(hex(t.muted)).child(session.reason))
                             .on_click({
                                 let id = session.thread_id.clone();
                                 cx.listener(move |this, _, _, cx| this.open_thread(id.clone(), cx))
@@ -532,17 +616,19 @@ impl NoopApp {
             card = card.child(
                 div()
                     .id("attention-uncommitted")
+                    .mx(zpx(-8.))
                     .flex()
                     .flex_row()
                     .items_baseline()
                     .gap_2()
                     .px_2()
                     .py_1()
-                    .rounded(zpx(8.))
+                    .rounded(zpx(theme::RADIUS_LG))
                     .cursor_pointer()
-                    .hover(|s| s.bg(hex(t.bg_hover)))
+                    .hover(move |s| s.bg(row_hover))
                     .text_size(zpx(13.5))
-                    .child("Continue uncommitted work")
+                    .line_height(gpui::relative(1.375))
+                    .child(div().text_color(hex(t.text)).child("Continue uncommitted work"))
                     .child(div().flex_none().text_color(hex(t.muted)).child(format!("{n} {}", if n == 1 { "file" } else { "files" })))
                     .on_click(cx.listener(|this, _, window, cx| this.focus_composer(window, cx))),
             );
@@ -577,7 +663,8 @@ impl NoopApp {
         let copied = self.copied.as_ref().is_some_and(|(k, at)| *k == key && at.elapsed() < COPIED_FOR);
         Button::new(SharedString::from(format!("copy-{key}")))
             .ghost()
-            .xsmall()
+            .icon_sm()
+            .size(zpx(24.))
             .icon(icon(if copied { "check" } else { "copy" }))
             .tooltip(if copied { "Copied" } else { label })
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -605,21 +692,46 @@ impl NoopApp {
     ) -> AnyElement {
         let caps = self.caps();
         let busy = self.busy();
+        let t = theme::active(cx);
         let group = SharedString::from(format!("msg-{item_id}"));
         let rating = self.feedback_rating(item_id);
         let mut bar = div().flex().flex_row().gap_0p5().items_center().text_color(cx_muted(cx));
         if !actions.latest && rating.is_none() {
-            bar = bar.invisible().group_hover(group, |s| s.visible());
+            // `opacity-0 group-hover:opacity-100 group-focus-within:opacity-100`: the buttons stay
+            // tab stops while transparent; a paint-time check notices focus inside the bar.
+            let focus = self.transcript_ui.bar_focus.borrow_mut().entry(item_id.to_string()).or_insert_with(|| cx.focus_handle()).clone();
+            let focused = self.transcript_ui.bar_focused.borrow().contains(item_id);
+            let (set, key, view) = (self.transcript_ui.bar_focused.clone(), item_id.to_string(), cx.entity_id());
+            let probe = focus.clone();
+            bar = bar
+                .track_focus(&focus)
+                .when(!focused, |d| d.opacity(0.).group_hover(group, |s| s.opacity(1.)))
+                .child(
+                    gpui::canvas(
+                        move |_, window, cx| {
+                            let now = probe.contains_focused(window, cx);
+                            let was = set.borrow().contains(&key);
+                            if now != was {
+                                if now { set.borrow_mut().insert(key.clone()) } else { set.borrow_mut().remove(&key) };
+                                cx.notify(view);
+                            }
+                        },
+                        |_, _, _, _| {},
+                    )
+                    .absolute()
+                    .size_0(),
+                );
         }
         for (target, icon_name, label) in [("up", "thumbs-up", "Helpful"), ("down", "thumbs-down", "Not helpful")] {
             let id = item_id.to_string();
             bar = bar.child(
                 Button::new(SharedString::from(format!("feedback-{target}-{item_id}")))
                     .ghost()
-                    .xsmall()
+                    .icon_sm()
+                    .size(zpx(24.))
                     .icon(icon(icon_name))
                     .tooltip(label)
-                    .selected(rating.as_deref() == Some(target))
+                    .when(rating.as_deref() == Some(target), |b| b.bg(hex(t.bg_hover)).text_color(hex(t.text)))
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_feedback(&id, target, cx))),
             );
         }
@@ -629,7 +741,8 @@ impl NoopApp {
             bar = bar.child(
                 Button::new(SharedString::from(format!("fork-from-{item_id}")))
                     .ghost()
-                    .xsmall()
+                    .icon_sm()
+                    .size(zpx(24.))
                     .icon(icon("git-fork"))
                     .tooltip("Fork from here (new sibling)")
                     .disabled(busy)
@@ -645,7 +758,8 @@ impl NoopApp {
             bar = bar.child(
                 Button::new(SharedString::from(format!("handoff-from-{item_id}")))
                     .ghost()
-                    .xsmall()
+                    .icon_sm()
+                    .size(zpx(24.))
                     .icon(icon("arrow-right-left"))
                     .tooltip("Hand off from here (new child)")
                     .disabled(busy)
@@ -680,11 +794,13 @@ impl NoopApp {
         let id = turn_id.to_string();
         Button::new(SharedString::from(format!("usage-{turn_id}")))
             .ghost()
-            .xsmall()
+            .icon_sm()
+            .size(zpx(24.))
             .icon(icon("chart-no-axes-column"))
             .tooltip("Token usage for this turn")
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.usage_turn = Some(id.clone());
+                this.shell.usage_calls_open = false;
                 cx.notify();
             }))
             .into_any_element()
@@ -707,7 +823,7 @@ impl NoopApp {
             ("Cache write", |u| u.cache_write_input_tokens),
             ("Output", |u| u.output_tokens),
         ];
-        let mut body = div().flex().flex_col().gap_4().text_xs();
+        let mut body = div().flex().flex_col().gap_4().t_xs();
         if summary.is_empty() {
             body = body.child(div().text_color(hex(t.muted)).child("Token usage has not been reported for this turn."));
         } else {
@@ -717,7 +833,7 @@ impl NoopApp {
                     div()
                         .flex_1()
                         .child(div().text_color(hex(t.muted)).child(label))
-                        .child(div().mt_0p5().font_weight(gpui::FontWeight::MEDIUM).child(format_model_token_count(sum(f)))),
+                        .child(div().mt_0p5().font_weight(gpui::FontWeight::MEDIUM).child(token_count(format!("usage-sum-{label}"), sum(f)))),
                 );
             }
             body = body
@@ -727,29 +843,53 @@ impl NoopApp {
                         .flex_row()
                         .gap_1p5()
                         .items_end()
-                        .child(div().text_size(zpx(24.)).font_weight(gpui::FontWeight::SEMIBOLD).child(format_model_token_count(sum(|u| u.total_tokens))))
+                        .child(div().text_size(zpx(24.)).font_weight(gpui::FontWeight::SEMIBOLD).child(token_count("usage-total".into(), sum(|u| u.total_tokens))))
                         .child(div().text_color(hex(t.muted)).child("tokens")),
                 )
                 .child(grid);
         }
         if !calls.is_empty() {
-            let row = |cells: Vec<String>, header: bool| {
-                let mut r = div().flex().flex_row().gap_2().when(header, |d| d.text_color(hex(t.muted)));
+            // Cells: plain text, or a token count with its exact value as the tooltip (`TokenCount`).
+            let row = |cells: Vec<AnyElement>, header: Option<bool>| {
+                let mut r = div().flex().flex_row().gap_2().map(|d| match header {
+                    Some(true) => d.font_weight(gpui::FontWeight::SEMIBOLD),
+                    Some(false) => d.text_color(hex(t.muted)),
+                    None => d,
+                });
                 for (ix, cell) in cells.into_iter().enumerate() {
-                    r = r.child(div().when(ix == 0, |d| d.flex_1()).when(ix > 0, |d| d.w(zpx(64.)).text_right()).child(cell));
+                    r = r.child(div().when(ix == 0, |d| d.flex_1()).when(ix > 0, |d| d.w(zpx(64.)).flex().justify_end()).child(cell));
                 }
                 r
             };
-            let mut table = div().flex().flex_col().gap_1().child(div().font_weight(gpui::FontWeight::MEDIUM).child(format!("Model calls ({})", calls.len())));
-            let mut head = vec!["Call".to_string()];
-            head.extend(columns.iter().map(|(l, _)| l.to_string()));
-            head.push("Total".into());
-            table = table.child(row(head, true));
-            for (i, call) in calls.iter().enumerate() {
-                let mut cells = vec![if call.tools.is_empty() { format!("{}", i + 1) } else { format!("{} · {}", i + 1, call.tools.join(", ")) }];
-                cells.extend(columns.iter().map(|(_, f)| format_model_token_count(f(&call.tokens))));
-                cells.push(format_model_token_count(call.tokens.total_tokens));
-                table = table.child(row(cells, false));
+            let text = |s: String| s.into_any_element();
+            // `<details>`: "Model calls (N)", closed until clicked.
+            let open = self.shell.usage_calls_open;
+            let mut table = div().flex().flex_col().gap_1().child(
+                div()
+                    .id("usage-model-calls")
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap_1()
+                    .cursor_pointer()
+                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .child(icon(if open { "chevron-down" } else { "chevron-right" }).size(zpx(12.)))
+                    .child(format!("Model calls ({})", calls.len()))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.shell.usage_calls_open = !this.shell.usage_calls_open;
+                        cx.notify();
+                    })),
+            );
+            if open {
+                let mut head = vec![text("Call".to_string())];
+                head.extend(columns.iter().map(|(l, _)| text(l.to_string())));
+                head.push(text("Total".into()));
+                table = table.child(div().mt_2().flex().flex_col().gap_1().child(row(head, Some(true))).children(calls.iter().enumerate().map(|(i, call)| {
+                    let mut cells = vec![text(if call.tools.is_empty() { format!("{}", i + 1) } else { format!("{} · {}", i + 1, call.tools.join(", ")) })];
+                    cells.extend(columns.iter().map(|(l, f)| token_count(format!("usage-call-{i}-{l}"), f(&call.tokens))));
+                    cells.push(token_count(format!("usage-call-{i}-total"), call.tokens.total_tokens));
+                    row(cells, None)
+                })));
             }
             body = body.child(table);
             // `ModelCallToolTable`.
@@ -766,17 +906,18 @@ impl NoopApp {
                     None => groups.push((label, 1, call.tokens.total_tokens)),
                 }
             }
-            groups.sort_by(|a, b| b.2.cmp(&a.2).then(a.0.cmp(&b.0)));
+            groups.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| crate::sidebar::locale_compare(&a.0, &b.0)));
             let total: u64 = groups.iter().map(|g| g.2).sum();
             let mut by_tool = div()
                 .flex()
                 .flex_col()
                 .gap_1()
                 .child(div().font_weight(gpui::FontWeight::MEDIUM).child("Model calls by tool"))
-                .child(row(vec!["Tool".into(), "Calls".into(), "Tokens".into(), "Share".into()], true));
+                .child(row(["Tool", "Calls", "Tokens", "Share"].map(|s| text(s.to_string())).into(), Some(false)));
             for (name, count, tokens) in groups {
                 let share = if total > 0 { format!("{}%", (100.0 * tokens as f64 / total as f64).round()) } else { "—".into() };
-                by_tool = by_tool.child(row(vec![name, count.to_string(), format_model_token_count(tokens), share], false));
+                let key = format!("usage-tool-{name}");
+                by_tool = by_tool.child(row(vec![text(name), text(count.to_string()), token_count(key, tokens), text(share)], None));
             }
             body = body.child(by_tool);
         } else {
@@ -786,13 +927,14 @@ impl NoopApp {
                 let turn_tokens = sum(|u| u.total_tokens);
                 let tool_tokens: u64 = rows.iter().map(|r| r.total()).sum();
                 let total = turn_tokens.max(tool_tokens);
-                let row = |cells: Vec<String>, muted: bool| {
+                let row = |cells: Vec<AnyElement>, muted: bool| {
                     let mut r = div().flex().flex_row().gap_2().when(muted, |d| d.text_color(hex(t.muted)));
                     for (ix, cell) in cells.into_iter().enumerate() {
-                        r = r.child(div().when(ix == 0, |d| d.flex_1().min_w_0()).when(ix > 0, |d| d.w(zpx(56.)).text_right()).child(cell));
+                        r = r.child(div().when(ix == 0, |d| d.flex_1().min_w_0()).when(ix > 0, |d| d.w(zpx(56.)).flex().justify_end()).child(cell));
                     }
                     r
                 };
+                let text = |s: String| s.into_any_element();
                 let mut table = div()
                     .flex()
                     .flex_col()
@@ -805,16 +947,16 @@ impl NoopApp {
                             .child(div().font_weight(gpui::FontWeight::MEDIUM).child("Tool calls"))
                             .child(div().text_color(hex(t.muted)).child("· tokens estimated from text size")),
                     )
-                    .child(row(["Tool", "Calls", "Args", "Result", "Carried", "Share"].map(String::from).to_vec(), true));
-                for r in &rows {
+                    .child(row(["Tool", "Calls", "Args", "Result", "Carried", "Share"].map(|s| text(s.to_string())).into(), true));
+                for (i, r) in rows.iter().enumerate() {
                     table = table.child(row(
                         vec![
-                            r.label.clone(),
-                            r.count.to_string(),
-                            format_model_token_count(r.args),
-                            format_model_token_count(r.result),
-                            format_model_token_count(r.carried),
-                            crate::turn_rollup::share_text(r.total(), total),
+                            text(r.label.clone()),
+                            text(r.count.to_string()),
+                            token_count(format!("usage-est-{i}-args"), r.args),
+                            token_count(format!("usage-est-{i}-result"), r.result),
+                            token_count(format!("usage-est-{i}-carried"), r.carried),
+                            text(crate::turn_rollup::share_text(r.total(), total)),
                         ],
                         false,
                     ));
@@ -822,47 +964,68 @@ impl NoopApp {
                 if turn_tokens > tool_tokens {
                     let rest = turn_tokens - tool_tokens;
                     table = table.child(row(
-                        vec!["Everything else".into(), String::new(), String::new(), String::new(), format_model_token_count(rest), crate::turn_rollup::share_text(rest, total)],
+                        vec![text("Everything else".into()), text(String::new()), text(String::new()), text(String::new()), token_count("usage-est-rest".into(), rest), text(crate::turn_rollup::share_text(rest, total))],
                         true,
                     ));
                 }
                 body = body.child(table);
             }
         }
-        Some(modal(
-            &t,
-            zpx(560.),
-            div()
-                .flex()
-                .flex_col()
-                .gap_3()
-                .child(
-                    div()
-                        .flex()
-                        .flex_row()
-                        .items_center()
-                        .child(div().flex_1().text_size(zpx(14.)).font_weight(gpui::FontWeight::SEMIBOLD).child("Token usage for this turn"))
-                        .child(Button::new("usage-close").ghost().xsmall().icon(icon("close")).on_click(cx.listener(|this, _, _, cx| {
-                            this.usage_turn = None;
-                            cx.notify();
-                        }))),
-                )
-                .child(body),
-        ))
+        let close = cx.listener(|this: &mut Self, _: &gpui::MouseDownEvent, _, cx| {
+            this.usage_turn = None;
+            cx.notify();
+        });
+        Some(
+            modal(
+                560.,
+                div()
+                    .flex()
+                    .flex_col()
+                    .min_h_0()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .justify_between()
+                            .gap_3()
+                            .px_5()
+                            .pt_4()
+                            .child(div().t_sm().font_weight(gpui::FontWeight::SEMIBOLD).child("Token usage for this turn"))
+                            .child(Button::new("usage-close").ghost().icon_xs().icon(icon("close")).icon_size(16.).on_click(cx.listener(|this, _, _, cx| {
+                                this.usage_turn = None;
+                                cx.notify();
+                            }))),
+                    )
+                    .child(div().id("usage-body").min_h_0().overflow_y_scroll().px_5().pt_3().pb_5().t_xs().child(body).scrollbars()),
+            )
+            .flush()
+            .max_h(f32::INFINITY, 32.)
+            .backdrop(0.45)
+            .on_close(close)
+            .into_any_element(),
+        )
     }
 
     /// `HandoffDialog`.
-    pub(crate) fn render_handoff(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(crate) fn render_handoff(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let dialog = self.handoff.as_ref()?;
+        let close_focus = crate::dialog::initial_focus("handoff-close", window, cx);
         let t = theme::active(cx);
         let empty = dialog.prompt.read(cx).value().trim().is_empty();
-        // The TS chips wrap with no height limit; here they scroll once the dialog would
-        // outgrow the window (16px margins, ~330px for the rest of the dialog).
-        let chips_max = (window.viewport_size().height - zpx(32. + 330.)).max(zpx(64.));
-        let mut chips = div().id("handoff-bots").max_h(chips_max).overflow_y_scroll().flex().flex_row().flex_wrap().gap_1p5();
+        let mut chips = div().flex().flex_row().flex_wrap().gap_1p5();
+        if self.sidebar.bots.is_empty() {
+            chips = chips.child(
+                Button::new("handoff-new-bot").sm().icon(icon("plus")).label("New bot").on_click(cx.listener(|this, _, window, cx| {
+                    this.handoff = None;
+                    this.open_bot_editor(None, crate::bots_view::CreatedFrom::Sidebar(None), window, cx);
+                })),
+            );
+        }
         for bot in &self.sidebar.bots {
             let chosen = dialog.to_bot.as_deref() == Some(bot.bot_id.as_str());
             let id = bot.bot_id.clone();
+            let (line, text) = (hex(t.line), hex(t.text));
             chips = chips.child(
                 div()
                     .id(SharedString::from(format!("handoff-bot-{}", bot.bot_id)))
@@ -872,13 +1035,15 @@ impl NoopApp {
                     .items_center()
                     .px_2p5()
                     .py_1p5()
-                    .rounded(zpx(theme::RADIUS))
+                    .rounded(zpx(theme::RADIUS_MD))
                     .border_1()
-                    .text_xs()
+                    .t_xs()
                     .font_weight(gpui::FontWeight::MEDIUM)
                     .cursor_pointer()
                     .when(chosen, |d| d.border_color(hex(t.coral)).bg(hexa(t.coral_soft)).text_color(hex(t.text)))
-                    .when(!chosen, |d| d.border_color(hex(t.line_soft)).bg(hex(t.bg_panel)).text_color(hex(t.muted)))
+                    .when(!chosen, |d| {
+                        d.border_color(hex(t.line_soft)).bg(hex(t.bg_inset)).text_color(hex(t.muted)).hover(move |s| s.border_color(line).text_color(text))
+                    })
                     .child(crate::assets::bot_record_avatar(bot, 14., hex(t.text), hex(t.bg_panel)))
                     .child(bot.name.clone())
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -889,34 +1054,34 @@ impl NoopApp {
                     })),
             );
         }
-        let description = format!(
-            "Creates a child node under {}{}",
-            dialog.from_thread_title,
-            if dialog.from_turn_id.is_some() { " inheriting context up to this response." } else { " inheriting the latest conversation context." }
-        );
+        let (lead, title) = ("Creates a child node under ", dialog.from_thread_title.as_str());
+        let tail = if dialog.from_turn_id.is_some() { " inheriting context up to this response." } else { " inheriting the latest conversation context." };
+        let strong = gpui::HighlightStyle { color: Some(hex(t.text)), font_weight: Some(gpui::FontWeight::MEDIUM), ..Default::default() };
+        let description = gpui::StyledText::new(format!("{lead}{title}{tail}")).with_highlights([(lead.len()..lead.len() + title.len(), strong)]);
         let disabled = dialog.submitting || dialog.to_bot.is_none();
         let submit = Button::new("handoff-submit")
-            .primary()
-            .small()
+            .sm()
             .icon(icon(if dialog.submitting { "loader-circle" } else { "arrow-right-left" }))
+            .spinning(dialog.submitting)
             .label(if empty { "Open child chat" } else { "Start handoff" })
             .disabled(disabled)
             .on_click(cx.listener(|this, _, _, cx| this.submit_handoff(cx)));
+        let submitting = dialog.submitting;
+        let label = |text: &'static str| div().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child(text);
         Some(modal(
-            &t,
-            zpx(480.),
+            480.,
             div()
                 .flex()
                 .flex_col()
-                .gap_4()
                 .child(
                     div()
                         .flex()
                         .flex_row()
+                        .items_start()
+                        .justify_between()
                         .gap_3()
                         .child(
                             div()
-                                .flex_1()
                                 .min_w_0()
                                 .child(
                                     div()
@@ -924,58 +1089,97 @@ impl NoopApp {
                                         .flex_row()
                                         .gap_2()
                                         .items_center()
-                                        .text_size(zpx(14.))
+                                        .t_sm()
                                         .font_weight(gpui::FontWeight::SEMIBOLD)
-                                        .child(div().text_color(hex(t.coral)).child(icon("arrow-right-left")))
+                                        .child(icon("arrow-right-left").size(zpx(16.)).text_color(hex(t.coral)))
                                         .child("Hand off to child conversation"),
                                 )
-                                .child(div().mt_1().text_xs().text_color(hex(t.muted)).child(description)),
+                                .child(div().mt_1().t_xs().text_color(hex(t.muted)).child(description)),
                         )
-                        .child(Button::new("handoff-close").ghost().xsmall().icon(icon("close")).disabled(dialog.submitting).on_click(cx.listener(|this, _, _, cx| {
+                        .child(Button::new("handoff-close").ghost().icon_xs().icon(icon("close")).icon_size(16.).track_focus(&close_focus).disabled(dialog.submitting).on_click(cx.listener(|this, _, _, cx| {
                             this.handoff = None;
                             cx.notify();
                         }))),
                 )
                 .child(
                     div()
+                        .mt_4()
                         .flex()
                         .flex_col()
-                        .gap_1p5()
-                        .child(div().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child("Target bot"))
-                        .child(chips),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap_1p5()
-                        .child(div().text_size(zpx(11.)).font_weight(gpui::FontWeight::MEDIUM).text_color(hex(t.muted)).child("Instructions for child agent (optional)"))
+                        .gap(zpx(14.))
+                        .child(div().flex().flex_col().gap_1p5().child(label("Target bot")).child(chips))
                         .child(
                             div()
-                                // Cmd/Ctrl+Enter submits; Enter is a new line.
-                                .capture_action(cx.listener(|this, action: &Enter, _, cx| {
-                                    if action.secondary {
-                                        cx.stop_propagation();
-                                        this.submit_handoff(cx);
-                                    }
-                                }))
-                                .child(Textarea::new(&dialog.prompt).h(zpx(96.)).disabled(dialog.submitting)),
+                                .flex()
+                                .flex_col()
+                                .gap_1p5()
+                                .child(label("Instructions for child agent (optional)"))
+                                .child(
+                                    div()
+                                        // Cmd/Ctrl+Enter submits; Enter is a new line.
+                                        .capture_action(cx.listener(|this, action: &Enter, _, cx| {
+                                            if action.secondary {
+                                                cx.stop_propagation();
+                                                this.submit_handoff(cx);
+                                            }
+                                        }))
+                                        .child(
+                                            div()
+                                                .relative()
+                                                .child(Textarea::new(&dialog.prompt).ts(cx).min_h(zpx(96.)).bg(hex(t.bg_inset)).text_size(zpx(12.)).disabled(dialog.submitting))
+                                                .children(crate::controls::textarea_placeholder(
+                                                    &dialog.prompt,
+                                                    "What should the child agent do next? Leave blank to open the child chat and compose interactively…",
+                                                    12.,
+                                                    16.,
+                                                    cx,
+                                                )),
+                                        ),
+                                ),
                         ),
                 )
                 .child(
                     div()
+                        .mt_4()
                         .flex()
                         .flex_row()
+                        .flex_wrap()
+                        .items_center()
                         .gap_2()
                         .justify_end()
-                        .child(Button::new("handoff-cancel").ghost().small().label("Cancel").disabled(dialog.submitting).on_click(cx.listener(|this, _, _, cx| {
+                        .child(Button::new("handoff-cancel").ghost().sm().label("Cancel").disabled(dialog.submitting).on_click(cx.listener(|this, _, _, cx| {
                             this.handoff = None;
                             cx.notify();
                         })))
                         .child(submit),
                 ),
-        ))
+        )
+        .on_close(cx.listener(move |this, _, _, cx| {
+            if !submitting {
+                this.handoff = None;
+                cx.notify();
+            }
+        }))
+        .into_any_element())
     }
+}
+
+/// `TokenCount`: the compact count, its exact value (`toLocaleString()`) as the tooltip.
+fn token_count(id: String, value: u64) -> AnyElement {
+    let digits = value.to_string();
+    let mut exact = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            exact.push(',');
+        }
+        exact.push(c);
+    }
+    let exact = SharedString::from(exact);
+    div()
+        .id(SharedString::from(id))
+        .child(format_model_token_count(value))
+        .tooltip(move |window, cx| gpui_component::tooltip::Tooltip::new(exact.clone()).build(window, cx))
+        .into_any_element()
 }
 
 fn cx_muted(cx: &Context<NoopApp>) -> gpui::Hsla {

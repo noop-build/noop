@@ -5,17 +5,15 @@
 //! incomplete. Without the bridge, `render_onboarding_handoff` (settings_view.rs) still hands
 //! over to the classic UI.
 
+use crate::theme::TextSize as _;
+use crate::scrollbar::Scrollbars as _;
 use crate::theme::zpx;
-use crate::controls::Switch;
+use crate::controls::{Button, Switch};
 use std::time::Duration;
 
 use gpui::{
     Animation, AnimationExt as _, AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _,
     SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px, relative,
-};
-use gpui_component::{
-    Disableable as _, Sizable as _,
-    button::{Button, ButtonVariants as _},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -24,7 +22,7 @@ use crate::{
     NoopApp,
     accounts_model::LocalAgentSnapshot,
     settings_view::error_text,
-    theme::{self, ThemeId, Tokens, hex, hexa},
+    theme::{self, ThemeId, Tokens, hex},
 };
 
 /// `DesktopAppearanceStatus`, the fields the native UI reads.
@@ -236,7 +234,7 @@ impl NoopApp {
                     Ok(status) => {
                         this.apply_appearance(status, cx);
                         // `workspace.reconnect()`.
-                        this.load_sidebar(cx);
+                        this.reconnect_workspace(cx);
                     }
                     Err(error) => {
                         if let Some(ui) = this.onboarding.as_mut() {
@@ -275,25 +273,25 @@ impl NoopApp {
                 let two = window.viewport_size().width > zpx(720.);
                 let mut grid = div().grid().grid_cols(if two { 2 } else { 1 }).gap_3();
                 for (id, title, description) in THEME_CARDS {
-                    grid = grid.child(theme_card(&t, id, ui.theme == id, title, description).on_click(cx.listener(move |this, _, _, cx| this.onboarding_choose_theme(id, cx))));
+                    grid = grid.child(theme_card(&t, id, ui.theme == id, title, description, window, cx).on_click(cx.listener(move |this, _, _, cx| this.onboarding_choose_theme(id, cx))));
                 }
                 column = column
                     .child(heading("Choose how Noop should look", "Pick a theme now. You can change it later in Settings. Local agent work stays on this computer either way."))
                     .child(grid)
                     .child(
                         div().flex().flex_row().justify_end().gap_2().child(
-                            Button::new("desktop-onboarding-continue").primary().large().label("Continue").on_click(cx.listener(|this, _, _, cx| this.onboarding_continue(cx))),
+                            Button::new("desktop-onboarding-continue").lg().label("Continue").on_click(cx.listener(|this, _, _, cx| this.onboarding_continue(cx))),
                         ),
                     );
             }
             Step::Agents => {
-                let card = || div().rounded(zpx(theme::RADIUS_LG)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised));
+                let card = || div().rounded(zpx(theme::RADIUS_XL)).border_1().border_color(hex(t.line)).bg(hex(t.bg_raised));
                 let detected: Vec<_> = ui.snapshot.as_ref().map(|s| s.agents.iter().filter(|a| a.detected).cloned().collect()).unwrap_or_default();
                 let agents = match &ui.snapshot {
                     Some(_) if detected.is_empty() => card()
                         .id("desktop-onboarding-no-agents")
                         .p_4()
-                        .text_xs()
+                        .t_xs()
                         .text_color(hex(t.muted))
                         .child("No local agent CLIs found. You can add them later in Settings.")
                         .into_any_element(),
@@ -303,7 +301,7 @@ impl NoopApp {
                             let selected = ui.managed_agent_ids.contains(&agent.id);
                             list = list.child(self.render_local_agent_row(&t, agent, ix > 0, Some(selected), cx));
                         }
-                        list.into_any_element()
+                        list.scrollbars().into_any_element()
                     }
                     None => card()
                         .id("desktop-onboarding-scan")
@@ -311,8 +309,8 @@ impl NoopApp {
                         .flex()
                         .flex_col()
                         .gap_2p5()
-                        .child(div().text_xs().font_weight(gpui::FontWeight::SEMIBOLD).child("Scanning local CLIs"))
-                        .child(div().text_xs().text_color(hex(t.muted)).child("PATH, login shell, and common install locations."))
+                        .child(div().t_xs().font_weight(gpui::FontWeight::SEMIBOLD).child("Scanning local CLIs"))
+                        .child(div().t_xs().text_color(hex(t.muted)).child("PATH, login shell, and common install locations."))
                         .child(indeterminate_bar(&t))
                         .into_any_element(),
                 };
@@ -331,18 +329,16 @@ impl NoopApp {
                             .flex()
                             .flex_col()
                             .gap_1()
-                            .child(div().text_xs().font_weight(gpui::FontWeight::SEMIBOLD).child("Memory"))
-                            .child(div().text_xs().line_height(relative(1.625)).text_color(hex(t.muted)).child(AI_MEMORY_NOTICE)),
+                            .child(div().t_xs().font_weight(gpui::FontWeight::SEMIBOLD).child("Memory"))
+                            .child(div().t_xs().line_height(relative(1.625)).text_color(hex(t.muted)).child(AI_MEMORY_NOTICE)),
                     )
                     .child(
                         Switch::new("desktop-onboarding-memory-switch")
                             .checked(ui.memory_enabled)
-                            .small()
-                            .tooltip("Turn on memory")
                             .on_click(cx.listener(|this, _: &bool, _, cx| this.onboarding_toggle_memory(cx))),
                     );
                 let error = ui.error.clone().map(|error| {
-                    div().px_4().py_3().rounded(zpx(8.)).border_1().border_color(hex(t.danger).opacity(0.5)).bg(hexa(t.danger_soft)).text_size(zpx(13.)).text_color(hex(t.danger)).child(error)
+                    crate::controls::alert(true, None, error, cx)
                 });
                 let (busy, ready) = (ui.busy, ui.snapshot.is_some());
                 column = column
@@ -356,11 +352,10 @@ impl NoopApp {
                             .flex_row()
                             .justify_end()
                             .gap_2()
-                            .child(Button::new("desktop-onboarding-back").outline().large().label("Back").on_click(cx.listener(|this, _, _, cx| this.onboarding_back(cx))))
+                            .child(Button::new("desktop-onboarding-back").outline().lg().label("Back").on_click(cx.listener(|this, _, _, cx| this.onboarding_back(cx))))
                             .child(
                                 Button::new("desktop-onboarding-finish")
-                                    .primary()
-                                    .large()
+                                    .lg()
                                     .label(if busy { "Saving…" } else { "Continue to Noop" })
                                     .disabled(busy || !ready)
                                     .on_click(cx.listener(|this, _, _, cx| this.onboarding_finish(cx))),
@@ -377,6 +372,7 @@ impl NoopApp {
             .px_6()
             .py_8()
             .child(div().min_h_full().flex().items_center().justify_center().child(column))
+            .scrollbars()
             .into_any_element()
     }
 }
@@ -392,9 +388,9 @@ fn noop_mark(t: &Tokens) -> AnyElement {
         .flex()
         .flex_row()
         .items_center()
-        .gap_2p5()
+        .gap_2()
         .child(mark)
-        .child(div().text_size(zpx(14.)).font_weight(gpui::FontWeight::SEMIBOLD).text_color(hex(t.text)).child("Noop"))
+        .child(div().t_sm().font_weight(gpui::FontWeight::SEMIBOLD).text_color(hex(t.text)).child("Noop"))
         .into_any_element()
 }
 
@@ -406,30 +402,39 @@ fn noop_mark_image() -> std::sync::Arc<gpui::Image> {
 }
 
 /// `ThemeCard`: the preview (chrome bar with two pills, a 20px rail) and its title and description.
-fn theme_card(t: &Tokens, id: ThemeId, selected: bool, title: &'static str, description: &'static str) -> gpui::Stateful<gpui::Div> {
+fn theme_card(t: &Tokens, id: ThemeId, selected: bool, title: &'static str, description: &'static str, window: &mut Window, cx: &mut gpui::App) -> gpui::Stateful<gpui::Div> {
+    let card_id = SharedString::from(format!("desktop-onboarding-theme-{}", id.as_str()));
+    // A `<button>`: focusable by Tab, Enter or Space clicks it, `focus-visible:ring-2 ring-ring/50`.
+    let focus = window.use_keyed_state(card_id.clone(), cx, |_, cx| cx.focus_handle()).read(cx).clone();
+    let coral = hex(t.coral);
+    let selected_ring = gpui::BoxShadow { color: coral, offset: gpui::point(px(0.), px(0.)), blur_radius: px(0.), spread_radius: px(1.), inset: false };
+    let focus_ring = gpui::BoxShadow { color: coral.opacity(0.5), offset: gpui::point(px(0.), px(0.)), blur_radius: px(0.), spread_radius: zpx(2.), inset: false };
     let (canvas, chrome, body, line, ink) = preview_colors(id);
     let pill = || div().h(zpx(4.)).w(zpx(28.)).rounded_full().bg(hex(ink).opacity(0.3));
     let preview = div()
         .h(zpx(92.))
         .overflow_hidden()
-        .rounded(zpx(8.))
+        .rounded(zpx(theme::RADIUS_LG))
         .border_1()
         .border_color(hex(t.line_soft))
         .bg(hex(canvas))
         .child(div().h(zpx(20.)).flex().flex_row().items_center().gap_1().px_2().border_b_1().border_color(hex(line)).bg(hex(chrome)).child(pill()).child(pill()))
         .child(div().h(zpx(70.)).flex().flex_row().bg(hex(body)).child(div().w(zpx(20.)).h_full().border_r_1().border_color(hex(line)).bg(hex(chrome))));
     div()
-        .id(SharedString::from(format!("desktop-onboarding-theme-{}", id.as_str())))
+        .id(card_id)
+        .track_focus(&focus)
+        .tab_index(0)
         .min_h(zpx(44.))
         .p_3()
         .flex()
         .flex_col()
         .gap_3()
         .cursor_pointer()
-        .rounded(zpx(theme::RADIUS_LG))
+        .rounded(zpx(theme::RADIUS_XL))
         .border_1()
         .border_color(hex(if selected { t.coral } else { t.line }))
-        .when(selected, |d| d.shadow(vec![gpui::BoxShadow { color: hex(t.coral), offset: gpui::point(px(0.), px(0.)), blur_radius: px(0.), spread_radius: px(1.), inset: false }]))
+        .when(selected, |d| d.shadow(vec![selected_ring.clone()]))
+        .focus_visible(move |s| s.shadow(if selected { vec![selected_ring.clone(), focus_ring.clone()] } else { vec![focus_ring.clone()] }))
         .bg(hex(t.bg_raised))
         .hover(|s| s.bg(hex(t.bg_hover)))
         .child(preview)
@@ -456,7 +461,7 @@ fn indeterminate_bar(t: &Tokens) -> AnyElement {
         .child(
             div().absolute().top_0().h_full().w(relative(0.4)).rounded_full().bg(coral).with_animation(
                 "desktop-onboarding-indeterminate",
-                Animation::new(Duration::from_millis(1100)).repeat(),
+                Animation::new(Duration::from_millis(1100)).repeat().with_easing(gpui::ease_in_out),
                 |el, delta| el.left(relative(0.4 * (-1.2 + 4.0 * delta))),
             ),
         )

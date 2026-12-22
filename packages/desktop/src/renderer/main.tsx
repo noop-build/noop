@@ -1,5 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { BrowserDock } from './components/BrowserDock'
 import { DesktopApp } from './components/DesktopApp'
 import { DesktopUpdateNotice } from './components/DesktopUpdateNotice'
 import { FullDiskAccessTip } from './components/FullDiskAccessTip'
@@ -12,7 +13,12 @@ if (!rootElement) {
 }
 
 createRoot(rootElement).render(
-  <StrictMode>
+  // SPIKE: the native UI's Browser tab window renders only the browser.
+  new URLSearchParams(location.search).get('view') === 'browser-dock' ? (
+    <StrictMode>
+      <BrowserDock />
+    </StrictMode>
+  ) : <StrictMode>
     <DesktopApp />
     <div className="fixed right-4 bottom-11 z-50 flex flex-col items-end gap-2">
       <FullDiskAccessTip />

@@ -10,6 +10,7 @@
 //                            real profile). Without it the appearance lives in memory, onboarded.
 //   FIXTURE_LOGIN=signedOut|signedIn  turns `loginEnabled` on with that starting auth state.
 //   FIXTURE_CODEX_EXTRA=1    adds two more connected Codex accounts (one at its limit).
+//   FIXTURE_LINK=connected   starts Link's wallet connected (`connecting` shows a made-up phrase).
 //
 // Every request is appended to REQUEST_LOG_PATH as one JSON line, with key, token and code
 // arguments replaced by "[redacted]". The process exits when its stdin closes.
@@ -176,6 +177,7 @@ const state = {
       { deviceId: 'dev-2', name: 'Example Tablet', lastSeenAt: null },
     ],
   },
+  link: { state: process.env.FIXTURE_LINK ?? 'disconnected' },
   // Vault: the renderer's view only (no passwords, keys, card numbers or env values).
   vault: [
     { id: 'v-login', kind: 'login', label: 'Example work login', hint: 'Use for the example dashboard', origin: 'https://login.example.test', username: 'dev@example.test',
@@ -401,6 +403,10 @@ const vaultHandlers = {
   },
   // Main copies the value to the clipboard; the fixture copies nothing.
   'desktop:vault-copy-env': () => true,
+  'desktop:link-wallet-status': () => state.link,
+  'desktop:link-wallet-connect': () => (state.link = { state: 'connecting', phrase: 'example quiet harbor' }),
+  'desktop:link-wallet-cancel': () => { state.link = { state: 'disconnected' } },
+  'desktop:link-wallet-disconnect': () => (state.link = { state: 'disconnected' }),
 }
 
 const agent = (id) => state.localAgents.agents.find((a) => a.id === id)

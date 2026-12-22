@@ -277,6 +277,8 @@ export function useDesktopPlatformState() {
       setAppearance(status)
     },
     selectTheme: async (theme: DesktopThemeId) => {
+      applyRendererTheme(theme)
+      setAppearance((prev) => ({ ...prev, theme }))
       const status = await window.noopDesktop.appearance.setTheme(theme)
       applyRendererTheme(status.theme)
       setAppearance(status)

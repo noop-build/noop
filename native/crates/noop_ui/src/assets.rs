@@ -35,7 +35,17 @@ const ICONS: &[(&str, &[u8])] = lucide![
     "panel-right-open", "panel-right-close", "maximize-2", "columns-2", "globe", "circle-help", "list-filter",
     "keyboard", "school", "book-open", "github", "kanban", "terminal", "server", "info", "rotate-cw",
     "fingerprint", "credit-card", "lock-keyhole", "chevron-left", "link-2", "compass", "chevrons-up",
-    "chevrons-down", "log-out", "hand", "file-pen-line", "shield-alert", "list-end", "save",
+    "chevrons-down", "log-out", "hand", "file-pen-line", "shield-alert", "list-end", "save", "clipboard", "send",
+    // `square-fill`: Lucide `square` with `fill-current`, as TS draws the stop-dictation icon.
+    "mic", "square-fill",
+    "square-terminal", "file-plus-2", "file-minus-2", "file-pen", "list-checks", "message-square-more", "wrench",
+    "triangle-alert", "download",
+    // `skill`: the composer's `SkillIcon` (UnifiedChatComposer.tsx), not a Lucide icon.
+    "pencil-ruler", "target", "circle-alert", "shield-question", "trash-2", "skill",
+    // `bookmark-fill`: Lucide `bookmark` with `fill-current`, a bookmarked turn.
+    "bookmark", "bookmark-fill",
+    // `link-mark`: the arrow of Link's mark (`LinkMark` in vault/model.tsx), drawn on its green tile.
+    "arrow-up-right", "link-mark",
 ];
 
 macro_rules! package_marks {
@@ -104,6 +114,9 @@ impl AssetSource for AppAssets {
         if let Some(id) = path.strip_prefix("avatar-marks/").and_then(|p| p.strip_suffix(".svg")) {
             return Ok(AVATAR_MARKS.iter().find(|(n, _)| *n == id).map(|(_, b)| Cow::Borrowed(*b)));
         }
+        if let Some(stroke) = path.strip_prefix("avatar-ring/").and_then(|p| p.strip_suffix(".svg")).and_then(|w| w.parse::<f32>().ok()) {
+            return Ok(Some(Cow::Owned(avatar_ring_svg(stroke).into_bytes())));
+        }
         Ok(None)
     }
 
@@ -171,18 +184,118 @@ pub fn harness_mark(harness: &str, size: f32, fg: gpui::Hsla, tile: gpui::Hsla) 
 /// (`avatarMarkup`: a 92/100 tile with radius 30/100). A harness without a logo driver shows
 /// `LocalAgentIcon`. `palette` is the resolved palette id (`resolveBotAvatar`).
 pub fn bot_avatar(harness: &str, palette: &str, size: f32, fg: gpui::Hsla, tile: gpui::Hsla) -> AnyElement {
+    bot_avatar_motion(harness, palette, size, fg, tile, &AvatarMotion::default(), true)
+}
+
+/// How an avatar moves (`BotAvatar` `running` / `ring` and its host row's hover reaction).
+/// `hover` counts the pointer entries of the avatar's host (`data-av-host`); each new count plays
+/// the reaction once.
+#[derive(Clone, Default)]
+pub struct AvatarMotion {
+    pub key: SharedString,
+    pub running: bool,
+    pub ring: bool,
+    pub hover: u32,
+}
+
+/// The ring's stand-in: GPUI draws no conic gradient, so a 160° arc in the palette's first stop
+/// (fading in over its first half, as `transparent 55% → hi 80%`) turns once every 1.6 s.
+fn avatar_ring_svg(stroke: f32) -> String {
+    let r = 50. - stroke / 2.;
+    let at = |deg: f32| {
+        let a = deg.to_radians();
+        (50. + r * a.sin(), 50. - r * a.cos())
+    };
+    let mut out = String::from(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" stroke="currentColor">"#);
+    for (from, to, opacity) in [(200., 240., 0.2), (240., 280., 0.55), (280., 360., 1.)] {
+        let ((x1, y1), (x2, y2)) = (at(from), at(to));
+        out.push_str(&format!(r#"<path d="M{x1:.2} {y1:.2}A{r:.2} {r:.2} 0 0 1 {x2:.2} {y2:.2}" stroke-width="{stroke:.2}" stroke-opacity="{opacity}"/>"#));
+    }
+    out.push_str("</svg>");
+    out
+}
+
+/// A damped spring's progress at `u` of its settle time (`runtime.ts` `spring`).
+fn spring(stiffness: f32, damping: f32, u: f32) -> f32 {
+    let w0 = stiffness.sqrt();
+    let z = damping / (2. * w0);
+    let wd = w0 * (1. - z * z).sqrt();
+    let t = u.clamp(0., 1.) * (3f32).min(-(0.002f32).ln() / (z * w0));
+    1. - (-z * w0 * t).exp() * ((wd * t).cos() + (z * w0 / wd) * (wd * t).sin())
+}
+
+/// The hover reaction's mark scale at `d` of its 1 s: out to 1.09 by 22% (`EOUT`), then back to 1
+/// on the `SPR` spring (the Codex driver's `cx-puff`).
+fn hover_scale(d: f32) -> f32 {
+    if d < 0.22 {
+        1. + 0.09 * crate::product_tour::cubic_bezier(0.2, 0.7, 0.25, 1., d / 0.22)
+    } else {
+        1.09 - 0.09 * spring(170., 13., (d - 0.22) / 0.78)
+    }
+}
+
+/// The running loop's mark scale at `d` of its 1.1 s: 1 → 1.07 → 1 (`EIO`), as the Codex
+/// driver's lobes breathe.
+fn running_scale(d: f32) -> f32 {
+    let half = if d < 0.5 { d * 2. } else { 2. - d * 2. };
+    1. + 0.07 * crate::product_tour::cubic_bezier(0.45, 0., 0.25, 1., half)
+}
+
+/// `BotAvatar` with motion: the hover reaction while idle, a running loop and the ring while
+/// running. Reduced motion keeps the mark still and the ring static, as the TS stylesheet does.
+pub fn bot_avatar_motion(harness: &str, palette: &str, size: f32, fg: gpui::Hsla, tile: gpui::Hsla, motion: &AvatarMotion, reduce: bool) -> AnyElement {
     if !AVATAR_MARKS.iter().any(|(n, _)| *n == harness) {
         return harness_mark(harness, size, fg, tile);
     }
-    let ink = crate::theme::hex(u32::from_str_radix(crate::bots_model::palette_stops(palette)[1].trim_start_matches('#'), 16).unwrap_or(0));
+    let stops = crate::bots_model::palette_stops(palette);
+    let color = |s: &str| crate::theme::hex(u32::from_str_radix(s.trim_start_matches('#'), 16).unwrap_or(0));
+    let (hi, ink) = (color(stops[0]), color(stops[1]));
     let inset = size * 0.04;
+    let mark = svg().path(format!("avatar-marks/{harness}.svg")).absolute().top_0().left_0().size(zpx(size)).text_color(gpui::white());
+    let mark = if reduce || motion.key.is_empty() {
+        mark.into_any_element()
+    } else if motion.running {
+        mark.with_animation(ElementId::Name(format!("{}-run", motion.key).into()), Animation::new(std::time::Duration::from_millis(1100)).repeat(), |m, d| {
+            let k = running_scale(d);
+            m.with_transformation(Transformation::scale(gpui::size(k, k)))
+        })
+        .into_any_element()
+    } else if motion.hover > 0 {
+        mark.with_animation(ElementId::Name(format!("{}-hover-{}", motion.key, motion.hover).into()), Animation::new(std::time::Duration::from_millis(1000)), |m, d| {
+            let k = hover_scale(d);
+            m.with_transformation(Transformation::scale(gpui::size(k, k)))
+        })
+        .into_any_element()
+    } else {
+        mark.into_any_element()
+    };
+    // `.av-ring`: `inset: calc(var(--s) * 0.04 - 4px)`, 2px wide.
+    let ring = motion.ring.then(|| {
+        let side = size * 0.92 + 8.;
+        let ring = svg().path(format!("avatar-ring/{:.2}.svg", 200. / side)).size_full().text_color(hi);
+        let ring = if reduce {
+            ring.into_any_element()
+        } else {
+            ring.with_animation(ElementId::Name(format!("{}-ring", motion.key).into()), Animation::new(std::time::Duration::from_millis(1600)).repeat(), |r, d| {
+                r.with_transformation(Transformation::rotate(percentage(d)))
+            })
+            .into_any_element()
+        };
+        div().absolute().top(zpx(inset - 4.)).left(zpx(inset - 4.)).size(zpx(side)).child(ring)
+    });
     div()
         .size(zpx(size))
         .flex_none()
         .relative()
         .child(div().absolute().top(zpx(inset)).left(zpx(inset)).size(zpx(size - 2. * inset)).rounded(zpx(size * 0.3)).bg(ink))
-        .child(svg().path(format!("avatar-marks/{harness}.svg")).absolute().top_0().left_0().size(zpx(size)).text_color(gpui::white()))
+        .child(mark)
+        .children(ring)
         .into_any_element()
+}
+
+/// `bot_avatar_motion` for a bot record.
+pub fn bot_record_avatar_motion(bot: &noop_client::protocol::Bot, size: f32, fg: gpui::Hsla, tile: gpui::Hsla, motion: &AvatarMotion, reduce: bool) -> AnyElement {
+    bot_avatar_motion(bot.harness.as_deref().unwrap_or(""), &crate::bots_model::resolve_bot_palette(bot), size, fg, tile, motion, reduce)
 }
 
 /// `BotAvatar` for a bot record: its palette and its harness.
@@ -192,10 +305,15 @@ pub fn bot_record_avatar(bot: &noop_client::protocol::Bot, size: f32, fg: gpui::
 
 /// `PartyAvatar`: the party's bot when it is known, else its bot id's palette and its agent.
 pub fn party_avatar(bot: Option<&noop_client::protocol::Bot>, bot_id: &str, agent_id: &str, size: f32, fg: gpui::Hsla, tile: gpui::Hsla) -> AnyElement {
+    party_avatar_motion(bot, bot_id, agent_id, size, fg, tile, &AvatarMotion::default(), true)
+}
+
+/// `party_avatar` with motion (`PartyAvatar running`).
+pub fn party_avatar_motion(bot: Option<&noop_client::protocol::Bot>, bot_id: &str, agent_id: &str, size: f32, fg: gpui::Hsla, tile: gpui::Hsla, motion: &AvatarMotion, reduce: bool) -> AnyElement {
     match bot {
-        Some(bot) if bot.harness.is_some() => bot_record_avatar(bot, size, fg, tile),
-        Some(bot) => bot_avatar(agent_id, &crate::bots_model::resolve_bot_palette(bot), size, fg, tile),
-        None => bot_avatar(agent_id, crate::bots_model::palette_for_bot_id(bot_id), size, fg, tile),
+        Some(bot) if bot.harness.is_some() => bot_record_avatar_motion(bot, size, fg, tile, motion, reduce),
+        Some(bot) => bot_avatar_motion(agent_id, &crate::bots_model::resolve_bot_palette(bot), size, fg, tile, motion, reduce),
+        None => bot_avatar_motion(agent_id, crate::bots_model::palette_for_bot_id(bot_id), size, fg, tile, motion, reduce),
     }
 }
 

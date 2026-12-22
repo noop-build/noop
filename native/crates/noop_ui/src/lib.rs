@@ -12,10 +12,13 @@ pub mod attention;
 pub mod chat;
 pub mod bots_model;
 pub mod bots_view;
+mod browser_dock;
 pub mod canvas_model;
 pub mod composer_model;
+pub mod composer_view;
 pub mod connectors_model;
 pub mod controls;
+pub mod dialog;
 pub mod connectors_view;
 #[cfg(feature = "snapshot")]
 pub mod bridge_script;
@@ -28,6 +31,7 @@ pub mod handoff;
 #[cfg(target_family = "wasm")]
 pub mod js_host;
 pub mod local_time;
+pub mod locale_format;
 pub mod memory_model;
 pub mod memory_view;
 pub mod net;
@@ -42,16 +46,22 @@ pub mod sidebar_resize;
 pub mod review_view;
 pub mod right_sidebar_view;
 pub mod schedules_view;
+pub mod scrollbar;
 pub mod settings_view;
+pub mod shell_view;
 pub mod sidebar_view;
 pub mod theme;
 pub mod transcript;
 mod transcript_view;
+mod code_view;
+mod vault_card_view;
+mod team_command;
+mod turn_rail;
 pub mod turn_rollup;
 pub mod workspace_view;
 
+use crate::theme::TextSize as _;
 use std::{
-    borrow::Cow,
     cell::Cell,
     collections::{BTreeMap, HashMap, HashSet},
     rc::Rc,
@@ -61,7 +71,7 @@ use std::{
 use gpui::{
     App, AppContext as _, Bounds, Context, Entity, FollowMode, InteractiveElement as _, IntoElement,
     ListAlignment, ListState, ParentElement as _, Pixels, Render, SharedString, Styled as _, Subscription, Task,
-    Window, div, list, px,
+    Window, div, list, prelude::FluentBuilder as _, px,
 };
 use gpui_component::{
     input::{InputEvent, TextareaState},
@@ -78,21 +88,47 @@ use sidebar::Sidebar;
 use web_time::Instant;
 
 pub const APP_TITLE: &str = "Noop (native, experimental)";
-pub const UI_FONT: &str = "IBM Plex Sans";
+/// Desktop's `productName`, the macOS app menu's title.
+pub const APP_NAME: &str = "Noop";
+/// TS `--font-mono`: no font is bundled, so on macOS it resolves to `ui-monospace`, SF Mono.
+#[cfg(target_os = "macos")]
+pub const MONO_FONT: &str = ".AppleSystemUIFontMonospaced";
+/// Elsewhere (the browser has no system fonts here) the bundled Lilex stands in.
+#[cfg(not(target_os = "macos"))]
 pub const MONO_FONT: &str = "Lilex";
 
+static UI_FONT: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
 
-/// App-wide setup on every target: bundled fonts (the browser has none), gpui-component, theme fonts.
+/// TS `--font-sans` (`Inter, Geist, ui-sans-serif, system-ui, …`): Inter or Geist when
+/// installed, else the system UI font. Bundled IBM Plex Sans off macOS.
+pub fn ui_font() -> &'static str {
+    UI_FONT.get().copied().unwrap_or(if cfg!(target_os = "macos") { ".SystemUIFont" } else { "IBM Plex Sans" })
+}
+
+/// App-wide setup on every target: fonts, gpui-component, theme fonts.
 pub fn init(cx: &mut App) {
-    let fonts: Vec<Cow<'static, [u8]>> = vec![
-        Cow::Borrowed(include_bytes!("../assets/fonts/IBMPlexSans-Regular.ttf")),
-        Cow::Borrowed(include_bytes!("../assets/fonts/IBMPlexSans-Italic.ttf")),
-        Cow::Borrowed(include_bytes!("../assets/fonts/IBMPlexSans-SemiBold.ttf")),
-        Cow::Borrowed(include_bytes!("../assets/fonts/IBMPlexSans-SemiBoldItalic.ttf")),
-        Cow::Borrowed(include_bytes!("../assets/fonts/Lilex-Regular.ttf")),
-    ];
-    cx.text_system().add_fonts(fonts).expect("loading bundled fonts");
+    #[cfg(target_os = "macos")]
+    {
+        let names = cx.text_system().all_font_names();
+        let font = ["Inter", "Geist"].into_iter().find(|f| names.iter().any(|n| n == f)).unwrap_or(".SystemUIFont");
+        let _ = UI_FONT.set(font);
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let fonts: Vec<std::borrow::Cow<'static, [u8]>> = vec![
+            std::borrow::Cow::Borrowed(include_bytes!("../assets/fonts/IBMPlexSans-Regular.ttf")),
+            std::borrow::Cow::Borrowed(include_bytes!("../assets/fonts/IBMPlexSans-Italic.ttf")),
+            std::borrow::Cow::Borrowed(include_bytes!("../assets/fonts/IBMPlexSans-SemiBold.ttf")),
+            std::borrow::Cow::Borrowed(include_bytes!("../assets/fonts/IBMPlexSans-SemiBoldItalic.ttf")),
+            std::borrow::Cow::Borrowed(include_bytes!("../assets/fonts/Lilex-Regular.ttf")),
+        ];
+        cx.text_system().add_fonts(fonts).expect("loading bundled fonts");
+    }
     gpui_component::init(cx);
+    cx.bind_keys([
+        gpui::KeyBinding::new("tab", product_tour::TourTab, Some(product_tour::KEY_CONTEXT)),
+        gpui::KeyBinding::new("shift-tab", product_tour::TourTabPrev, Some(product_tour::KEY_CONTEXT)),
+    ]);
     #[cfg(not(target_family = "wasm"))]
     net::install_http_client(cx);
     // `light` until the host says otherwise (TS `DEFAULT_DESKTOP_THEME`).
@@ -135,9 +171,14 @@ struct MarkdownView {
     _observe: Subscription,
 }
 
-/// Which transcript disclosures the user opened or closed; absent keys use the TS defaults.
+/// Transcript layout and disclosure state; absent keys use the TS defaults.
 #[derive(Default)]
 pub struct TranscriptUi {
+    narrow: bool,
+    /// Each hidden action bar's focus handle, and the bars that held focus last frame
+    /// (`group-focus-within:opacity-100`).
+    pub bar_focus: std::cell::RefCell<HashMap<String, gpui::FocusHandle>>,
+    pub bar_focused: Rc<std::cell::RefCell<HashSet<String>>>,
     /// Settled turns unfolded past "Worked for ...".
     pub expanded_turns: HashSet<String>,
     /// Activity groups, by their first item's id.
@@ -174,6 +215,8 @@ pub struct NoopApp {
     pub selected: Option<String>,
     /// The chat the classic UI had selected (`--thread`), opened first at start while it exists.
     pub launch_thread: Option<String>,
+    /// The group the classic UI had open (`--group`), opened once the sidebar has loaded.
+    pub launch_group: Option<String>,
     selected_title: String,
     /// The selected thread's event stream; dropping it stops the watch.
     watch: Option<ThreadWatch>,
@@ -187,6 +230,8 @@ pub struct NoopApp {
     /// Images decoded from `data:` URLs, by URL.
     images: HashMap<String, Arc<gpui::Image>>,
     pub transcript_ui: TranscriptUi,
+    /// The turn rail beside the transcript (`turn_rail.rs`).
+    turn_rail: turn_rail::TurnRailUi,
     /// The selected thread's approvals, as last changed.
     pub approvals: Vec<Approval>,
     /// The selected thread's user input requests, and its last 20 warnings.
@@ -233,13 +278,21 @@ pub struct NoopApp {
     pub onboarding: Option<onboarding_view::OnboardingUi>,
     /// The product tour (`ProductTour.tsx`).
     pub tour: product_tour::TourUi,
+    /// Pointer entries per avatar host (`data-av-host`), for the avatar's hover reaction.
+    pub avatar_hovers: HashMap<String, (u32, web_time::Instant)>,
     /// Desktop's active project and its uncommitted file count (bridge only).
     pub desktop_project: project_view::DesktopProject,
     /// The turn whose token usage dialog is open.
     pub usage_turn: Option<String>,
     /// The last "Copy" click (key, when), for its "Copied" state.
     copied: Option<(String, Instant)>,
+    /// The external link a transcript Markdown link asks to open (Streamdown link safety).
+    link_prompt: Option<String>,
+    /// The transcript's Save to Vault cards (`useVaultCards`).
+    vault_cards: vault_card_view::VaultCardsUi,
     pub attention_expanded: bool,
+    /// The workspace phase, the bottom-right notices and the header status (`shell_view.rs`).
+    pub shell: shell_view::ShellUi,
     /// The turn being rendered's action bar target (set by `render_turn`).
     response_actions: Option<workspace_view::ResponseActions>,
     focus: gpui::FocusHandle,
@@ -262,6 +315,10 @@ impl NoopApp {
                 if this.chat.slash_dismissed_for.as_deref() != Some(this.composer_text(cx).as_str()) {
                     this.chat.slash_dismissed_for = None;
                 }
+                if this.chat.skills.is_empty() && this.composer_text(cx).contains('$') {
+                    this.load_skills(cx);
+                }
+                this.sync_skill_tokens(cx);
                 cx.notify();
             }
         });
@@ -281,6 +338,7 @@ impl NoopApp {
             selected_bot: None,
             selected: None,
             launch_thread: None,
+            launch_group: None,
             selected_title: String::new(),
             watch: None,
             _watch_task: None,
@@ -290,6 +348,7 @@ impl NoopApp {
             markdown: HashMap::new(),
             images: HashMap::new(),
             transcript_ui: TranscriptUi::default(),
+            turn_rail: Default::default(),
             approvals: Vec::new(),
             user_inputs: Vec::new(),
             warnings: Vec::new(),
@@ -299,7 +358,7 @@ impl NoopApp {
             last_usage: None,
             list,
             composer,
-            status: "Loading...".into(),
+            status: "".into(),
             classic_bounds: Rc::default(),
             sidebar_ui,
             handoff: None,
@@ -315,11 +374,15 @@ impl NoopApp {
             appearance: None,
             onboarding: None,
             tour: Default::default(),
+            avatar_hovers: HashMap::new(),
             desktop_project: Default::default(),
             bots_ui: Default::default(),
             usage_turn: None,
             copied: None,
+            link_prompt: None,
+            vault_cards: Default::default(),
             attention_expanded: false,
+            shell: Default::default(),
             response_actions: None,
             focus,
             _subscriptions: vec![changed],
@@ -339,9 +402,12 @@ impl NoopApp {
         self.selected_title = thread.label();
         self.chat.reset_for_thread();
         self.chat.meta = chat::ThreadMeta::from_thread(&thread);
+        self.shell.thread_state = thread.status.state.clone();
+        self.shell.account_ref = thread.account_ref.clone();
         self.turns.clear();
         self.markdown.clear();
         self.transcript_ui = TranscriptUi::default();
+        self.turn_rail = Default::default();
         self.approvals.clear();
         self.user_inputs.clear();
         self.warnings.clear();
@@ -365,6 +431,8 @@ impl NoopApp {
             EventPayload::ThreadChanged { thread } => {
                 self.selected_title = thread.label();
                 self.chat.meta = chat::ThreadMeta::from_thread(&thread);
+                self.shell.thread_state = thread.status.state.clone();
+                self.shell.account_ref = thread.account_ref.clone();
             }
             EventPayload::ThreadDeleted { .. } => {
                 self.thread_deleted = true;
@@ -548,11 +616,9 @@ impl NoopApp {
         }));
     }
 
-    /// Opens or closes a transcript disclosure, then remeasures turn `ix`. A disclosure the
-    /// user opens grows the turn in place: it pauses tail following, as the TS UI does not
-    /// scroll on such a change.
+    /// Opens or closes a transcript disclosure, then remeasures turn `ix`. Tail following is
+    /// left as it is: the TS UI stops following only when the user scrolls up.
     pub fn set_open(&mut self, ix: usize, update: impl FnOnce(&mut TranscriptUi), cx: &mut Context<Self>) {
-        self.list.pause_following_tail();
         update(&mut self.transcript_ui);
         self.list.remeasure_items(ix..ix + 1);
         cx.notify();
@@ -660,8 +726,9 @@ impl NoopApp {
         } else {
             self.check_onboarding(cx);
         }
-        // The Help menu's "Check for Updates" reads the update status from the start.
+        // The Help menu's "Check for Updates" and the update notice read the update status from the start.
         self.load_updates(cx);
+        self.load_full_disk_tip(cx);
         if caps.appearance {
             let host = self.host.clone();
             let task = cx.spawn(async move |_, cx| {
@@ -753,6 +820,8 @@ impl NoopApp {
                     data.group_titles = state.group_titles;
                 }
                 let chats = data.chats.len();
+                self.bots_ui.load_error = None;
+                self.shell.phase = shell_view::Phase::Ready;
                 self.sidebar.reload(data, noop_client::host::now_ms());
                 self.right_ui.tree_dirty = true;
                 self.sync_member_requests(cx);
@@ -770,7 +839,15 @@ impl NoopApp {
                 }
                 cx.notify();
             }
-            Err(error) => self.fail(format!("Error: {error:#}"), cx),
+            // Until the first load lands, a failure is the workspace's (`WorkspaceFailure`).
+            Err(error) if self.shell.phase != shell_view::Phase::Ready => {
+                self.shell.phase = shell_view::Phase::Failed(format!("{error:#}"));
+                cx.notify();
+            }
+            Err(error) => {
+                self.bots_ui.load_error = Some(format!("{error:#}"));
+                self.fail(format!("Error: {error:#}"), cx)
+            }
         }
     }
 
@@ -903,9 +980,15 @@ impl NoopApp {
         let host = self.host.clone();
         let model_ref = self.sidebar.bot(&bot_id).and_then(|b| b.model_ref.clone());
         self.status = "".into();
+        self.shell.creating = true;
         cx.notify();
         let task = cx.spawn(async move |this, cx| {
-            match host.start_bot_thread(&bot_id, model_ref.as_deref()).await {
+            let result = host.start_bot_thread(&bot_id, model_ref.as_deref()).await;
+            let _ = this.update(cx, |this, cx| {
+                this.shell.creating = false;
+                cx.notify();
+            });
+            match result {
                 Ok(thread_id) => {
                     let _ = this.update(cx, |this, cx| {
                         this.selected_bot = Some(bot_id);
@@ -968,43 +1051,78 @@ impl Render for NoopApp {
         #[cfg(target_family = "wasm")]
         js_host::publish_stats(self, cx);
         if self.onboarding.is_some() {
-            return self.render_onboarding(window, cx);
+            let onboarding = self.render_onboarding(window, cx);
+            // `DesktopOnboarding`'s 32px window drag strip (macOS has no title bar).
+            let drag = cfg!(target_os = "macos").then(|| {
+                div().id("onboarding-drag").absolute().top_0().left_0().right_0().h(theme::zpx(32.)).on_mouse_down(gpui::MouseButton::Left, sidebar_view::titlebar_mouse_down)
+            });
+            return div()
+                .size_full()
+                .relative()
+                .text_size(theme::zpx(theme::BASE_TEXT))
+                .line_height(gpui::relative(theme::BASE_LEADING))
+                .child(onboarding)
+                .children(drag)
+                .into_any_element();
         }
         if self.onboarding_pending {
             return self.render_onboarding_handoff(cx);
+        }
+        if self.shell.phase == shell_view::Phase::Ready {
+            if let Some(team_id) = self.launch_group.take() {
+                if self.caps().group_chat && self.sidebar.teams.iter().any(|t| t.team_id == team_id) {
+                    self.open_group(team_id, window, cx);
+                }
+            }
         }
         let t = theme::active(cx);
         let (bg, fg, muted) = (theme::hex(t.bg_canvas), theme::hex(t.text), theme::hex(t.muted));
         let sidebar = self.render_sidebar(window, cx);
         let main = if self.sidebar_ui.page == sidebar_view::Page::Archived {
-            self.render_archived_page(cx)
+            self.render_archived_page(window, cx)
         } else if self.sidebar_ui.page == sidebar_view::Page::Group {
             self.render_group_page(window, cx)
         } else if self.sidebar_ui.page == sidebar_view::Page::Bots {
             self.render_bots_page(window, cx)
         } else if self.sidebar_ui.page == sidebar_view::Page::Schedules {
-            self.render_schedules_page(cx)
-        } else if self.sidebar_ui.page == sidebar_view::Page::Settings {
+            self.render_schedules_page(window, cx)
+        } else if matches!(self.sidebar_ui.page, sidebar_view::Page::Settings | sidebar_view::Page::Account) {
             self.render_settings_page(window, cx)
-        } else if self.sidebar_ui.page == sidebar_view::Page::Account {
-            self.render_account_page(cx)
+        } else if let Some(phase) = self.render_workspace_phase(cx) {
+            phase
         } else {
             let header = self.render_header(cx);
             let body = if self.selected.is_none() || self.turns.is_empty() {
                 self.render_empty_state(cx)
             } else {
-                list(self.list.clone(), cx.processor(|this, ix, _, cx| this.render_turn(ix, cx)))
+                // GPUI holds a mutable borrow of ListState while it renders rows.
+                let width = self.list.viewport_bounds().size.width;
+                self.transcript_ui.narrow = width > gpui::px(0.) && width < theme::zpx(512.);
+                let rail = self.render_turn_rail(window, cx);
+                div()
+                    .relative()
                     .flex_1()
                     .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .child(
+                        // `w-[100cqw]`: the rows keep the pane's width under the scrollbar.
+                        scrollbar::list_scrollbar(
+                            "transcript-rows",
+                            list(self.list.clone(), cx.processor(|this, ix, window, cx| this.render_transcript_row(ix, window, cx)))
+                                .flex_1()
+                                .min_h_0(),
+                            &self.list,
+                        )
+                        .overlay(),
+                    )
+                    .children(rail)
                     .into_any_element()
             };
             let banners = self.render_banners(cx);
             let continue_on_account = self.render_continue_on_account(window, cx);
-            let requests = self.render_requests(window, cx);
-            let error = self.render_error(cx);
-            let member_requests = self.render_member_requests(window, cx);
-            let notices = self.render_team_notices(cx);
-            let composer = self.render_composer(window, cx);
+            // `hideComposer={!workspace.selectedThread}`.
+            let composer = self.selected.is_some().then(|| self.render_composer(window, cx));
             div()
                 .flex_1()
                 .min_w_0()
@@ -1015,27 +1133,26 @@ impl Render for NoopApp {
                 .child(banners)
                 .child(body)
                 .children(continue_on_account)
-                .child(requests)
-                .children(error)
-                .children((!self.status.is_empty()).then(|| div().px_4().py_1().text_xs().text_color(muted).child(self.status.clone())))
-                .children(member_requests)
-                .children(notices)
-                .child(composer)
+                .children((!self.status.is_empty()).then(|| div().px_4().py_1().t_xs().text_color(muted).child(self.status.clone())))
+                .children(composer)
                 .into_any_element()
         };
         let toasts = self.render_toasts(cx);
-        let confirm = self.render_confirm(cx);
+        let confirm = self.render_confirm(window, cx);
         let handoff = self.render_handoff(window, cx);
-        let review = self.render_review(window, cx);
+        let review = self.render_review(cx);
         let bot_editor = self.render_bot_editor(window, cx);
         let usage = self.render_usage_dialog(cx);
         let agent_key = self.render_agent_key_dialog(window, cx);
         let add_connector = self.render_add_connector(window, cx);
+        self.ensure_vault_card_forms(window, cx);
         let vault = self.render_vault_dialog(window, cx);
         let right = self.render_right_sidebar(window, cx);
         let tour = self.render_tour(window, cx);
+        let link_prompt = self.render_link_prompt(window, cx);
         let drag_capture = self.drag_capture(cx);
         let left_handle = self.render_left_resize_handle(window, cx);
+        let bottom_notices = self.render_notices(window, cx);
         div()
             .size_full()
             .relative()
@@ -1043,18 +1160,39 @@ impl Render for NoopApp {
             .flex_row()
             .bg(bg)
             .text_color(fg)
+            // `body`: 13px, preflight line-height 1.5.
+            .text_size(theme::zpx(theme::BASE_TEXT))
+            .line_height(gpui::relative(theme::BASE_LEADING))
             .track_focus(&self.focus)
+            .when(self.tour_shown(), |d| {
+                d.key_context(product_tour::KEY_CONTEXT)
+                    .on_action(cx.listener(|this, _: &product_tour::TourTab, window, cx| this.tour_tab(false, window, cx)))
+                    .on_action(cx.listener(|this, _: &product_tour::TourTabPrev, window, cx| this.tour_tab(true, window, cx)))
+            })
             // `BotSidebar`: Cmd/Ctrl+K focuses the sidebar search, Cmd/Ctrl+, opens Settings.
+            // `ProductTour`: Esc closes the tour, in the capture phase (before a focused field).
+            .capture_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                if event.keystroke.key == "escape" && this.tour_shown() {
+                    cx.stop_propagation();
+                    this.close_tour(cx);
+                }
+            }))
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
                 let k = &event.keystroke;
                 let m = &k.modifiers;
-                // `ProductTour`: Esc closes the tour.
-                if k.key == "escape" && this.tour_shown() {
+                if k.key == "escape" && this.close_dialog(window, cx) {
                     cx.stop_propagation();
-                    this.close_tour(cx);
                     return;
                 }
-                if !(m.platform || m.control) || m.shift || m.alt {
+                // Meta on macOS, Ctrl elsewhere (the browser build cannot tell: either).
+                let modifier = if cfg!(target_os = "macos") {
+                    m.platform
+                } else if cfg!(target_family = "wasm") {
+                    m.platform || m.control
+                } else {
+                    m.control
+                };
+                if !modifier || m.shift || m.alt {
                     return;
                 }
                 if k.key == "k" {
@@ -1070,6 +1208,7 @@ impl Render for NoopApp {
             .child(left_handle)
             .children(right)
             .children(drag_capture)
+            .children(bottom_notices)
             .children(toasts)
             .children(usage)
             .children(handoff)
@@ -1079,6 +1218,7 @@ impl Render for NoopApp {
             .children(add_connector)
             .children(vault)
             .children(confirm)
+            .children(link_prompt)
             .children(tour)
             .into_any_element()
     }

@@ -1,7 +1,6 @@
 import {
   ArrowRightLeft,
   BookOpen,
-  Bot,
   CircleHelp,
   Clock3,
   Cloud,
@@ -72,6 +71,8 @@ export { isThreadActiveOrBlocked, threadState, threadTitle }
 
 const NOOP_GITHUB_URL = 'https://github.com/noop-build/Noop'
 const NOOP_DOCS_URL = 'https://github.com/noop-build/Noop#readme'
+// Keep the sidebar entry hidden until Cloud Sandboxes are available to Desktop users.
+const SHOW_CLOUD_SANDBOXES = false
 const EMPTY_THREADS: AgentThread[] = []
 
 type CodexAccount = Pick<
@@ -227,7 +228,6 @@ export function BotSidebar({
   )
 
   const canvasActive = section === 'agent' && rightSidebarOpen && rightSidebarTab === 'canvas'
-  const chatActive = section === 'agent'
 
   return (
     <BotSidebarView
@@ -273,7 +273,6 @@ export function BotSidebar({
       }
       navigation={
         <>
-          <SidebarNavRow icon={Bot} label="Agent Chat" tourId="nav-agent" active={chatActive && !canvasActive} onClick={() => onSelectSection('agent')} />
           <SidebarNavRow
             icon={Workflow}
             label="Canvas"
@@ -289,7 +288,7 @@ export function BotSidebar({
         </>
       }
       listFooter={(query) =>
-        (loginEnabled || cloudStatus?.available) && onSelectCloudProject ? (
+        SHOW_CLOUD_SANDBOXES && (loginEnabled || cloudStatus?.available) && onSelectCloudProject ? (
           <CloudProjectsBlock
             cloudStatus={cloudStatus}
             auth={auth}

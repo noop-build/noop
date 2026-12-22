@@ -97,11 +97,12 @@ pub struct OpenedPullRequest {
 
 /// Pull / merge requests a settled `gh pr create` or `glab mr create` printed.
 pub fn extract_turn_opened_pull_requests(items: &[&Item]) -> Vec<OpenedPullRequest> {
-    let gh_create = Regex::new(r"\bgh\s+pr\s+create\b").unwrap();
-    let glab_create = Regex::new(r"\bglab\s+mr\s+create\b").unwrap();
+    // JavaScript's ASCII `\b` and `\d`.
+    let gh_create = Regex::new(r"(?-u:\b)gh\s+pr\s+create(?-u:\b)").unwrap();
+    let glab_create = Regex::new(r"(?-u:\b)glab\s+mr\s+create(?-u:\b)").unwrap();
     let url_re = Regex::new(r#"https?://[^\s"'<>]+"#).unwrap();
-    let gh_url = Regex::new(r"(?i)^https?://([^/]+)/([^/]+)/([^/]+)/pull/(\d+)").unwrap();
-    let gl_url = Regex::new(r"(?i)^https?://([^/]+)/(.+?)/-/merge_requests/(\d+)").unwrap();
+    let gh_url = Regex::new(r"(?i)^https?://([^/]+)/([^/]+)/([^/]+)/pull/([0-9]+)").unwrap();
+    let gl_url = Regex::new(r"(?i)^https?://([^/]+)/(.+?)/-/merge_requests/([0-9]+)").unwrap();
     let mut seen = BTreeSet::new();
     let mut opened = Vec::new();
     for item in items {
@@ -163,7 +164,7 @@ fn is_literal(value: Option<&str>) -> bool {
     let Some(v) = value else { return false };
     let mut chars = v.chars();
     chars.next().is_some_and(|c| c.is_ascii_alphanumeric() || c == '_' || c == '@')
-        && chars.all(|c| c.is_alphanumeric() || c == '_' || matches!(c, ':' | '@' | '.' | '/' | '-'))
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || matches!(c, ':' | '@' | '.' | '/' | '-'))
 }
 
 /// `commandLabel`.
@@ -172,14 +173,14 @@ fn command_label(name: &str, args: &[String]) -> String {
         Some(e) if !e.is_empty() => e,
         _ => name,
     };
-    let word_chars = |c: char| c.is_alphanumeric() || c == '_' || matches!(c, '.' | '@' | '+' | '-');
+    let word_chars = |c: char| c.is_ascii_alphanumeric() || c == '_' || matches!(c, '.' | '@' | '+' | '-');
     if executable.is_empty() || !executable.chars().all(word_chars) {
         return "Dynamic command".into();
     }
     if NODE_RUNNERS.contains(&executable) {
         return "node".into();
     }
-    let python = Regex::new(r"^(?:pythonw?|pypy)(?:\d+(?:\.\d+)*)?$").unwrap();
+    let python = Regex::new(r"^(?:pythonw?|pypy)(?:[0-9]+(?:\.[0-9]+)*)?$").unwrap();
     if python.is_match(executable) {
         return "python".into();
     }
@@ -651,8 +652,33 @@ pub fn estimated_tool_rows(items: &[Item]) -> Vec<EstimatedToolRow> {
             None => rows.push(EstimatedToolRow { label, count: 1, args, result, carried }),
         }
     }
-    rows.sort_by(|a, b| b.total().cmp(&a.total()).then_with(|| a.label.cmp(&b.label)));
+    rows.sort_by(|a, b| b.total().cmp(&a.total()).then_with(|| locale_compare(&a.label, &b.label)));
     rows
+}
+
+/// `String.prototype.localeCompare` in Chromium's default (ICU root) order, closely enough
+/// for labels: case-insensitive first, whitespace < punctuation < symbols < digits < letters,
+/// then lowercase before uppercase.
+pub fn locale_compare(a: &str, b: &str) -> std::cmp::Ordering {
+    const PUNCTUATION: &str = "_-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$";
+    let primary = |c: char| -> (u8, u32) {
+        if c.is_whitespace() {
+            (0, c as u32)
+        } else if let Some(ix) = PUNCTUATION.find(c) {
+            (1, ix as u32)
+        } else if c.is_ascii_digit() {
+            (3, c as u32)
+        } else if c.is_alphabetic() {
+            (4, c.to_lowercase().next().unwrap_or(c) as u32)
+        } else {
+            (2, c as u32)
+        }
+    };
+    a.chars()
+        .map(primary)
+        .cmp(b.chars().map(primary))
+        .then_with(|| a.chars().map(|c| c.is_uppercase()).cmp(b.chars().map(|c| c.is_uppercase())))
+        .then_with(|| a.cmp(b))
 }
 
 /// `Math.round(100 * tokens / total)%`.

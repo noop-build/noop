@@ -642,18 +642,22 @@ export function compareCodexModels(
  * even when an agent CLI still lists them. Entries are normalized family ids
  * (see normalizeModelId); an entry also covers its suffixed variants
  * (`-thinking-high`, `-fast`, `-20251001`) but not a newer point version
- * (`claude-opus-5` does not block `claude-opus-5-5`).
+ * (`claude-opus-5` does not block `claude-opus-5-6`).
  */
 export const BLOCKED_MODEL_FAMILIES: readonly string[] = [
-  // Claude: keep Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.2.
+  // Claude: keep Opus 5.6, Sonnet 5.6, Haiku 5.5, Fable 5.2.
+  'claude-opus-5-5',
   'claude-opus-5',
   'claude-opus-4',
   'claude-opus-4-8',
   'claude-opus-4-7',
   'claude-opus-4-6',
+  'claude-opus-4-5',
+  'claude-sonnet-5-5',
   'claude-sonnet-5',
   'claude-sonnet-4',
   'claude-sonnet-4-6',
+  'claude-sonnet-4-5',
   'claude-haiku-4-5',
   'claude-fable-5',
   'claude-fable-5-1',
@@ -671,13 +675,8 @@ export const BLOCKED_MODEL_FAMILIES: readonly string[] = [
   'gpt-5-6-luna',
   // GPT plain line: superseded by the gpt-6.x lines.
   'gpt-5-5',
-  'gpt-5-4-mini',
-  'gpt-5-4-nano',
+  'gpt-5-4',
   'gpt-5-3-codex',
-  'gpt-5-4-low',
-  'gpt-5-4-medium',
-  'gpt-5-4-high',
-  'gpt-5-4-xhigh',
   'gpt-5-2',
   'gpt-5-1',
   'gpt-5-mini',
@@ -686,14 +685,23 @@ export const BLOCKED_MODEL_FAMILIES: readonly string[] = [
   'grok-4-5',
   'cursor-grok-4-6',
   'cursor-grok-4-5',
-  // Gemini Flash: keep gemini-3.8-flash.
-  'gemini-3-flash',
+  // Gemini: keep gemini-4-carbon, gemini-4-neon, gemini-helium (succeeds gemini-4-hydrogen).
+  'gemini-4-hydrogen',
+  'gemini-4-argon',
+  'gemini-3-8-flash',
+  'gemini-3-7-flash',
+  'gemini-3-6-flash',
   'gemini-3-5-flash',
-  // Gemini Pro: the Gemini 4 line supersedes it.
+  'gemini-3-flash',
   'gemini-3-1-pro',
-  // Kimi: keep kimi-k3.
+  // Kimi: keep kimi-k3.1-pro.
+  'kimi-k3',
   'kimi-k2-7-code',
-  // GLM: keep glm-5.3.
+  // GLM: keep glm-5.4 and glm-5.3-flash. A bare `glm-5-3` entry would also block
+  // the Flash line, so list Cursor's effort variants of glm-5.3 (`glm-5p3-*`).
+  'glm-5p3-low',
+  'glm-5p3-high',
+  'glm-5p3-max',
   'glm-5-2',
 ]
 

@@ -5,11 +5,11 @@ import type {
   DesktopWorkspacePreviewStatus,
 } from '../shared/desktop-api'
 
-export const DEFAULT_CLOUD_AGENT_MODEL_ID = 'codex/noop/openai/gpt-5.6-luna'
+export const DEFAULT_CLOUD_AGENT_MODEL_ID = 'codex/noop/openai/gpt-6-luna'
 const ALLOWED_CLOUD_MODEL_IDS = new Set([
   DEFAULT_CLOUD_AGENT_MODEL_ID,
-  'openai/gpt-5.4',
-  'github-copilot/gpt-5.4',
+  'openai/gpt-6.2-sol',
+  'github-copilot/gpt-6-luna',
 ])
 
 const PRESENCE_HEARTBEAT_INTERVAL_MS = 4 * 60_000

@@ -49,15 +49,15 @@ const CLOUD_CODEX_ACCOUNTS: DesktopCodexAuthStatus['accounts'] = [
     isDefault: true,
     models: [
       {
-        id: 'codex/noop/openai/gpt-5.6-luna',
-        model: 'codex/noop/openai/gpt-5.6-luna',
-        displayName: 'GPT-5.6 Luna (Cloud)',
+        id: 'codex/noop/openai/gpt-6-luna',
+        model: 'codex/noop/openai/gpt-6-luna',
+        displayName: 'GPT-6 Luna (Cloud)',
         isDefault: true,
       },
       {
-        id: 'openai/gpt-5.4',
-        model: 'openai/gpt-5.4',
-        displayName: 'GPT-5.4 (Cloud BYOK)',
+        id: 'openai/gpt-6.2-sol',
+        model: 'openai/gpt-6.2-sol',
+        displayName: 'GPT-6.2 Sol (Cloud BYOK)',
         isDefault: false,
       },
     ],
@@ -93,7 +93,7 @@ export function useAgentWorkspace(
       mode === 'cloud'
         ? {
             codex:
-              modelsByAgent['cloud-codex'] ?? 'codex/noop/openai/gpt-5.6-luna',
+              modelsByAgent['cloud-codex'] ?? 'codex/noop/openai/gpt-6-luna',
           }
         : modelsByAgent,
     // Desktop chats start from a bot (desktop:bots-start-chat), never from the hook.

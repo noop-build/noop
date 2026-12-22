@@ -386,11 +386,11 @@ mod tests {
         s.apply_event("desktop:claude-auth-status-changed", json!({ "accounts": [{ "accountRef": "c", "isDefault": true, "models": [
             { "value": "default", "resolvedModel": null, "displayName": "Default (recommended)" },
             { "value": "opus", "resolvedModel": "claude-opus-4-8", "displayName": "Opus 4.8" },
-            { "value": "sonnet", "resolvedModel": "claude-sonnet-5-5", "displayName": "Sonnet 5.5" } ] }] }));
+            { "value": "sonnet", "resolvedModel": "claude-sonnet-5-6", "displayName": "Sonnet 5.6" } ] }] }));
         s.apply_event("desktop:local-agents-changed", json!({ "agents": [{ "id": "opencode", "models": [
             { "id": "", "displayName": "Default" }, { "id": "openai/gpt-6-luna", "displayName": "GPT-6 Luna" } ] }] }));
         assert_eq!(default_model_options("codex", &s), [("gpt-6.2-sol".to_string(), "Sol".to_string()), ("gpt-6-luna".into(), "Luna".into())]);
-        assert_eq!(default_model_options("claude", &s), [("sonnet".to_string(), "Sonnet 5.5".to_string())]);
+        assert_eq!(default_model_options("claude", &s), [("sonnet".to_string(), "Sonnet 5.6".to_string())]);
         assert_eq!(default_model_options("opencode", &s), [("openai/gpt-6-luna".to_string(), "GPT-6 Luna".to_string())]);
         let items = select_items("Codex", Some("custom-model"), &default_model_options("codex", &s));
         assert_eq!(items[0], (NATIVE_CONFIG.into(), "Use my Codex config".into()));

@@ -6,6 +6,9 @@ import { getClaudeModelChoices, isBlockedModel } from './catalog'
 // cursor-agent models, grok models, opencode/pi github-copilot rows).
 test('isBlockedModel blocks superseded generations across CLI id styles', () => {
   for (const id of [
+    'claude-opus-5-5',
+    'claude-opus-5-5-max-fast',
+    'github-copilot/claude-sonnet-5.5',
     'claude-opus-5',
     'claude-opus-5-thinking-high',
     'claude-opus-4-8',
@@ -21,12 +24,16 @@ test('isBlockedModel blocks superseded generations across CLI id styles', () => 
     'gpt-5.6-luna',
     'github-copilot/gpt-5.6-terra',
     'gpt-6-sol',
+    'gpt-5.4',
     'gpt-5.4-high-fast',
     'gpt-5-mini',
     'grok-4.6',
     'github-copilot/grok-4.5',
     'cursor-grok-4.6-low-fast',
     'gemini-3.5-flash',
+    'gemini-3.8-flash',
+    'gemini-4-hydrogen',
+    'gemini-4-argon',
     'claude-opus-5[1m]',
     'grok-4.6​',
     'gpt-5.5',
@@ -39,8 +46,10 @@ test('isBlockedModel blocks superseded generations across CLI id styles', () => 
     'gpt-5.3-codex-high',
     'gemini-3.1-pro',
     'gemini-3.1-pro-preview',
+    'kimi-k3-high',
     'kimi-k2.7-code',
     'kimi-k2.7-code-preview',
+    'glm-5p3-high',
     'glm-5.2',
     'glm-5.2-flash',
     'gpt-6.1-sol',
@@ -54,12 +63,12 @@ test('isBlockedModel blocks superseded generations across CLI id styles', () => 
 
 test('isBlockedModel keeps the newest generation and other lines', () => {
   for (const id of [
-    'claude-opus-5-5',
-    'claude-opus-5-5-max-fast',
+    'claude-opus-5-6',
+    'claude-opus-5-6-max-fast',
     'claude-haiku-5-5',
     'github-copilot/claude-haiku-5.5',
     'claude-fable-5-2',
-    'claude-sonnet-5-5-low',
+    'claude-sonnet-5-6-low',
     'grok-4.7',
     'grok-4.7-build-fast',
     'gpt-6.1-terra',
@@ -67,11 +76,13 @@ test('isBlockedModel keeps the newest generation and other lines', () => {
     'gpt-6.2-sol-high',
     'gpt-6-luna',
     'gpt-6.3-astra',
-    'gemini-3.8-flash-low',
-    'gemini-4-hydrogen',
-    'kimi-k3',
+    'gemini-4-carbon-low',
+    'gemini-4-neon',
+    'gemini-helium-high',
+    'kimi-k3.1-pro',
+    'glm-5.4',
     'glm-5.3-flash-free',
-    'gemini-3.8-flash',
+    'glm-5p3-flash-high',
     'mai-code-2',
     'deepseek-flash',
     'auto',
@@ -83,11 +94,11 @@ test('isBlockedModel keeps the newest generation and other lines', () => {
 })
 
 test('Claude alias rows are judged by the model they resolve to', () => {
-  assert.equal(isBlockedModel('sonnet', 'claude-sonnet-5-5'), false)
+  assert.equal(isBlockedModel('sonnet', 'claude-sonnet-5-6'), false)
   assert.equal(isBlockedModel('default', 'claude-opus-5'), true)
   const choices = getClaudeModelChoices([
     { value: 'default', resolvedModel: 'claude-opus-5', displayName: 'Default' },
-    { value: 'opus', resolvedModel: 'claude-opus-5-5', displayName: 'Opus 5.5' },
+    { value: 'opus', resolvedModel: 'claude-opus-5-6', displayName: 'Opus 5.6' },
     { value: 'claude-sonnet-5', resolvedModel: 'claude-sonnet-5', displayName: 'Sonnet 5' },
   ])
   assert.deepEqual(

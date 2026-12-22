@@ -2175,7 +2175,7 @@ function CopilotAccessPanel({
                     id="desktop-copilot-byok-model"
                     type="text"
                     value={model}
-                    placeholder="gpt-5.4"
+                    placeholder="gpt-6.2-sol"
                     disabled={busy}
                     onChange={(event) => setModel(event.target.value)}
                   />

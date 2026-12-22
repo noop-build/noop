@@ -24,31 +24,31 @@ describe('@noop-build/unified-agent-runtime', () => {
   it('resolves model choices and account modelRefs identically for desktop and cloud web', () => {
     // Hermes and Copilot list models from ACP session/new (fixture rows, no model call).
     const hermesModels = [
-      { id: 'anthropic:claude-opus-5-5', displayName: 'claude-opus-5-5', isDefault: true },
+      { id: 'anthropic:claude-opus-5-6', displayName: 'claude-opus-5-6', isDefault: true },
       { id: 'copilot:gpt-6-luna', displayName: 'gpt-6-luna', isDefault: false },
     ]
     assert.deepEqual(getHarnessModelChoices('hermes'), [])
     assert.equal(
       getHarnessModelChoices('hermes', { agentModels: { hermes: hermesModels } })[0]?.id,
-      'anthropic:claude-opus-5-5'
+      'anthropic:claude-opus-5-6'
     )
     assert.equal(
       resolveAccountModelRef(
         'agent:hermes',
-        { hermes: 'anthropic:claude-opus-5-5' },
+        { hermes: 'anthropic:claude-opus-5-6' },
         { agentModels: { hermes: hermesModels } }
       ),
-      'anthropic:claude-opus-5-5'
+      'anthropic:claude-opus-5-6'
     )
     // No list read and no pick: no model, so Hermes uses its own default.
     assert.equal(resolveAccountModelRef('agent:hermes', {}, {}), null)
     const copilotModels = [
       { id: 'auto', displayName: 'Auto', isDefault: false },
-      { id: 'claude-sonnet-5.5', displayName: 'Claude Sonnet 5.5', isDefault: true },
+      { id: 'claude-sonnet-5.6', displayName: 'Claude Sonnet 5.6', isDefault: true },
     ]
     assert.equal(
       resolveAccountModelRef('copilot:acct-1', {}, { agentModels: { copilot: copilotModels } }),
-      'claude-sonnet-5.5'
+      'claude-sonnet-5.6'
     )
     assert.equal(
       resolveAccountModelRef('agent:copilot', { copilot: 'auto' }, { agentModels: { copilot: copilotModels } }),
@@ -56,9 +56,9 @@ describe('@noop-build/unified-agent-runtime', () => {
     )
     // Rows as the Claude CLI reports them for an account (fixture, no model call).
     const claudeModels = [
-      { value: 'default', resolvedModel: 'claude-opus-5-5', displayName: 'Default (recommended)' },
-      { value: 'opus', resolvedModel: 'claude-opus-5-5', displayName: 'Opus 5.5' },
-      { value: 'sonnet', resolvedModel: 'claude-sonnet-5-5', displayName: 'Sonnet 5.5' },
+      { value: 'default', resolvedModel: 'claude-opus-5-6', displayName: 'Default (recommended)' },
+      { value: 'opus', resolvedModel: 'claude-opus-5-6', displayName: 'Opus 5.6' },
+      { value: 'sonnet', resolvedModel: 'claude-sonnet-5-6', displayName: 'Sonnet 5.6' },
       { value: 'haiku', resolvedModel: 'claude-haiku-5-5', displayName: 'Haiku 5.5' },
     ]
     const claudeChoices = getHarnessModelChoices('claude', { claudeModels })

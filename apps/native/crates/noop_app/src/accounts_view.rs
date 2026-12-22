@@ -267,7 +267,7 @@ impl NoopApp {
             copilot_token: field("github_pat_...", true, window, cx),
             byok_label: field("Local Ollama", false, window, cx),
             byok_base_url: field("https://api.example.com/v1", false, window, cx),
-            byok_model: field("gpt-5.4", false, window, cx),
+            byok_model: field("gpt-6.2-sol", false, window, cx),
             byok_key: field("", true, window, cx),
             _subs: Vec::new(),
         };

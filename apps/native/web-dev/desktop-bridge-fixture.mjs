@@ -86,7 +86,7 @@ const state = {
       { accountRef: 'claude:local', kind: 'localCli', label: null, email: 'dev@example.test', planType: 'max', status: 'connected', isDefault: true, isLocal: true, authHint: null,
         models: [
           { value: 'default', resolvedModel: null, displayName: 'Default (recommended)', description: '' },
-          { value: 'fixture-sonnet', resolvedModel: 'claude-sonnet-5-5', displayName: 'Fixture Sonnet', description: '' },
+          { value: 'fixture-sonnet', resolvedModel: 'claude-sonnet-5-6', displayName: 'Fixture Sonnet', description: '' },
           { value: 'fixture-haiku', resolvedModel: 'claude-haiku-5-5', displayName: 'Fixture Haiku', description: '' },
         ],
         modelsError: null },

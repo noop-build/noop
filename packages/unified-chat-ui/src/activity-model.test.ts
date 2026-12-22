@@ -18,6 +18,7 @@ import {
   isFailedItem,
   isEmptyStoppedTurn,
   isInterruptedItem,
+  loadedSkills,
   parseMcpToolIdentity,
   summarizeTurnDiffs,
   unwrapLoginShellCommand,
@@ -44,6 +45,24 @@ function makeToolCall(
 }
 
 describe('agent-activity-model (Orca chat UI parity)', () => {
+  it('shows each successful skill read once, ignoring discovery and unsuccessful calls', () => {
+    const read = makeToolCall({ name: 'readToolCall', arguments: { path: '/skills/triage/SKILL.md' } })
+    const attempt = makeToolCall({ name: 'skill_view', arguments: { name: 'draft' } })
+    assert.equal(describeActivityItem(read).verb, 'Loaded skill')
+    assert.equal(describeActivityItem(read).target, 'triage')
+    assert.deepEqual(loadedSkills([
+      read,
+      makeToolCall({ name: 'Read', arguments: { file_path: 'C:\\skills\\triage\\SKILL.md' } }),
+      makeToolCall({ name: 'Skill', arguments: { skill: 'review' } }),
+      makeToolCall({ name: 'skills_list', arguments: { category: 'testing' } }),
+      makeToolCall({ name: 'globToolCall', arguments: { path: '/skills/other/SKILL.md' } }),
+      makeToolCall({ name: 'read_file', arguments: { path: '/skills/docs/README.md' } }),
+      { ...attempt, status: 'inProgress' },
+      { ...attempt, status: 'interrupted' },
+      { ...attempt, output: { success: false, content: [] } },
+    ]), ['triage', 'review'])
+  })
+
   it('unwraps login shell wrappers cleanly', () => {
     assert.equal(
       unwrapLoginShellCommand('/bin/zsh -lc "pnpm test --run"'),

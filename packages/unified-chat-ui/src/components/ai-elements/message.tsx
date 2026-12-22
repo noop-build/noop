@@ -23,8 +23,8 @@ export type MessageProps = HTMLAttributes<HTMLDivElement> & {
 export const Message = ({ className, from, ...props }: MessageProps) => (
   <div
     className={cn(
-      "group flex w-full max-w-[95%] flex-col gap-2",
-      from === "user" ? "is-user ml-auto justify-end" : "is-assistant",
+      "group flex w-full flex-col gap-2",
+      from === "user" ? "is-user ml-auto max-w-[70%] justify-end @max-[32rem]/chat:max-w-[85%]" : "is-assistant",
       className
     )}
     {...props}
@@ -40,8 +40,8 @@ export const MessageContent = ({
 }: MessageContentProps) => (
   <div
     className={cn(
-      "is-user:dark flex w-fit min-w-0 max-w-full flex-col gap-2 overflow-hidden text-sm wrap-anywhere @max-[32rem]/chat:text-[15px] @max-[32rem]/chat:leading-[1.45]",
-      "group-[.is-user]:ml-auto group-[.is-user]:rounded-lg group-[.is-user]:bg-[var(--chat-bubble,var(--color-secondary))] group-[.is-user]:px-4 group-[.is-user]:py-3 group-[.is-user]:text-[var(--chat-bubble-foreground,var(--color-foreground))]",
+      "is-user:dark flex w-fit min-w-0 max-w-full flex-col gap-2 overflow-hidden text-sm leading-relaxed wrap-anywhere @max-[32rem]/chat:text-[15px] @max-[32rem]/chat:leading-[1.45]",
+      "group-[.is-user]:ml-auto group-[.is-user]:rounded-2xl group-[.is-user]:bg-[var(--chat-bubble,var(--color-secondary))] group-[.is-user]:px-4 group-[.is-user]:py-3 group-[.is-user]:text-[var(--chat-bubble-foreground,var(--color-foreground))]",
       "group-[.is-assistant]:text-foreground",
       className
     )}

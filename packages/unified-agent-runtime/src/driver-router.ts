@@ -1,3 +1,6 @@
+import { lstat, readFile, realpath } from 'node:fs/promises'
+import path from 'node:path'
+import { skillTokens, type AgentInputPart } from '@noop-build/agent-runtime-contracts/canonical-input'
 import type { AiMemoryEnv, CodexAccountKind } from '@noop-build/agent-runtime-contracts'
 import type {
   AgentCommand,
@@ -46,6 +49,34 @@ export type DeriveBotDriver = (
   aiMemoryEnv: AiMemoryEnv
 ) => RoutedAgentDriver | null
 
+/** Resolve selections before driver-specific formatting, including plain CLI and delegated turns. */
+async function resolveSkills(parts: AgentInputPart[], root: string, native: boolean) {
+  const names = new Set<string>()
+  for (const part of parts) {
+    if (part.type === 'skill') names.add(part.name)
+    if (part.type === 'text') {
+      for (const match of skillTokens(part.text)) names.add(match[1]!)
+    }
+  }
+  const selected = new Map<string, AgentInputPart>()
+  for (const name of names) {
+    if (!/^[\w-][\w.-]*$/.test(name)) continue
+    // The unifier links directories. Never read a client-supplied skillRef or a linked file.
+    const dir = await realpath(path.join(root, name)).catch(() => null)
+    if (!dir) continue
+    const file = path.join(dir, 'SKILL.md')
+    if (!(await lstat(file).catch(() => null))?.isFile()) continue
+    selected.set(name, native
+      ? { type: 'skill', name, skillRef: file }
+      : { type: 'text', text: `\n\nUse the selected $${name} skill. Resolve relative paths from ${JSON.stringify(dir)}.\n\n${await readFile(file, 'utf8')}` })
+  }
+  if (!selected.size) return parts
+  return [
+    ...parts.filter(part => part.type !== 'skill' || !selected.has(part.name)),
+    ...selected.values(),
+  ]
+}
+
 /** These drivers deliver instructions themselves, including on resumed sessions. */
 const DRIVER_MANAGED_INSTRUCTIONS: ReadonlySet<string> = new Set(['claude', 'codex', 'cursor'])
 
@@ -69,6 +100,7 @@ export class AgentDriverRouter implements BundledAgentDriver {
    * Instructions still to deliver on a session's first turn, for drivers with
    * no native instruction channel (OpenCode, ACP, pi, universal CLI).
    */
+  readonly #skillsRoot: string | undefined
   readonly #pendingInstructions = new Map<string, string>()
   readonly #deriveBotDriver: DeriveBotDriver | null
   readonly #derivingBotDrivers = new Map<string, Promise<RoutedAgentDriver>>()
@@ -78,8 +110,9 @@ export class AgentDriverRouter implements BundledAgentDriver {
 
   constructor(
     drivers: RoutedAgentDriver[],
-    options: { deriveBotDriver?: DeriveBotDriver } = {}
+    options: { deriveBotDriver?: DeriveBotDriver; skillsRoot?: string } = {}
   ) {
+    this.#skillsRoot = options.skillsRoot
     this.#deriveBotDriver = options.deriveBotDriver ?? null
     if (drivers.length < 1) {
       throw new Error('Agent Driver Router requires at least one Driver.')
@@ -246,6 +279,14 @@ export class AgentDriverRouter implements BundledAgentDriver {
       return { accepted: true, commandId: input.commandId }
     }
     const routed = this.#requiredSessionDriver(input.command.sessionId)
+    if (this.#skillsRoot && (input.command.kind === 'turn.dispatch' || input.command.kind === 'turn.steer')) {
+      const command = input.command
+      const parts = await resolveSkills(command.input.parts, this.#skillsRoot, routed.descriptor.driverId === 'codex')
+      if (parts !== command.input.parts) {
+        input = { ...input }
+        input.command = { ...command, input: { ...command.input, parts } }
+      }
+    }
     const pending =
       input.command.kind === 'turn.dispatch'
         ? this.#pendingInstructions.get(input.command.sessionId)

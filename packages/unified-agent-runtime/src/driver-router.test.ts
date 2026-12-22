@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import {
   DRIVER_CONTRACT_VERSION,
   EXECUTION_PROFILE_VERSION,
@@ -7,6 +10,46 @@ import {
 } from "@noop-build/agent-runtime-contracts";
 import { createAcpDriverDescriptor } from "./drivers/acp/acp-agent-driver.js";
 import { AgentDriverRouter } from "./driver-router.js";
+
+it("resolves a registered $skill once before dispatch and steer, keeping Codex native", async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "noop-skills-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const skillsRoot = path.join(root, "skills");
+  await mkdir(skillsRoot);
+  await symlink(root, path.join(skillsRoot, "notes"), "dir");
+  await writeFile(path.join(root, "SKILL.md"), "Follow the source.");
+  const text = { type: "text", text: "$notes and $notes $UNKNOWN $.. a$notes" };
+  for (const driverId of ["cursor", "codex"]) {
+    const seen: unknown[][] = [];
+    const driver = {
+      startSession: async () => ({ sessionId: "s" }),
+      dispatch: async ({ command }: { command: { input: { parts: unknown[] } } }) => {
+        seen.push(command.input.parts);
+        return { accepted: true };
+      },
+    } as unknown as BundledAgentDriver;
+    const descriptor = { ...createAcpDriverDescriptor("grok"), driverId };
+    const router = new AgentDriverRouter([{ descriptor, driver }], { skillsRoot });
+    await router.startSession({
+      sessionId: "s", executionProfile: {
+        profileVersion: EXECUTION_PROFILE_VERSION,
+        driver: { driverId, requiredContractVersion: DRIVER_CONTRACT_VERSION },
+      },
+    } as Parameters<typeof router.startSession>[0]);
+    const skill = { type: "skill", name: "notes", skillRef: path.join(await realpath(root), "SKILL.md") };
+    for (const kind of ["turn.dispatch", "turn.steer"]) {
+      const parts = kind === "turn.dispatch" ? [text] : [text, skill];
+      await router.dispatch({ command: { kind, sessionId: "s", input: { parts } } } as Parameters<typeof router.dispatch>[0]);
+    }
+    for (const parts of seen) {
+      assert.equal(parts.length, 2);
+      assert.deepEqual(parts[0], text);
+      if (driverId === "codex") assert.deepEqual(parts[1], skill);
+      else assert.match((parts[1] as { text: string }).text, /Follow the source\./);
+    }
+    assert.equal(seen.length, 2);
+  }
+});
 
 it("keeps a closing session routed until its thread.closed event is consumed", async () => {
   const driver = {

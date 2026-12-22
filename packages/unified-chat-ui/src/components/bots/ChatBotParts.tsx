@@ -232,7 +232,7 @@ export function ThreadMemoryNotes({ threadId, events, bots, onOpen, onUndo }: Th
   const [error, setError] = useState<string | null>(null)
   if (threadEvents.length === 0) return null
   return (
-    <div className="@container mx-auto grid w-[min(720px,calc(100%-42px))] gap-1.5 pb-6" data-testid="thread-memory-notes">
+    <div className="@container mx-auto grid w-[min(720px,calc(100%-48px))] gap-1.5 pb-6" data-testid="thread-memory-notes">
       {threadEvents.map((event) => {
         const view = memoryEventIndicator(event, bots)
         return (

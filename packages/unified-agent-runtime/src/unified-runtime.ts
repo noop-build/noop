@@ -321,6 +321,7 @@ export function createUnifiedAgentRuntime(
   })
 
   const router = new AgentDriverRouter(routed, {
+    skillsRoot: sharedEnv.NOOP_UNIFIED_SKILLS_ROOT,
     deriveBotDriver: (base, aiMemoryEnv) =>
       base.descriptor.driverId === 'codex'
         ? deriveCodexBotDriver(base, codexConfigs.get(base.configRef), aiMemoryEnv)

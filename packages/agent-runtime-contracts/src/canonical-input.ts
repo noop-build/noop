@@ -60,6 +60,11 @@ export type AgentTurnInput = {
   parts: AgentInputPart[]
 }
 
+/** A skill token must stand alone. Only the unified skill catalog resolves its slug. */
+export function skillTokens(text: string) {
+  return text.matchAll(/(?<!\S)\$([\w.-]+)(?=\s|$)/g)
+}
+
 /** Invoke the selected skill through the harness's usual file tools. */
 export function skillPromptInstruction(part: Extract<AgentInputPart, { type: 'skill' }>): string {
   return `Use the selected $${part.name} skill for this request. Read and follow ${JSON.stringify(part.skillRef)}. Resolve any relative references from the skill file's directory.`

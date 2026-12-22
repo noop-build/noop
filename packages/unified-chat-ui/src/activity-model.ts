@@ -96,6 +96,9 @@ const COMMAND_TOOL_NAMES = new Set([
 const READ_TOOL_NAMES = new Set([
   'read',
   'read_file',
+  'readfile',
+  'readtoolcall',
+  'skill',
   'skill_view',
   'skills_list',
   'feishu_doc_read',
@@ -694,6 +697,47 @@ export function describeActivityItem(item: ActivityItem): ActivityDisplayLabel {
   }
 }
 
+function skillFromPath(path?: string): string | undefined {
+  const parts = path?.split(/[\\/]/).filter(Boolean)
+  if (parts?.at(-1)?.toLowerCase() !== 'skill.md') return undefined
+  const name = parts.at(-2)
+  return name === '.' || name === '..' ? undefined : name
+}
+
+function toolSkillName(lower: string, args: Record<string, unknown>): string | undefined {
+  if (lower === 'skill' || lower === 'skill_view') {
+    return stringArg(args, ['skill', 'name', 'skillName', 'skill_name'])
+      ?? skillFromPath(stringArg(args, ['path']))
+  }
+  if (['read', 'read_file', 'readfile', 'readtoolcall'].includes(lower)) {
+    return skillFromPath(stringArg(args, ['file_path', 'filePath', 'path', 'file']))
+  }
+  return undefined
+}
+
+/** Only successful reads and skill calls count, even when the turn is folded. */
+export function loadedSkills(items: readonly AgentItem[]): string[] {
+  const names = new Set<string>()
+  for (const item of items) {
+    if (item.status !== 'completed' || item.error) continue
+    if (item.type === 'toolCall') {
+      const lower = item.tool.name.trim().toLowerCase()
+      if (!READ_TOOL_NAMES.has(lower) || parseMcpToolIdentity(item) || isFailedItem(item) || item.output?.error) continue
+      const name = toolSkillName(lower, normalizeRecordArgs(item.arguments))
+      if (name) names.add(name)
+    } else if (item.type === 'commandExecution' && !isFailedItem(item)) {
+      for (const action of item.actions) {
+        if (action.type !== 'read') continue
+        const name = skillFromPath(action.path.relativePath)
+          ?? skillFromPath(action.path.displayPath)
+          ?? skillFromPath(action.name)
+        if (name) names.add(name)
+      }
+    }
+  }
+  return [...names]
+}
+
 function describeSemanticToolCall(
   item: Extract<AgentItem, { type: 'toolCall' }>,
   phase: <T extends string>(verbs: { running: T; done: T; failed?: T }) => T
@@ -731,15 +775,23 @@ function describeSemanticToolCall(
     }
   }
 
-  if (lower === 'skill_view' || lower === 'skills_list') {
-    const skillName = stringArg(args, ['name', 'category', 'path'])
+  const skillName = toolSkillName(lower, args)
+  if (skillName) {
     return {
-      verb: phase({
+      verb: isInterruptedItem(item) ? 'Tried to load skill' : phase({
         running: 'Loading skill',
         done: 'Loaded skill',
         failed: 'Tried to load skill',
       }),
-      target: skillName ?? item.tool.displayName ?? rawName,
+      target: skillName,
+      fullTitle: stringArg(args, ['file_path', 'filePath', 'path', 'file']),
+      badgeLabel: 'Skill',
+    }
+  }
+  if (lower === 'skills_list') {
+    return {
+      verb: phase({ running: 'Listing skills', done: 'Listed skills', failed: 'Tried to list skills' }),
+      target: stringArg(args, ['category']),
       badgeLabel: 'Skill',
     }
   }

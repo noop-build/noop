@@ -1,3 +1,4 @@
+import { skillTokens } from '@noop-build/agent-runtime-contracts/canonical-input'
 import type { AgentApproval, AgentTurn, AgentUsage } from './types'
 
 /**
@@ -635,7 +636,7 @@ export type ComposerSkill = {
 export function composerSkillReferences(text: string, skills?: readonly ComposerSkill[]) {
   if (!skills?.length || !text.includes('$')) return []
   const bySlug = new Map(skills.map((skill) => [skill.slug, skill]))
-  return Array.from(text.matchAll(/(?<!\S)\$([\w.-]+)(?=\s|$)/g)).flatMap((match) => {
+  return Array.from(skillTokens(text)).flatMap((match) => {
     const skill = bySlug.get(match[1]!)
     return skill ? [{ skill, start: match.index, end: match.index + match[0].length }] : []
   })

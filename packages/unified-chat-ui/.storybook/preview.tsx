@@ -6,7 +6,7 @@ const THEMES = ['dark', 'light', 'dim', 'warm'] as const
 const withThemeAndChatColumn: Decorator = (Story, context) => {
   document.documentElement.dataset.theme = String(context.globals.theme ?? 'dark')
   return (
-    <div className="mx-auto w-[min(760px,calc(100%-36px))] py-8">
+    <div className="mx-auto w-[min(720px,calc(100%-48px))] py-8">
       <Story />
     </div>
   )

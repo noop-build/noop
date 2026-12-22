@@ -33,6 +33,7 @@ import {
   isInterruptedItem,
   isEmptyStoppedTurn,
   isInterruptedTurnStatus,
+  loadedSkills,
   summarizeTurnDiffs,
   unwrapLoginShellCommand,
   visibleTurnItems,
@@ -44,6 +45,7 @@ import { UserInputCard } from './UserInputCard'
 import { Badge } from './ui/badge'
 import { Button } from './ui/button'
 import { TurnUsageAction } from './TurnUsageAction'
+import { SkillIcon } from './SkillIcon'
 import { cn } from '../lib/utils'
 import { quietReplyIndex } from '../team-message'
 import { splitInlineCode } from '../notice-model'
@@ -100,6 +102,7 @@ function transcriptCommand(item: ActivityItem): TranscriptCommand | null {
 
 export type UnifiedTurnTranscriptProps = {
   turns: readonly AgentTurn[]
+  botName?: string
   approvals?: readonly AgentApproval[]
   /** Approvals answered by a Noop "always allow" rule, shown under their turn. */
   ruleApprovals?: readonly AgentApproval[]
@@ -130,6 +133,7 @@ export type UnifiedTurnTranscriptProps = {
 
 export function UnifiedTurnTranscript({
   turns: allTurns,
+  botName,
   approvals = [],
   ruleApprovals = [],
   userInputs = [],
@@ -152,7 +156,7 @@ export function UnifiedTurnTranscript({
   return (
     <div
       className={cn(
-        'mx-auto w-[min(720px,calc(100%-42px))] space-y-8 pt-7 pb-6 @max-[32rem]/chat:w-[calc(100%-32px)] @max-[32rem]/chat:space-y-5 @max-[32rem]/chat:py-4',
+        'mx-auto w-[min(720px,calc(100%-48px))] space-y-10 pt-10 pb-8 @max-[32rem]/chat:space-y-5 @max-[32rem]/chat:py-4',
         className
       )}
       data-testid={testId}
@@ -164,6 +168,7 @@ export function UnifiedTurnTranscript({
           <Fragment key={turn.turnId}>
             <ConversationTurn
               turn={quiet < 0 ? turn : { ...turn, items: turn.items.filter((_, index) => index !== quiet) }}
+              botName={botName}
               isLatestTurn={index === turns.length - 1}
               onSelectThread={onSelectThread}
               renderUserMessage={renderUserMessage}
@@ -437,6 +442,7 @@ export function TurnWorkingStatusBar({
 
 export function ConversationTurn({
   turn,
+  botName,
   isLatestTurn = false,
   onSelectThread,
   renderUserMessage,
@@ -447,6 +453,7 @@ export function ConversationTurn({
   busy = false,
 }: {
   turn: AgentTurn
+  botName?: string
   isLatestTurn?: boolean
   onSelectThread?: (threadId: string) => void
   renderUserMessage?: (text: string) => ReactNode
@@ -466,6 +473,7 @@ export function ConversationTurn({
   const turnError = !running && !interrupted ? turn.error : undefined
   const errorPresentation = turnError ? describeTurnError(turnError) : null
   const items = running ? turn.items : visibleTurnItems(turn)
+  const skills = loadedSkills(items)
   const layout = buildTurnFoldLayout(items, {
     status: turn.status,
     hasTurnError: Boolean(turnError),
@@ -517,8 +525,9 @@ export function ConversationTurn({
 
   return (
     <section
-      className="space-y-3.5 not-first:border-t not-first:border-border-subtle not-first:pt-6"
+      className="space-y-5"
       data-testid="conversation-turn"
+      data-turn-id={turn.turnId}
       data-status={turn.status}
     >
       {layout.userSegments.map((seg) => renderTurnSegment(seg, segmentOptions))}
@@ -531,8 +540,24 @@ export function ConversationTurn({
         onToggleExpanded={() => setExpanded((prev) => !prev)}
       />
 
+      {skills.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground" data-testid="turn-loaded-skills">
+          <SkillIcon className="size-3.5 shrink-0 text-[var(--chat-accent,var(--color-primary))]" />
+          {botName ? <span className="font-semibold text-foreground [overflow-wrap:anywhere]">{botName}</span> : null}
+          <span>{botName ? 'loaded' : 'Loaded'} {skills.length === 1 ? 'skill' : 'skills'}</span>
+          {skills.map((name) => (
+            <code
+              key={name}
+              className="rounded-sm bg-[color-mix(in_srgb,var(--chat-accent,var(--color-primary))_10%,transparent)] px-1.5 py-0.5 text-foreground [overflow-wrap:anywhere]"
+            >
+              {name}
+            </code>
+          ))}
+        </div>
+      ) : null}
+
       {running ? (
-        <div className="space-y-3">
+        <div className="space-y-5">
           {layout.chronologicalWorkAndAnswer.map((seg) =>
             renderTurnSegment(seg, segmentOptions)
           )}
@@ -551,7 +576,7 @@ export function ConversationTurn({
           ) : null}
 
           {settledVisible.length > 0 ? (
-            <div className="space-y-3.5">{settledVisible}</div>
+            <div className="space-y-5">{settledVisible}</div>
           ) : null}
         </>
       )}

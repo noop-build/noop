@@ -342,7 +342,7 @@ export function GroupChatView({
             No messages yet. Post below to start the team.
           </p>
         ) : null}
-        <ol className="mx-auto flex w-[min(720px,calc(100%-42px))] list-none flex-col py-6">
+        <ol className="mx-auto flex w-[min(720px,calc(100%-48px))] list-none flex-col py-6">
           {messages.map((message, index) => {
             const prev = messages[index - 1];
             const continued =
@@ -372,7 +372,7 @@ export function GroupChatView({
       {/* Unfinished work never enters the history: one live line per working party, replaced as it moves on. */}
       {workingParties.length > 0 ? (
         <ul
-          className="mx-auto flex w-[min(720px,calc(100%-42px))] shrink-0 list-none flex-col gap-1 pb-2"
+          className="mx-auto flex w-[min(720px,calc(100%-32px))] shrink-0 list-none flex-col gap-1 pb-2"
           data-testid="group-live-activity"
         >
           {workingParties.map((party) => (
@@ -398,7 +398,7 @@ export function GroupChatView({
       ) : null}
 
       <footer className="shrink-0 border-t border-border-subtle py-3">
-        <div className="mx-auto w-[min(720px,calc(100%-42px))]">
+        <div className="mx-auto w-[min(720px,calc(100%-32px))]">
           {ended ? (
             <p
               className="text-[11px] text-muted-foreground"
@@ -491,7 +491,7 @@ function GroupMessage({
             {meta}
           </div>
         )}
-        <div className="max-w-[85%] min-w-0 rounded-2xl rounded-tr-sm bg-muted px-3.5 py-2 text-sm [overflow-wrap:anywhere]">
+        <div className="max-w-[70%] min-w-0 rounded-2xl rounded-tr-sm bg-muted px-3.5 py-2 text-sm [overflow-wrap:anywhere]">
           <MessageResponse isAnimating={false} parseIncompleteMarkdown={false}>
             {teamBodyMarkdown(message.body)}
           </MessageResponse>

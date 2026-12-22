@@ -57,6 +57,7 @@ import {
   toComposerModelChoices,
 } from '../harness-model-catalog'
 import { LocalAgentIcon } from './LocalAgentIcon'
+import { TurnRail } from './TurnRail'
 import { UnifiedTurnTranscript } from './UnifiedTurnTranscript'
 import { WorkspaceAttentionCard } from './WorkspaceAttentionCard'
 import {
@@ -826,76 +827,93 @@ export function ConversationWorkspace({
         </div>
       ) : null}
 
-      <div
-        className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain"
-        ref={scrollRef}
-        onScroll={(event) => {
-          const viewport = event.currentTarget
-          // Only an upward scroll stops following. A scroll event can be
-          // dispatched after content below grew (e.g. the lost-connection
-          // line) but before the follow effect ran; that is not the user
-          // leaving the bottom.
-          if (
-            viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <
-            80
-          ) {
-            followOutputRef.current = true
-          } else if (viewport.scrollTop < lastScrollTopRef.current) {
-            followOutputRef.current = false
-          }
-          lastScrollTopRef.current = viewport.scrollTop
-        }}
-      >
-        {!thread || turns.length === 0 ? (
-          <section
-            className="mx-auto flex min-h-full w-full max-w-[640px] flex-col items-center justify-center px-6 py-10 text-center"
-            data-testid="conversation-empty-state"
-          >
-            {emptyStateExtra}
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        <div
+          className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"
+          ref={scrollRef}
+          onScroll={(event) => {
+            const viewport = event.currentTarget
+            // Only an upward scroll stops following. A scroll event can be
+            // dispatched after content below grew (e.g. the lost-connection
+            // line) but before the follow effect ran; that is not the user
+            // leaving the bottom.
+            if (
+              viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <
+              80
+            ) {
+              followOutputRef.current = true
+            } else if (viewport.scrollTop < lastScrollTopRef.current) {
+              followOutputRef.current = false
+            }
+            lastScrollTopRef.current = viewport.scrollTop
+          }}
+        >
+          {!thread || turns.length === 0 ? (
+            <section
+              className="mx-auto flex min-h-full w-full max-w-[640px] flex-col items-center justify-center px-6 py-10 text-center"
+              data-testid="conversation-empty-state"
+            >
+              {emptyStateExtra}
 
-            <WorkspaceAttentionCard
-              summary={attentionSummary}
-              onSelectSession={(session) =>
-                onSelectThread?.(session.threadId, session.projectId)
-              }
-              onContinueUncommittedWork={handleContinueUncommittedWork}
-              className="mt-6 w-full max-w-[400px]"
-            />
-          </section>
-        ) : (
-          <UnifiedTurnTranscript
+              <WorkspaceAttentionCard
+                summary={attentionSummary}
+                onSelectSession={(session) =>
+                  onSelectThread?.(session.threadId, session.projectId)
+                }
+                onContinueUncommittedWork={handleContinueUncommittedWork}
+                className="mt-6 w-full max-w-[400px]"
+              />
+            </section>
+          ) : (
+            // As wide as the pane, scrollbar included, so the column lines up with the composer.
+            <div className="w-[100cqw]">
+              <UnifiedTurnTranscript
+                turns={turns}
+                botName={messageTargetName}
+                approvals={visibleApprovals}
+                ruleApprovals={ruleApprovals}
+                userInputs={userInputs}
+                active={active}
+                busy={busy}
+                streamDisconnected={streamDisconnected}
+                onSelectThread={onSelectThread}
+                renderUserMessage={renderUserMessage}
+                renderCommand={renderCommand}
+                renderTurnFooter={renderTurnFooter}
+                onRetryTurn={retryTurn}
+                onForkResponse={
+                  onFork
+                    ? ({ turnId }) => void onFork({ fromTurnId: turnId })
+                    : undefined
+                }
+                onHandoffResponse={
+                  onRequestHandoff
+                    ? ({ turnId, text }) =>
+                        onRequestHandoff({ fromTurnId: turnId, responseText: text })
+                    : undefined
+                }
+                onApproval={onApproval}
+                onUserInput={onUserInput}
+              />
+              {transcriptFooter}
+            </div>
+          )}
+        </div>
+        {thread ? (
+          <TurnRail
+            key={thread.threadId}
+            threadId={thread.threadId}
             turns={turns}
-            approvals={visibleApprovals}
-            ruleApprovals={ruleApprovals}
-            userInputs={userInputs}
-            active={active}
-            busy={busy}
-            streamDisconnected={streamDisconnected}
-            onSelectThread={onSelectThread}
-            renderUserMessage={renderUserMessage}
-            renderCommand={renderCommand}
-            renderTurnFooter={renderTurnFooter}
-            onRetryTurn={retryTurn}
-            onForkResponse={
-              onFork
-                ? ({ turnId }) => void onFork({ fromTurnId: turnId })
-                : undefined
-            }
-            onHandoffResponse={
-              onRequestHandoff
-                ? ({ turnId, text }) =>
-                    onRequestHandoff({ fromTurnId: turnId, responseText: text })
-                : undefined
-            }
-            onApproval={onApproval}
-            onUserInput={onUserInput}
+            viewportRef={scrollRef}
+            onNavigate={() => {
+              followOutputRef.current = false
+            }}
           />
-        )}
-        {thread && turns.length > 0 ? transcriptFooter : null}
+        ) : null}
       </div>
 
       {error ? (
-        <div className="mx-auto mb-2 w-[min(760px,calc(100%-36px))] shrink-0">
+        <div className="mx-auto mb-2 w-[min(720px,calc(100%-32px))] shrink-0">
           <Alert variant="destructive">
             <AlertDescription className="wrap-anywhere">{error}</AlertDescription>
           </Alert>
@@ -903,7 +921,7 @@ export function ConversationWorkspace({
       ) : null}
 
       {credentialRequired ? (
-        <div className="mx-auto mb-2.5 w-[min(760px,calc(100%-36px))] shrink-0">
+        <div className="mx-auto mb-2.5 w-[min(720px,calc(100%-32px))] shrink-0">
           <Alert
             variant="warning"
             data-testid={`desktop-${credentialDriver}-turn-blocked`}
@@ -935,7 +953,7 @@ export function ConversationWorkspace({
       ) : null}
 
       {hideComposer ? null : (
-        <footer className="mx-auto w-[min(760px,calc(100%-36px))] shrink-0 pb-2.5 @max-[32rem]/chat:w-[calc(100%-24px)]">
+        <footer className="mx-auto w-[min(720px,calc(100%-32px))] shrink-0 pb-2.5">
           {renderComposer ? (
             renderComposer({
               defaultComposerProps,

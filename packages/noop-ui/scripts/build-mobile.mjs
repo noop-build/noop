@@ -1,6 +1,6 @@
 // Builds the mobile app's chat WebView: one HTML document with the workspace, its CSS and a
 // bundled Shiki, written as a TypeScript module.
-// Usage: node scripts/build-mobile.mjs [output]  (default: mobile/src/session/unified-chat.generated.ts)
+// Usage: node scripts/build-mobile.mjs [output]  (default: apps/mobile/src/session/unified-chat.generated.ts)
 import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
@@ -9,7 +9,7 @@ import { build } from 'vite'
 const root = path.resolve(import.meta.dirname, '..')
 const output = process.argv[2]
   ? path.resolve(process.argv[2])
-  : path.resolve(root, '../../mobile/src/session/unified-chat.generated.ts')
+  : path.resolve(root, '../../apps/mobile/src/session/unified-chat.generated.ts')
 const result = await build({
   root,
   configFile: false,

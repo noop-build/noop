@@ -6,8 +6,8 @@ storage wiring with Noop's local App Server, Worker, and Driver boundaries.
 See source-provenance.json for the recorded upstream files and destinations.
 
 Preserve the Apache-2.0 license and OpenAI NOTICE in
-packages/desktop/resources/codex-notices/LICENSE and
-packages/desktop/resources/codex-notices/NOTICE for the adapted code. Noop Desktop
+apps/desktop/resources/codex-notices/LICENSE and
+apps/desktop/resources/codex-notices/NOTICE for the adapted code. Noop Desktop
 does not ship Codex or OpenCode binaries; it runs the CLIs the user installed.
 Noop's own source is released under the MIT License (see LICENSE). That
 license does not replace the third-party license obligations listed here.

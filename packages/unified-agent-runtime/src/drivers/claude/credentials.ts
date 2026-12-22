@@ -9,7 +9,7 @@ export type ClaudeCredential =
  * into another's. `apiKey` accounts (v1's original — see
  * docs/verification/claude-driver-integration.md) map to ANTHROPIC_API_KEY;
  * `oauth` accounts (a Claude subscription signed in via `claude setup-token`,
- * see claude-oauth-login-controller.ts in packages/desktop) map to
+ * see claude-oauth-login-controller.ts in apps/desktop) map to
  * CLAUDE_CODE_OAUTH_TOKEN; `localCli` is the user's own `claude` and runs with
  * the original credential store and an isolated transcript directory.
  */

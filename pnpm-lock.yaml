@@ -54,71 +54,23 @@ importers:
         specifier: 3.25.76
         version: 3.25.76
 
-  packages/agent-protocol:
-    dependencies:
-      '@noop-build/agent-runtime-contracts':
-        specifier: workspace:*
-        version: link:../agent-runtime-contracts
-    devDependencies:
-      '@types/node':
-        specifier: 24.12.2
-        version: 24.12.2
-      typescript:
-        specifier: 5.9.2
-        version: 5.9.2
-
-  packages/agent-runtime-contracts:
-    dependencies:
-      ajv:
-        specifier: ^8.20.0
-        version: 8.20.0
-    devDependencies:
-      '@types/node':
-        specifier: 24.12.2
-        version: 24.12.2
-      tsx:
-        specifier: ^4.21.0
-        version: 4.23.13
-      typescript:
-        specifier: 5.9.2
-        version: 5.9.2
-
-  packages/app-server:
-    dependencies:
-      '@noop-build/agent-protocol':
-        specifier: workspace:*
-        version: link:../agent-protocol
-      '@noop-build/agent-runtime-contracts':
-        specifier: workspace:*
-        version: link:../agent-runtime-contracts
-    devDependencies:
-      '@types/node':
-        specifier: 24.12.2
-        version: 24.12.2
-      esbuild:
-        specifier: 0.27.5
-        version: 0.27.5
-      typescript:
-        specifier: 5.9.2
-        version: 5.9.2
-
-  packages/desktop:
+  apps/desktop:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: 1.29.0
         version: 1.29.0(zod@4.6.7)
       '@noop-build/agent-protocol':
         specifier: workspace:*
-        version: link:../agent-protocol
+        version: link:../../packages/agent-protocol
       '@noop-build/agent-runtime-contracts':
         specifier: workspace:*
-        version: link:../agent-runtime-contracts
+        version: link:../../packages/agent-runtime-contracts
       '@noop-build/local-runtime-host':
         specifier: workspace:*
-        version: link:../local-runtime-host
+        version: link:../../packages/local-runtime-host
       '@noop-build/unified-agent-runtime':
         specifier: workspace:*
-        version: link:../unified-agent-runtime
+        version: link:../../packages/unified-agent-runtime
       '@openfeature/ofrep-provider':
         specifier: 0.2.5
         version: 0.2.5(@openfeature/core@1.12.0)(@openfeature/server-sdk@1.23.0(@openfeature/core@1.12.0))
@@ -166,7 +118,7 @@ importers:
         version: 14.12.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       noop-ui:
         specifier: workspace:*
-        version: link:../noop-ui
+        version: link:../../packages/noop-ui
       otpauth:
         specifier: 9.6.0
         version: 9.6.0
@@ -258,6 +210,54 @@ importers:
       yaml:
         specifier: ^2.8.3
         version: 2.9.0
+
+  packages/agent-protocol:
+    dependencies:
+      '@noop-build/agent-runtime-contracts':
+        specifier: workspace:*
+        version: link:../agent-runtime-contracts
+    devDependencies:
+      '@types/node':
+        specifier: 24.12.2
+        version: 24.12.2
+      typescript:
+        specifier: 5.9.2
+        version: 5.9.2
+
+  packages/agent-runtime-contracts:
+    dependencies:
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
+    devDependencies:
+      '@types/node':
+        specifier: 24.12.2
+        version: 24.12.2
+      tsx:
+        specifier: ^4.21.0
+        version: 4.23.13
+      typescript:
+        specifier: 5.9.2
+        version: 5.9.2
+
+  packages/app-server:
+    dependencies:
+      '@noop-build/agent-protocol':
+        specifier: workspace:*
+        version: link:../agent-protocol
+      '@noop-build/agent-runtime-contracts':
+        specifier: workspace:*
+        version: link:../agent-runtime-contracts
+    devDependencies:
+      '@types/node':
+        specifier: 24.12.2
+        version: 24.12.2
+      esbuild:
+        specifier: 0.27.5
+        version: 0.27.5
+      typescript:
+        specifier: 5.9.2
+        version: 5.9.2
 
   packages/local-runtime-host:
     dependencies:

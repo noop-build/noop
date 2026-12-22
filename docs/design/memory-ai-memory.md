@@ -274,7 +274,7 @@ memory is on):
 | Hook trust | `hooks.state.<key>.trusted_hash` in each `thread/start` / `thread/resume` `config` | not needed | not needed |
 
 The hook definitions match what `ai-memory setup` writes, and are built by
-`packages/desktop/src/core/ai-memory/hooks.ts`. Skills are generated with
+`apps/desktop/src/core/ai-memory/hooks.ts`. Skills are generated with
 `ai-memory install-skills` into `<NOOP_HOME>/ai-memory/skills` when the server
 starts. Codex hooks passed with `-c` belong to the session-flags layer, which
 is not managed, so Codex needs trust for them. Noop reads each hook's key and
@@ -306,7 +306,7 @@ Rules for Noop:
   (`github.com/jazelly/ai-memory`). `noop` is upstream `main`
   (`github.com/akitaonrails/ai-memory`) plus Noop's own commits, and is always
   rebased onto upstream `main`; it is force-pushed after each rebase.
-- **Build script** `packages/desktop/scripts/build-ai-memory.mjs` runs
+- **Build script** `apps/desktop/scripts/build-ai-memory.mjs` runs
   `cargo build --release` for the binary and builds the TypeScript client in
   `companions/ai-memory-ts`. It records the built commit and does nothing when
   the submodule commit has not changed. The desktop `dev` and package scripts

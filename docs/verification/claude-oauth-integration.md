@@ -48,7 +48,7 @@ installed `claude` CLI (v2.1.270) — not assumed from memory. Findings:
 
 ## What was built
 
-- `packages/desktop/src/core/claude-oauth-login-controller.ts` (new):
+- `apps/desktop/src/core/claude-oauth-login-controller.ts` (new):
   `DesktopClaudeOAuthLoginController` spawns `claude setup-token` headlessly
   (piped stdio, no TTY — the CLI already degrades to plain scriptable output
   in that mode), regex-parses the printed authorize URL, forwards a
@@ -59,7 +59,7 @@ installed `claude` CLI (v2.1.270) — not assumed from memory. Findings:
   a real login). Also calls `claude auth status --json` once with the new
   token to fetch display identity (email, subscription type) — best-effort;
   a shape mismatch degrades to an unlabeled account rather than failing.
-- `packages/desktop/src/core/claude-account-manager.ts`: accounts now carry
+- `apps/desktop/src/core/claude-account-manager.ts`: accounts now carry
   `kind: 'apiKey' | 'oauth'` plus `email`/`planType`. New
   `startOAuthLogin()` / `submitOAuthCode()` / `cancelOAuthLogin()` methods and
   a `login` state machine (`idle` / `waiting` / `verifying` / `error`) on

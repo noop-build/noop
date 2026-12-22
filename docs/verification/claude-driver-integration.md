@@ -66,13 +66,13 @@ this correction).
   confirmed `Options.pathToClaudeCodeExecutable` lets the driver point the
   SDK at an explicit, pre-verified binary instead of the SDK's own lazy-fetch
   path, so this didn't have to be abandoned as originally assumed.
-- **`packages/desktop/src/core/account-registry-store.ts`** (new): the
+- **`apps/desktop/src/core/account-registry-store.ts`** (new): the
   agent-agnostic 30% of `codex-account-manager.ts` (atomic private-file
   writes, the `SafeStorage` type) extracted out so a second account manager
   doesn't re-implement it. `codex-account-manager.ts` was refactored to use
   it — its own pre-existing test suite (`codex-account-manager.test.ts`,
   6 tests) still passes unchanged, confirming no behavior regression.
-- **`packages/desktop/src/core/claude-account-manager.ts`** (new):
+- **`apps/desktop/src/core/claude-account-manager.ts`** (new):
   `DesktopClaudeAccountManager` — API-key account registry on top of the
   shared store, deliberately not generalizing the login-mechanics half
   (Codex's device-code flow and Claude's absence of one are genuinely
@@ -88,7 +88,7 @@ this correction).
   `desktop-api.ts`) plus a new `ClaudeAccessPanel` in `DesktopSettings.tsx`
   reachable via the existing Settings → Driver flow once `claude` is
   selected.
-- `packages/desktop/src/shared/local-agents.ts`: `claude`'s `management`
+- `apps/desktop/src/shared/local-agents.ts`: `claude`'s `management`
   flipped from `'coming-soon'` to `'supported'`, last, after everything else
   was verified.
 - `AGENTS.md`/`CLAUDE.md` written (identical content) at the root of this
@@ -156,7 +156,7 @@ interleaved.
   remove) was not visually confirmed.
 - **Settings UI has no automated UI-level test.** This repo has no
   Playwright/Electron-UI E2E harness for any driver (confirmed by checking:
-  Codex's own `CodexAccessPanel` has none either) — `packages/desktop`'s
+  Codex's own `CodexAccessPanel` has none either) — `apps/desktop`'s
   established test convention is `tsx --test` over `src/core`/`src/shared`
   logic, not rendered-component or click-through tests. `ClaudeAccessPanel`
   typechecks and compiles cleanly into the production renderer bundle, and

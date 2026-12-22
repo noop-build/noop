@@ -10,7 +10,7 @@ is no default bot.
 
 Bot-to-bot communication is communication between agent harnesses (Claude Code,
 Codex, Cursor, ...). Before 2026-11-22 it ran on an Orca-style engine in
-`packages/desktop/src/core/orchestration-coordinator.ts`. Its **transport** fit
+`apps/desktop/src/core/orchestration-coordinator.ts`. Its **transport** fit
 local CLI harnesses and worked. Its **semantics** did not fit bot teams, which
 is why this design replaced it:
 

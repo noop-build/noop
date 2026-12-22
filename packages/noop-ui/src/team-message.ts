@@ -2,7 +2,7 @@
 // deliver team messages (Desktop main's formatTeamBatch). Main writes the
 // banner; the UI recognizes it so a delivered batch is not shown as something
 // the user said. No Node or DOM imports. Desktop main keeps its own copy of the
-// banner, quiet marker and batch count (packages/desktop/src/shared/team-message.ts)
+// banner, quiet marker and batch count (apps/desktop/src/shared/team-message.ts)
 // because its CommonJS build cannot import this TypeScript-source package.
 
 /** The first line of every batch: `──── Noop team messages · N for <you> ────`. */

@@ -527,7 +527,7 @@ pnpm --filter noop-ui test         # pure view-model tests
 pnpm --filter noop-ui typecheck
 pnpm --filter noop-ui build        # dist/: JavaScript, type declarations, styles.css
 pnpm --filter noop-ui check:classes  # every Tailwind class in the sources carries `ucu:`
-pnpm --filter noop-ui build:mobile [output]  # the mobile app's chat WebView (default: mobile/src/session/unified-chat.generated.ts)
+pnpm --filter noop-ui build:mobile [output]  # the mobile app's chat WebView (default: apps/mobile/src/session/unified-chat.generated.ts)
 ```
 
 `smoke/` is a small Vite app that installs a packed tarball outside the monorepo and checks it in a browser: `pnpm pack`, then `sh smoke/run.sh noop-ui-<version>.tgz`. It uses Playwright's Chromium (`npx playwright install chromium`), or the browser at `CHROMIUM_PATH`.

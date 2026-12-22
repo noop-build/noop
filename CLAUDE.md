@@ -37,10 +37,10 @@ Keep code, comments, identifiers and commit messages in English. Preserve techni
 
 Window and pane resizing must stay at 60fps. Never do per-event work on resize:
 
-- Do not add `window.addEventListener('resize', ...)` in the renderer. Derive values from the window width with `useViewportDerivedValue` (`packages/desktop/src/renderer/hooks/useViewportDerivedValue.ts`). It is rAF-coalesced and re-renders only when the derived value actually changes. For layout that changes every pixel, use `applyDuringResize` to write CSS variables directly and let React catch up after the resize settles.
+- Do not add `window.addEventListener('resize', ...)` in the renderer. Derive values from the window width with `useViewportDerivedValue` (`apps/desktop/src/renderer/hooks/useViewportDerivedValue.ts`). It is rAF-coalesced and re-renders only when the derived value actually changes. For layout that changes every pixel, use `applyDuringResize` to write CSS variables directly and let React catch up after the resize settles.
 - Never call React `setState` with a fresh object on every resize frame, especially high in the tree (`DesktopApp`). Keep sizes that only event handlers read in a ref.
 - Every `ResizeObserver` needs a `resize-perf:` comment saying why its callback is cheap (ref write, no-op setState guard, or frame-throttled). Never re-run layout measurement (`getBoundingClientRect`, toggling classes to measure) on every render. Keep measure callbacks referentially stable and key their effects on the inputs that really change.
-- Coalesce other high-frequency handlers with `createFrameThrottle` (`packages/desktop/src/shared/frame-throttle.ts`).
+- Coalesce other high-frequency handlers with `createFrameThrottle` (`apps/desktop/src/shared/frame-throttle.ts`).
 - Guards: `src/shared/resize-perf-guard.test.ts` (static rules, part of `pnpm test`), and `pnpm --filter @noop-build/desktop perf:resize` against a dev instance started with `--remote-debugging-port=9339 --inspect=9239` (budget: p95 frame <= 25ms, long tasks <= 400ms during a scripted resize).
 
 # Real agent runs: no toy prompts
@@ -51,7 +51,7 @@ such as "Reply with exactly: X", "Count from 1 to 300", "Say hi", or "create a
 file containing hi". They waste quota and prove nothing.
 
 - Benchmark runs: a Frontier Harness task (`benchmarks/README.md`) through
-  `packages/desktop/scripts/orchestration-real-run.mjs --task <name>`. Easy
+  `apps/desktop/scripts/orchestration-real-run.mjs --task <name>`. Easy
   (`fix-git`) first; Medium when Easy is too short to exercise the behavior.
 - Dogfood runs: a real branch task on this repository, supervised and reviewed
   (see "Supervised dogfood runs" in `docs/verification/orchestration-real-run.md`).
@@ -100,7 +100,7 @@ scope, always.
 
 # User-facing CLI
 
-The user-facing CLI is `noop` (`pnpm noop`, or `node packages/desktop/bin/noop.mjs`
+The user-facing CLI is `noop` (`pnpm noop`, or `node apps/desktop/bin/noop.mjs`
 from this repo). Run `noop --help` and `noop <command> --help` for commands and
 flags. Add `--json` to a help command (`noop --help --json`,
 `noop exec --help --json`) for a machine-readable catalog. `noop exec

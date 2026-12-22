@@ -103,7 +103,7 @@ of those isolated files, not complete isolation of every native resource.
 ## Repeatable native failure verifier
 
 ```sh
-rtk proxy node packages/desktop/scripts/verify-codex-workflow-isolation.mjs
+rtk proxy node apps/desktop/scripts/verify-codex-workflow-isolation.mjs
 ```
 
 Observed coordinator result: exit `1`, `status=native-blocked`, 64 total Skills,

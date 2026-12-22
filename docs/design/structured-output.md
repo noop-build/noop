@@ -9,7 +9,7 @@ of OpenAI `response_format`:
 | `outputJson: true` | `json_object`: the final agent message must be a single JSON value. Implied by `outputSchema`. |
 
 `noop exec` is the main caller (see the CLI section of
-`packages/desktop/README.md`). The Desktop composer never sets either option, so
+`apps/desktop/README.md`). The Desktop composer never sets either option, so
 normal turns are unchanged.
 
 ## Result

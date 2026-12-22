@@ -7,7 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 const home = os.homedir()
-const desktopRoot = path.resolve(import.meta.dirname, '../desktop')
+const desktopRoot = path.resolve(import.meta.dirname, '../../apps/desktop')
 const binary = execFileSync('which', ['codex'], { encoding: 'utf8' }).trim()
 const binarySha256 = createHash('sha256')
   .update(await readFile(binary))

@@ -34,7 +34,7 @@ for them, not an upstream rating.
 ### Status
 
 Tasks run through the Noop agent chain with the orchestration real-run harness
-(`packages/desktop/scripts/orchestration-real-run.mjs --task <name>`), not
+(`apps/desktop/scripts/orchestration-real-run.mjs --task <name>`), not
 through Harbor's own runner. See
 [orchestration-real-run.md](../docs/verification/orchestration-real-run.md).
 

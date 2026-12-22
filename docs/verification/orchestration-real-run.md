@@ -61,7 +61,7 @@ Never print the value. `claude:claude-local` and `acct-local-codex` use those
 agents' own CLI logins.
 
 To see a profile's recent bot tasks without a running instance, run
-`NOOP_HOME=~/.noop-profiles/dev node packages/desktop/scripts/noop-tasks.mjs`
+`NOOP_HOME=~/.noop-profiles/dev node apps/desktop/scripts/noop-tasks.mjs`
 (read-only; `--limit N`, `--bot <id>`, `--json`, `--memory`).
 
 ## Rounds
@@ -90,7 +90,7 @@ their results are recorded.
    source ~/.noop-profiles/.env
    export NOOP_HOME=~/.noop-profiles/dev
    pnpm build:runtime
-   cd packages/desktop
+   cd apps/desktop
    pnpm run build:main
    node scripts/dev.mjs --remote-debugging-port=9339
    ```
@@ -107,7 +107,7 @@ their results are recorded.
 
    ```bash
    export NOOP_HOME=~/.noop-profiles/dev
-   cd packages/desktop
+   cd apps/desktop
    node scripts/orchestration-real-run.mjs \
      --account agent:cursor --as-bot <botId> --model 'auto-smart[optimize_for=cost]' \
      --task <name>
@@ -195,7 +195,7 @@ is still in its work folder.
 
 ```bash
 cd <this repository>          # the repository is the current directory's git toplevel
-node packages/desktop/scripts/orchestration-real-run.mjs \
+node apps/desktop/scripts/orchestration-real-run.mjs \
   --account agent:cursor --as-bot <botId> --model 'auto-smart[optimize_for=cost]' \
   --dogfood <brief.md>
 ```

@@ -1,6 +1,6 @@
 name: desktop-release
 
-# Releasing = bumping packages/desktop/package.json's version on main. Every push to main runs `check`;
+# Releasing = bumping apps/desktop/package.json's version on main. Every push to main runs `check`;
 # the build and publish jobs run only when that version is not yet in
 # https://downloads.noop.build/noop/desktop/latest.json. Builds stay unsigned. After publish, the npm
 # installer package and the winget manifest are updated to the same version.
@@ -31,7 +31,7 @@ jobs:
         name: Compare package version with the published one
         run: |
           set -euo pipefail
-          version="$(node -p "require('./packages/desktop/package.json').version")"
+          version="$(node -p "require('./apps/desktop/package.json').version")"
           code="$(curl -sS -o latest.json -w '%{http_code}' https://downloads.noop.build/noop/desktop/latest.json)"
           if [ "$code" = 404 ]; then
             published=none
@@ -122,12 +122,12 @@ jobs:
         with:
           name: noop-desktop-${{ matrix.name }}
           path: |
-            packages/desktop/release-oss/*.dmg
-            packages/desktop/release-oss/*.zip
-            packages/desktop/release-oss/*.exe
-            packages/desktop/release-oss/*.AppImage
-            packages/desktop/release-oss/*.blockmap
-            packages/desktop/release-oss/latest*.yml
+            apps/desktop/release-oss/*.dmg
+            apps/desktop/release-oss/*.zip
+            apps/desktop/release-oss/*.exe
+            apps/desktop/release-oss/*.AppImage
+            apps/desktop/release-oss/*.blockmap
+            apps/desktop/release-oss/latest*.yml
           if-no-files-found: error
 
   publish:
@@ -176,11 +176,11 @@ jobs:
           # so an interrupted run never advertises files that are not there yet.
           aws s3 cp release/ "$target/" --recursive --exclude '*.yml' --no-progress
           aws s3 cp release/ "$target/" --recursive --exclude '*' --include '*.yml' --cache-control no-cache --no-progress
-          node packages/desktop/scripts/desktop-release-latest.mjs write release "$VERSION"
+          node apps/desktop/scripts/desktop-release-latest.mjs write release "$VERSION"
           aws s3 cp release/latest.json "$target/latest.json" --cache-control no-cache --content-type application/json --no-progress
 
       - name: Check public downloads
-        run: node packages/desktop/scripts/desktop-release-latest.mjs check release "$VERSION"
+        run: node apps/desktop/scripts/desktop-release-latest.mjs check release "$VERSION"
 
       - name: Create GitHub release
         env:

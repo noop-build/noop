@@ -1,0 +1,46 @@
+import type { ImageSourcePropType } from 'react-native'
+import type { TuiAgent } from '../../vendor/orca/shared/agent-launch/catalog/tui-agent'
+
+// Bundle desktop-shared favicons for offline/regional access (#8451), via Metro’s src/shared watch.
+// Keep literal require paths: Metro cannot resolve dynamic agent-id asset paths.
+export const MOBILE_AGENT_ICON_ASSETS: Partial<Record<TuiAgent, ImageSourcePropType>> = {
+  openclaude: require('../../vendor/orca/shared/agent-icons/openclaude.png'),
+  grok: require('../../vendor/orca/shared/agent-icons/grok.png'),
+  copilot: require('../../vendor/orca/shared/agent-icons/copilot.png'),
+  opencode: require('../../vendor/orca/shared/agent-icons/opencode.png'),
+  opencode2: require('../../vendor/orca/shared/agent-icons/opencode.png'),
+  'mimo-code': require('../../vendor/orca/shared/agent-icons/mimo-code.png'),
+  ante: require('../../vendor/orca/shared/agent-icons/ante.png'),
+  trae: require('../../vendor/orca/shared/agent-icons/trae.png'),
+  'prime-agent': require('../../vendor/orca/shared/agent-icons/prime-agent.png'),
+  codebuddy: require('../../vendor/orca/shared/agent-icons/codebuddy.png'),
+  qoder: require('../../vendor/orca/shared/agent-icons/qoder.png'),
+  'qoder-cn': require('../../vendor/orca/shared/agent-icons/qoder-cn.png'),
+  gemini: require('../../vendor/orca/shared/agent-icons/gemini.png'),
+  antigravity: require('../../vendor/orca/shared/agent-icons/antigravity.png'),
+  goose: require('../../vendor/orca/shared/agent-icons/goose.png'),
+  amp: require('../../vendor/orca/shared/agent-icons/amp.png'),
+  kilo: require('../../vendor/orca/shared/agent-icons/kilo.png'),
+  kiro: require('../../vendor/orca/shared/agent-icons/kiro.png'),
+  crush: require('../../vendor/orca/shared/agent-icons/crush.png'),
+  aug: require('../../vendor/orca/shared/agent-icons/aug.png'),
+  autohand: require('../../vendor/orca/shared/agent-icons/autohand.png'),
+  cline: require('../../vendor/orca/shared/agent-icons/cline.png'),
+  codebuff: require('../../vendor/orca/shared/agent-icons/codebuff.png'),
+  freebuff: require('../../vendor/orca/shared/agent-icons/freebuff.png'),
+  'command-code': require('../../vendor/orca/shared/agent-icons/command-code.png'),
+  continue: require('../../vendor/orca/shared/agent-icons/continue.png'),
+  cursor: require('../../vendor/orca/shared/agent-icons/cursor.png'),
+  droid: require('../../vendor/orca/shared/agent-icons/droid.png'),
+  kimi: require('../../vendor/orca/shared/agent-icons/kimi.png'),
+  'mistral-vibe': require('../../vendor/orca/shared/agent-icons/mistral-vibe.png'),
+  'qwen-code': require('../../vendor/orca/shared/agent-icons/qwen-code.png'),
+  rovo: require('../../vendor/orca/shared/agent-icons/rovo.png'),
+  hermes: require('../../vendor/orca/shared/agent-icons/hermes.png'),
+  devin: require('../../vendor/orca/shared/agent-icons/devin.png'),
+  muse: require('../../vendor/orca/shared/agent-icons/muse.png'),
+  dsh: require('../../vendor/orca/shared/agent-icons/dsh.png'),
+  zcode: require('../../vendor/orca/shared/agent-icons/zcode.png'),
+  openclaw: require('../../vendor/orca/shared/agent-icons/openclaw.png'),
+  jcode: require('../../vendor/orca/shared/agent-icons/jcode.png')
+}

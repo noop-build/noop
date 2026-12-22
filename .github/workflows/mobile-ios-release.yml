@@ -1,15 +1,15 @@
 name: mobile-ios-release
 
-# Builds Noop Mobile and uploads it to TestFlight (mobile/fastlane/Fastfile). It stays off until the
+# Builds Noop Mobile and uploads it to TestFlight (apps/mobile/fastlane/Fastfile). It stays off until the
 # repository variable IOS_RELEASE_ENABLED is 'true' and the signing secrets below exist.
 on:
   push:
     branches: [main]
-    paths: [mobile/app.json]
+    paths: [apps/mobile/app.json]
   workflow_dispatch:
     inputs:
       release_version:
-        description: Exact version to release (empty keeps mobile/app.json's version)
+        description: Exact version to release (empty keeps apps/mobile/app.json's version)
         required: false
         default: ''
       bump_patch_version:
@@ -50,28 +50,28 @@ jobs:
       - name: Install root dependencies
         run: pnpm install --frozen-lockfile
 
-      # mobile/ is its own pnpm workspace; pnpm switches to mobile/package.json's packageManager version.
+      # apps/mobile is its own pnpm workspace; pnpm switches to apps/mobile/package.json's packageManager version.
       - name: Install mobile dependencies
-        working-directory: mobile
+        working-directory: apps/mobile
         run: pnpm install --frozen-lockfile
 
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '4.0'
           bundler-cache: true
-          working-directory: mobile
+          working-directory: apps/mobile
 
       # Writes the version and next TestFlight build number into app.json before prebuild copies them.
       - name: Resolve version and build number
-        working-directory: mobile
+        working-directory: apps/mobile
         env:
           RELEASE_VERSION: ${{ inputs.release_version }}
           BUMP_PATCH: ${{ inputs.bump_patch_version }}
         run: bundle exec fastlane ios prepare_release_version version:"$RELEASE_VERSION" bump_patch:"$BUMP_PATCH"
 
-      # mobile/ios is generated (gitignored); app.config.js reads the APNs mode from the environment.
+      # apps/mobile/ios is generated (gitignored); app.config.js reads the APNs mode from the environment.
       - name: Generate iOS project
-        working-directory: mobile
+        working-directory: apps/mobile
         env:
           NOOP_IOS_APS_ENVIRONMENT: production
         run: |
@@ -97,5 +97,5 @@ jobs:
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
 
       - name: Build and upload to TestFlight
-        working-directory: mobile
+        working-directory: apps/mobile
         run: bundle exec fastlane ios build_and_upload

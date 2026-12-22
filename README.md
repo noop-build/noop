@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="packages/desktop/resources/noop-logo.png" alt="Noop" width="64" valign="middle" /> Noop
+  <img src="apps/desktop/resources/noop-logo.png" alt="Noop" width="64" valign="middle" /> Noop
 </h1>
 
 <p align="center">
@@ -218,8 +218,8 @@ pnpm build
 pnpm dev
 ```
 
-To build an unsigned installer, copy `packages/desktop/.env.example` to
-`packages/desktop/.env.production`, set a valid HTTPS `AUTH_SERVICE_URL`,
+To build an unsigned installer, copy `apps/desktop/.env.example` to
+`apps/desktop/.env.production`, set a valid HTTPS `AUTH_SERVICE_URL`,
 leave `NOOP_DESKTOP_LOGIN_ENABLED=false`, and run `pnpm package:preview`.
 
 ## License

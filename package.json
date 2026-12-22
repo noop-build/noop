@@ -10,7 +10,7 @@
     "build:runtime": "pnpm --filter @noop-build/unified-agent-runtime build",
     "build": "pnpm build:runtime && pnpm --filter @noop-build/desktop build",
     "dev": "pnpm build:runtime && pnpm --filter @noop-build/desktop dev",
-    "noop": "node packages/desktop/bin/noop.mjs",
+    "noop": "node apps/desktop/bin/noop.mjs",
     "package:preview": "pnpm --filter @noop-build/desktop package:preview:oss",
     "typecheck": "pnpm --filter @noop-build/unified-agent-runtime typecheck && pnpm --filter noop-ui typecheck && pnpm --filter @noop-build/desktop typecheck",
     "test": "pnpm --filter @noop-build/orchestration-worker test && pnpm --filter @noop-build/unified-agent-runtime test && pnpm --filter noop-ui test && pnpm --filter @noop-build/desktop test"

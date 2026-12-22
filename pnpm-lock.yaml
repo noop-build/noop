@@ -2728,7 +2728,7 @@ packages:
     engines: {node: '>= 14'}
 
   agentic-fast@file:vendor/agentic-fast-0.1.0.tgz:
-    resolution: {integrity: sha512-6/kRpg4UMpT9ahl9P2Swe9VgnIF25gFad7mnUh+ZuR1zNAUnAjo3U9OIuhgxN6bJ2etcbD+18tHDXZ/255M/Lw==, tarball: file:vendor/agentic-fast-0.1.0.tgz}
+    resolution: {integrity: sha512-h5+4uNVcjg9UzxT3O5GodNrAYzC/Uer0b8vp8PXTc1vam34nNYuP0STw9ida6sxEqYRQXDjfLLgdRa6srveQwQ==, tarball: file:vendor/agentic-fast-0.1.0.tgz}
     version: 0.1.0
     engines: {node: '>=22.0.0'}
     hasBin: true

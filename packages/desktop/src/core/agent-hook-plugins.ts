@@ -5,7 +5,7 @@ import { copyFastSkill, shellQuote as quote } from './agentic-fast'
 import { writeCursorHookPlugin } from './ai-memory/hooks'
 import { writeFileAtomic } from './bots/fs-utils'
 
-type Command = { type: 'command'; command: string; matcher?: string; timeout?: number }
+type Command = { type: 'command'; command: string; matcher?: string; timeout?: number; loop_limit?: number }
 
 /** Cursor login shells can reset PATH. Keep the hook and its output wrapper in the same plugin. */
 async function cursorCommands(dir: string, rtk?: string): Promise<Record<string, Command[]>> {
@@ -30,6 +30,7 @@ async function cursorCommands(dir: string, rtk?: string): Promise<Record<string,
       { type: 'command', command: fast, matcher: '^(Read|Grep)$' },
       { type: 'command', command: `${command} fast`, matcher: '^(Shell|Write|Edit|StrReplace)$', timeout: 15 },
     ],
+    stop: [{ type: 'command', command: `${command} fast`, timeout: 15, loop_limit: 2 }],
   }
 }
 

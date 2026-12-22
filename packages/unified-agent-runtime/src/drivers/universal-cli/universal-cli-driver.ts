@@ -413,6 +413,7 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
     let messageItemId: string | null = null
     let turnUsage: AgentTokenUsage | undefined
     let accumulatedAssistantText = ''
+    let cursorFailure: string | undefined
     const stderr = new HeadTailBuffer(6000)
     const toolItems = new Map<string, string>()
 
@@ -496,6 +497,15 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
             appendText(event.result)
             return
           }
+          if (this.#spec.driverId === 'cursor' && event.type === 'result' && !event.parent_tool_use_id) {
+            if (event.is_error === true || (typeof event.subtype === 'string' && event.subtype.startsWith('error'))) {
+              cursorFailure = typeof event.result === 'string' && event.result.trim()
+                ? event.result.trim().slice(0, 2048)
+                : 'Cursor returned an error result.'
+            } else if (!sawText && typeof event.result === 'string') {
+              appendText(event.result)
+            }
+          }
           if (
             this.#spec.driverId === 'cursor' &&
             event.type === 'system' &&
@@ -556,9 +566,16 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
         }
       }
       session.activeChild = null
+      // An empty successful process exit is a driver failure, not malformed
+      // model JSON. Do not ask the model to repair a message it never sent.
+      if (this.#spec.driverId === 'cursor' && code === 0 && !accumulatedAssistantText.trim() && !toolItems.size) {
+        const phase = session.activeNativeSessionId ? 'after system/init' : 'before system/init'
+        const detail = stderr.text.trim().slice(-1000)
+        cursorFailure ??= `Cursor CLI exited 0 ${phase} without a message (input ${Buffer.byteLength(input)} bytes).${detail ? ' ' + detail : ''}`
+      }
       const status = session.interrupted
         ? 'interrupted'
-        : code === 0
+        : code === 0 && !cursorFailure
           ? 'completed'
           : 'failed'
       closeMessage(status === 'completed' ? 'completed' : 'interrupted')
@@ -573,24 +590,14 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
           this.#emit(session.sessionId, turnId, { type: 'item.completed', item: done })
         }
       }
-      this.#finishTurn(
-        session,
-        turnId,
-        startedAt,
-        status,
-        accumulatedAssistantText,
-        status === 'failed'
-          ? cliFailure(
-              stderr.text.trim() ||
-                (signal
-                  ? `${this.#spec.driverId} CLI was stopped by ${signal}.`
-                  : code !== null
-                    ? `${this.#spec.driverId} CLI exited with code ${code}.`
-                    : `${this.#spec.driverId} CLI exited.`)
-            )
-          : undefined,
-        turnUsage
-      )
+      let failure
+      if (status === 'failed') {
+        const reason = signal ? `was stopped by ${signal}` : code !== null ? `exited with code ${code}` : 'exited'
+        failure = cursorFailure
+          ? { code: 'cursor_result_failed', message: cursorFailure }
+          : cliFailure(stderr.text.trim() || `${this.#spec.driverId} CLI ${reason}.`)
+      }
+      this.#finishTurn(session, turnId, startedAt, status, accumulatedAssistantText, failure, turnUsage)
     })
     // A CLI can update a tool result until its stream closes, even after the first result.
     child.once('close', () => {

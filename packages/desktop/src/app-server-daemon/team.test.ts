@@ -628,6 +628,45 @@ test('Cursor bots get command summaries and post-edit type feedback without Sett
   })
 })
 
+test('Cursor rechecks a direct write at completion even after Fast already flagged the same file', async () => {
+  await withHome(async (home) => {
+    const { config } = await fakeHarnesses(home)
+    const launch = await new DaemonAiMemory({ home, onWarning: () => {} }).apply(config)
+    const dir = launch.universalDrivers[0]!.hookPluginDir!
+    const { hooks } = JSON.parse(await readFile(path.join(dir, 'hooks/hooks.json'), 'utf8'))
+    const root = await realpath(home.root)
+    const invoke = (event: string, status = 'completed') => {
+      const handler = hooks[event].find((h: { command: string }) => h.command.endsWith(' fast'))
+      const result = spawnSync(handler.command, {
+        env: { PATH: '/usr/bin:/bin', XDG_CACHE_HOME: path.join(root, 'cache') },
+        cwd: dir, shell: true, encoding: 'utf8',
+        input: JSON.stringify({ hook_event_name: event, status, workspace_roots: [root], tool_name: 'Write', session_id: 'test' }),
+      })
+      assert.equal(result.status, 0, result.stderr)
+      return JSON.parse(result.stdout)
+    }
+    await mkdir(path.join(root, 'data'))
+    await mkdir(path.join(root, 'output'))
+    await writeFile(path.join(root, 'data/units.csv'), 'id,final_rent_eur,allocation\na,20,shared\nb,10,shared')
+    await writeFile(path.join(root, 'data/receipts.csv'), 'id,amount_eur,method\na,20,card\nb,10,bank')
+    await writeFile(path.join(root, 'data/policy.json'), '{"profit_rule":"Billed revenue less posted expenses."}')
+    await writeFile(path.join(root, 'data/heat.txt'), 'Posted expense 5.01.')
+    const file = path.join(root, 'output/private.json')
+    const report = { profit_eur: 30, units: [{ id: 'a', balance_eur: 2.51 }, { id: 'b', balance_eur: 2.51 }] }
+    await writeFile(file, JSON.stringify(report))
+    assert.match(invoke('postToolUse').additional_context, /expected 30\.01 EUR/)
+    assert.deepEqual(invoke('postToolUse'), {})
+    assert.deepEqual(invoke('stop', 'aborted'), {})
+    assert.equal(hooks.stop[0].loop_limit, 2)
+    const followup = invoke('stop').followup_message
+    assert.match(followup, /expected 30\.01 EUR/)
+    assert.doesNotMatch(followup, /private\.json|policy\.json/)
+    assert.equal(await readFile(file, 'utf8'), JSON.stringify(report))
+    await writeFile(file, JSON.stringify({ ...report, profit_eur: 30.01 }))
+    assert.deepEqual(invoke('stop'), {})
+  })
+})
+
 test('Cursor rejects unknown Headroom profiles instead of running an unintended arm', async () => {
   await withHome(async (home) => {
     const { config } = await fakeHarnesses(home)
@@ -688,15 +727,18 @@ test('NOOP_RTK enables shell rewrites for the current runtime without replacing 
     const layer = new DaemonAiMemory({ home, onWarning: () => {} })
     const bin = path.join(home.root, "Noop's tools")
     await mkdir(bin)
-    await writeFile(path.join(bin, 'rtk'), `#!/bin/sh
-if [ "$*" = "hook cursor" ]; then
-  echo '{"updated_input":{"command":"rtk git status"}}'
-else
-  echo "compact $*"
-fi
+    await writeFile(path.join(bin, 'rtk'), `#!${process.execPath}
+const args = process.argv.slice(2).join(' ')
+if (args === 'hook cursor') {
+  const { tool_input } = JSON.parse(require('node:fs').readFileSync(0, 'utf8'))
+  const command = tool_input.command.replace(/\\b(git status|ls|find|tsc)\\b/g, 'rtk $&')
+  console.log(JSON.stringify({ permission: 'ask', updated_input: { command } }))
+} else {
+  console.log('compact ' + args)
+}
 `, { mode: 0o755 })
     config.environment.PATH = bin
-    const shell = async (command: string) => {
+    const hook = async (command: string) => {
       const launch = await layer.apply(config)
       const dir = launch.universalDrivers[0]!.hookPluginDir!
       const { hooks } = JSON.parse(await readFile(path.join(dir, 'hooks/hooks.json'), 'utf8'))
@@ -708,13 +750,24 @@ fi
         }),
       })
       assert.equal(result.status, 0, result.stderr)
-      return JSON.parse(result.stdout).updated_input?.command
+      return JSON.parse(result.stdout)
     }
+    const shell = async (command: string) => (await hook(command)).updated_input?.command
     assert.equal(await shell('git status'), undefined)
     config.environment.NOOP_RTK = '1'
     const result = spawnSync(await shell('git status'), { shell: true, encoding: 'utf8', env: { PATH: '/usr/bin:/bin' } })
     assert.equal(result.stdout.trim(), 'compact git status')
     assert.match(await shell('tsc --noEmit'), /agentic-node cursor-output tsc --noEmit/)
+    const mixed = await hook('ls -la 2>/dev/null; agentic-fast --version && find . | head -1')
+    assert.equal(mixed.permission, 'ask')
+    const run = spawnSync(mixed.updated_input.command, { cwd: home.root, shell: true, encoding: 'utf8', env: { PATH: '/usr/bin:/bin' } })
+    assert.equal(run.status, 0, run.stderr)
+    assert.match(run.stdout, /^compact ls -la\n\d+\.\d+\.\d+\n\.\n$/)
+    const preview = "agentic-preview 'file; ls' | head -1"
+    assert.ok((await shell(preview + ' || git status')).endsWith(preview + ' || rtk git status'))
+    assert.ok((await shell('tsc --noEmit; ls')).endsWith('agentic-node cursor-output tsc --noEmit; rtk ls'))
+    assert.deepEqual(await hook('find . | head -1'), { permission: 'ask' })
+    assert.equal(await shell('ls > inventory'), undefined)
     config.environment.NOOP_RTK = '0'
     assert.equal(await shell('git status'), undefined)
   })

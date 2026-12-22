@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::accounts_model::{AccountStatuses, ClaudeCliModel, CodexModel, LocalAgent, LocalAgentSnapshot, codex_model_rank};
-use crate::composer_model::is_blocked_model;
+use crate::composer_model::is_allowed_model;
 
 // --- Agent runtime ---
 
@@ -139,18 +139,18 @@ pub fn effort_options(harness: &str, overrides: &HarnessOverrides, catalog: Opti
     if narrowed.is_empty() { all.to_vec() } else { narrowed }
 }
 
-/// `getClaudeModelChoices(models, null)`: drop blocked rows (by value or resolved model); the
+/// `getClaudeModelChoices(models, null)`: drop rows off the allowlist (by resolved model, else value); the
 /// CLI's `default` row is the default, else the first. Answers (id, display name, is default).
 pub fn claude_model_choices(models: &[ClaudeCliModel]) -> Vec<(String, String, bool)> {
     let listed: Vec<&ClaudeCliModel> =
-        models.iter().filter(|m| !is_blocked_model(&m.value) && !m.resolved_model.as_deref().is_some_and(is_blocked_model)).collect();
+        models.iter().filter(|m| is_allowed_model(m.resolved_model.as_deref().filter(|r| !r.is_empty()).unwrap_or(&m.value))).collect();
     let default = listed.iter().position(|m| m.value == "default").unwrap_or(0);
     listed.iter().enumerate().map(|(ix, m)| (m.value.clone(), m.display_name.clone(), ix == default)).collect()
 }
 
-/// `getHarnessModelChoices('codex', { codexModels })`: unblocked, in `compareCodexModels` order (stable).
+/// `getHarnessModelChoices('codex', { codexModels })`: allowed, in `compareCodexModels` order (stable).
 pub fn codex_model_choices(models: &[CodexModel]) -> Vec<&CodexModel> {
-    let mut rows: Vec<&CodexModel> = models.iter().filter(|m| !is_blocked_model(&m.id)).collect();
+    let mut rows: Vec<&CodexModel> = models.iter().filter(|m| is_allowed_model(&m.id)).collect();
     rows.sort_by_key(|m| codex_model_rank(m));
     rows
 }
@@ -373,15 +373,15 @@ mod tests {
     }
 
     // `DefaultModelsPanel` rows: Codex by `compareCodexModels` with the account's `model` as value,
-    // Claude without blocked rows and the CLI's `default`, OpenCode from the CLI list.
+    // Claude without rows off the allowlist and the CLI's `default`, OpenCode from the CLI list.
     #[test]
     fn default_model_options_match_ts() {
         let mut s = AccountStatuses::default();
         s.apply_event("desktop:codex-auth-status-changed", json!({ "accounts": [
             { "accountRef": "a", "isDefault": false, "models": [] },
             { "accountRef": "b", "isDefault": true, "models": [
-                { "id": "luna", "model": "gpt-6-luna", "displayName": "Luna" },
-                { "id": "sol", "model": "gpt-6.2-sol", "displayName": "Sol" },
+                { "id": "gpt-6-luna", "model": "gpt-6-luna", "displayName": "Luna" },
+                { "id": "gpt-6.2-sol", "model": "gpt-6.2-sol", "displayName": "Sol" },
                 { "id": "gpt-5.5", "model": "gpt-5.5", "displayName": "Old" } ] } ] }));
         s.apply_event("desktop:claude-auth-status-changed", json!({ "accounts": [{ "accountRef": "c", "isDefault": true, "models": [
             { "value": "default", "resolvedModel": null, "displayName": "Default (recommended)" },

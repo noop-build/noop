@@ -131,7 +131,7 @@ test('universal-cli harnesses show their Default row and send no model', () => {
   assert.deepEqual(getHarnessModelChoices('aider', {}), [])
 })
 
-test('the blocklist applies to catalog-fed lists', () => {
+test('the allowlist applies to catalog-fed lists', () => {
   const agentModels = catalogAgentModels([
     {
       harness: 'opencode',

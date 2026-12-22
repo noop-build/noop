@@ -4,7 +4,9 @@
 //   dist/catalog.{mjs,cjs} for Desktop's CJS main process (this package ships
 //   TypeScript source only, so main must never value-import it directly).
 // - `noop-ui/workspace` re-exports it for the renderer.
-// Keep this file free of imports so it stays isomorphic.
+// Import nothing but data here so it stays isomorphic.
+
+import allowedModels from './allowed-models.json' with { type: 'json' }
 
 export const AGENT_HARNESS_IDS = [
   'codex',
@@ -637,74 +639,6 @@ export function compareCodexModels(
 
 // ---- Multi-Harness Model Choices & Account Routing ----
 
-/**
- * Global blocklist of superseded models. Noop never offers or picks these,
- * even when an agent CLI still lists them. Entries are normalized family ids
- * (see normalizeModelId); an entry also covers its suffixed variants
- * (`-thinking-high`, `-fast`, `-20251001`) but not a newer point version
- * (`claude-opus-5` does not block `claude-opus-5-6`).
- */
-export const BLOCKED_MODEL_FAMILIES: readonly string[] = [
-  // Claude: keep Opus 5.6, Sonnet 5.6, Haiku 5.5, Fable 5.2.
-  'claude-opus-5-5',
-  'claude-opus-5',
-  'claude-opus-4',
-  'claude-opus-4-8',
-  'claude-opus-4-7',
-  'claude-opus-4-6',
-  'claude-opus-4-5',
-  'claude-sonnet-5-5',
-  'claude-sonnet-5',
-  'claude-sonnet-4',
-  'claude-sonnet-4-6',
-  'claude-sonnet-4-5',
-  'claude-haiku-4-5',
-  'claude-fable-5',
-  'claude-fable-5-1',
-  // Cursor's version-first Claude ids (claude-4.6-opus, claude-4.5-sonnet, claude-4-sonnet).
-  'claude-4',
-  'claude-4-5',
-  'claude-4-6',
-  // GPT named lines: keep gpt-6.3-astra, gpt-6.2-sol, gpt-6.1-terra, gpt-6-luna.
-  'gpt-6-2-astra',
-  'gpt-6-astra',
-  'gpt-6-1-sol',
-  'gpt-6-sol',
-  'gpt-5-6-sol',
-  'gpt-5-6-terra',
-  'gpt-5-6-luna',
-  // GPT plain line: superseded by the gpt-6.x lines.
-  'gpt-5-5',
-  'gpt-5-4',
-  'gpt-5-3-codex',
-  'gpt-5-2',
-  'gpt-5-1',
-  'gpt-5-mini',
-  // Grok: keep grok-4.7 and its variants.
-  'grok-4-6',
-  'grok-4-5',
-  'cursor-grok-4-6',
-  'cursor-grok-4-5',
-  // Gemini: keep gemini-4-carbon, gemini-4-neon, gemini-helium (succeeds gemini-4-hydrogen).
-  'gemini-4-hydrogen',
-  'gemini-4-argon',
-  'gemini-3-8-flash',
-  'gemini-3-7-flash',
-  'gemini-3-6-flash',
-  'gemini-3-5-flash',
-  'gemini-3-flash',
-  'gemini-3-1-pro',
-  // Kimi: keep kimi-k3.1-pro.
-  'kimi-k3',
-  'kimi-k2-7-code',
-  // GLM: keep glm-5.4 and glm-5.3-flash. A bare `glm-5-3` entry would also block
-  // the Flash line, so list Cursor's effort variants of glm-5.3 (`glm-5p3-*`).
-  'glm-5p3-low',
-  'glm-5p3-high',
-  'glm-5p3-max',
-  'glm-5-2',
-]
-
 /** Lowercase, drop `[...]` overrides, zero-width chars and provider prefixes, `.` → `-`. */
 function normalizeModelId(id: string): string {
   const bare = id
@@ -715,20 +649,29 @@ function normalizeModelId(id: string): string {
   return bare.slice(Math.max(bare.lastIndexOf('/'), bare.lastIndexOf(':')) + 1).replace(/\./g, '-')
 }
 
-function isBlockedModelId(id: string): boolean {
-  const normalized = normalizeModelId(id)
-  if (!normalized) return false
-  return BLOCKED_MODEL_FAMILIES.some(
-    (entry) =>
-      normalized === entry ||
-      (normalized.startsWith(`${entry}-`) &&
-        !/^\d{1,2}(-|$)/.test(normalized.slice(entry.length + 1)))
-  )
+/**
+ * Whether one allowlist family occurs in a normalized id as whole `-` segments.
+ * Prefixes (`sub2api-`, `cursor-`) and suffixes (`-thinking-high`, `-20251001`)
+ * match; another point version does not (`gpt-6-luna` is not `gpt-6-luna-2`).
+ */
+function matchesModelFamily(normalized: string, family: string): boolean {
+  const id = `-${normalized}-`
+  const at = id.indexOf(`-${family}-`)
+  return at !== -1 && !/^\d{1,2}-/.test(id.slice(at + family.length + 2))
 }
 
-/** True when the model (or, for Claude alias rows, the model it resolves to) is blocked. */
-export function isBlockedModel(id: string, resolvedModel?: string | null): boolean {
-  return isBlockedModelId(id) || (resolvedModel ? isBlockedModelId(resolvedModel) : false)
+/**
+ * Global model allowlist (allowed-models.json, also compiled into the native
+ * client). Noop only offers and sends these, whatever else an agent CLI lists.
+ * `families` are normalized ids (see normalizeModelId), with extra entries for
+ * harnesses that spell a model differently; `exact` holds the CLIs' own aliases.
+ * An empty id is a CLI's "use my default" row and is allowed. A Claude alias
+ * row is judged by the model it resolves to.
+ */
+export function isAllowedModel(id: string, resolvedModel?: string | null): boolean {
+  const normalized = normalizeModelId(resolvedModel || id)
+  if (!normalized || allowedModels.exact.includes(normalized)) return true
+  return allowedModels.families.some((family) => matchesModelFamily(normalized, family))
 }
 
 export type HarnessModelChoice = {
@@ -748,7 +691,7 @@ export type ClaudeCliModel = {
 export const CLAUDE_CLI_DEFAULT_MODEL = 'default'
 
 export function getClaudeModelChoices(models: readonly ClaudeCliModel[]): HarnessModelChoice[] {
-  const allowed = models.filter((m) => !isBlockedModel(m.value, m.resolvedModel))
+  const allowed = models.filter((m) => isAllowedModel(m.value, m.resolvedModel))
   const defaultModel = allowed.find((m) => m.value === CLAUDE_CLI_DEFAULT_MODEL) ?? allowed[0]
   return allowed.map((m) => ({
     id: m.value,
@@ -773,7 +716,7 @@ export const CLI_LISTED_MODEL_AGENT_IDS: readonly AgentHarnessId[] = [
 export function getAgentCliModelChoices(
   models: readonly HarnessModelChoice[]
 ): HarnessModelChoice[] {
-  const allowed = models.filter((model) => !isBlockedModel(model.id))
+  const allowed = models.filter((model) => isAllowedModel(model.id))
   const defaultModel = allowed.find((model) => model.isDefault) ?? allowed[0]
   return allowed.map((model) => ({
     id: model.id,
@@ -792,7 +735,7 @@ function resolveCliListedModelRef(
   models: readonly HarnessModelChoice[] | undefined
 ): string | null {
   const choices = getAgentCliModelChoices(models ?? [])
-  if (choices.length === 0) return picked && !isBlockedModel(picked) ? picked : null
+  if (choices.length === 0) return picked && isAllowedModel(picked) ? picked : null
   // An empty id is the CLI's own default row (OpenCode): send no model.
   return (
     (
@@ -813,7 +756,7 @@ export function getHarnessModelChoices(
 ): HarnessModelChoice[] {
   if (agentId === 'codex') {
     return (options.codexModels ?? [])
-      .filter((model) => !isBlockedModel(model.id))
+      .filter((model) => isAllowedModel(model.id))
       .sort(compareCodexModels)
   }
   if (agentId === 'claude') {
@@ -849,7 +792,7 @@ export function resolveAccountModelRef(
     if (choices.length === 0) {
       // The account's list is not read (yet): keep a pick from an earlier
       // list, else send no model and let the CLI choose.
-      const usable = picked && picked !== CLAUDE_CLI_DEFAULT_MODEL && !isBlockedModel(picked)
+      const usable = picked && picked !== CLAUDE_CLI_DEFAULT_MODEL && isAllowedModel(picked)
       return usable ? `claude/anthropic/${picked}` : null
     }
     const chosen =
@@ -898,9 +841,9 @@ export function resolveAccountModelRef(
       )
     }
     const picked = modelsByAgent[agentKey]
-    return picked && !isBlockedModel(picked) ? picked : null
+    return picked && isAllowedModel(picked) ? picked : null
   }
-  const models = (options.codexModels ?? []).filter((m) => !isBlockedModel(m.id))
+  const models = (options.codexModels ?? []).filter((m) => isAllowedModel(m.id))
   const chosen =
     models.find((m) => m.id === modelsByAgent.codex) ??
     models.find((m) => m.isDefault) ??

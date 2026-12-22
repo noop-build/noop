@@ -4,7 +4,7 @@ import { copyFile, mkdtemp, rm, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import type { HarnessModelCapabilities } from '@noop-build/agent-runtime-contracts' with { 'resolution-mode': 'import' }
-import { isBlockedModel } from '@noop-build/unified-agent-runtime/catalog'
+import { isAllowedModel } from '@noop-build/unified-agent-runtime/catalog'
 import {
   COPILOT_ACP_ARGS,
   hermesAcpArgs,
@@ -115,7 +115,7 @@ export function runCliListCommand(input: {
 /**
  * `opencode models --verbose`: each model is a `provider/id` line followed by
  * its JSON metadata. OpenCode marks no default: the default is the `model` the
- * user's OpenCode config sets, when listed and not blocklisted. Otherwise an
+ * user's OpenCode config sets, when listed and allowlisted. Otherwise an
  * "OpenCode default" row with an empty id leads, so no model is passed and
  * OpenCode picks its own.
  */
@@ -133,7 +133,7 @@ export function parseOpenCodeModels(
   }
   const configured = configuredModel?.trim()
   const defaultId =
-    configured && !isBlockedModel(configured) && rows.some((row) => row.id === configured)
+    configured && isAllowedModel(configured) && rows.some((row) => row.id === configured)
       ? configured
       : null
   const models = rows.map((row): DesktopAgentCliModel => {

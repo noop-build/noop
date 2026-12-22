@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { CLAUDE_CLI_DEFAULT_MODEL, isBlockedModel } from '@noop-build/unified-agent-runtime/catalog'
+import { CLAUDE_CLI_DEFAULT_MODEL, isAllowedModel } from '@noop-build/unified-agent-runtime/catalog'
 import { isPlainObject, parseToml } from '@noop-build/unified-agent-runtime/unifier'
 import { writeFileAtomic } from './bots/fs-utils'
 
@@ -102,12 +102,12 @@ export function overlayCodexConfigOverrides(overrides: HarnessOverrides): string
 /**
  * The thread modelRef for a harness's overlay model, in the form the App
  * Server takes (`codex/openai/<model>`, `claude/anthropic/<model>`, else the
- * native id). Null when unset, blocklisted, or Claude's own `default` row.
+ * native id). Null when unset, not allowlisted, or Claude's own `default` row.
  */
 export function overlayModelRef(overrides: HarnessOverrides, agentId: string): string | null {
   if (!isHarnessOverrideId(agentId)) return null
   const model = overrides[agentId]?.model
-  if (!model || isBlockedModel(model)) return null
+  if (!model || !isAllowedModel(model)) return null
   if (agentId === 'codex') return `codex/openai/${model}`
   if (agentId === 'claude') return model === CLAUDE_CLI_DEFAULT_MODEL ? null : `claude/anthropic/${model}`
   return model

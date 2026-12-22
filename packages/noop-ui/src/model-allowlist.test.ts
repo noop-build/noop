@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { getClaudeModelChoices, isBlockedModel } from './catalog'
+import { getClaudeModelChoices, isAllowedModel } from './catalog'
 
 // Ids taken from the real CLI lists (Claude initialize, Codex model/list,
 // cursor-agent models, grok models, opencode/pi github-copilot rows).
-test('isBlockedModel blocks superseded generations across CLI id styles', () => {
+test('isAllowedModel rejects older generations and unlisted models', () => {
   for (const id of [
     'claude-opus-5-5',
     'claude-opus-5-5-max-fast',
@@ -50,6 +50,11 @@ test('isBlockedModel blocks superseded generations across CLI id styles', () => 
     'kimi-k2.7-code',
     'kimi-k2.7-code-preview',
     'glm-5p3-high',
+    'glm-5.3',
+    'sub2api-gpt-5.5',
+    'claude-opus-5-7',
+    'composer-2',
+    'unknown-model',
     'glm-5.2',
     'glm-5.2-flash',
     'gpt-6.1-sol',
@@ -57,11 +62,11 @@ test('isBlockedModel blocks superseded generations across CLI id styles', () => 
     'gpt-6.2-astra',
     'gpt-6.2-astra-high',
   ]) {
-    assert.equal(isBlockedModel(id), true, id)
+    assert.equal(isAllowedModel(id), false, id)
   }
 })
 
-test('isBlockedModel keeps the newest generation and other lines', () => {
+test('isAllowedModel accepts the newest generation across CLI id styles', () => {
   for (const id of [
     'claude-opus-5-6',
     'claude-opus-5-6-max-fast',
@@ -84,18 +89,24 @@ test('isBlockedModel keeps the newest generation and other lines', () => {
     'glm-5.3-flash-free',
     'glm-5p3-flash-high',
     'mai-code-2',
+    'sub2api-gpt-6-luna',
+    'sub2api/deepseek/deepseek-v4.1-flash-1017',
+    'copilot:claude-sonnet-5.6',
+    'claude-5.6-opus-high-thinking',
+    'auto-smart[optimize_for=cost]',
+    'composer-2.5',
     'deepseek-flash',
     'auto',
     'default',
     '',
   ]) {
-    assert.equal(isBlockedModel(id), false, id)
+    assert.equal(isAllowedModel(id), true, id)
   }
 })
 
 test('Claude alias rows are judged by the model they resolve to', () => {
-  assert.equal(isBlockedModel('sonnet', 'claude-sonnet-5-6'), false)
-  assert.equal(isBlockedModel('default', 'claude-opus-5'), true)
+  assert.equal(isAllowedModel('sonnet', 'claude-sonnet-5-6'), true)
+  assert.equal(isAllowedModel('default', 'claude-opus-5'), false)
   const choices = getClaudeModelChoices([
     { value: 'default', resolvedModel: 'claude-opus-5', displayName: 'Default' },
     { value: 'opus', resolvedModel: 'claude-opus-5-6', displayName: 'Opus 5.6' },

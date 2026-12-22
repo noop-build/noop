@@ -21,7 +21,7 @@ import type { readClaudeLimits } from './claude-usage'
 import {
   CLI_LISTED_MODEL_AGENT_IDS,
   getAgentCliModelChoices,
-  isBlockedModel,
+  isAllowedModel,
   type HarnessModelChoice,
 } from '@noop-build/unified-agent-runtime/catalog'
 import { LOCAL_CODEX_ACCOUNT_REF } from './codex-profile-ids'
@@ -2967,13 +2967,13 @@ export function resolveUnblockedModelRef(
   allClaudeModels: ReadonlyArray<{ value: string; resolvedModel: string | null }>,
   cliModels: readonly HarnessModelChoice[]
 ): string | null {
-  // Superseded (blocklisted) models are never sent: drop such a request and
-  // such Claude rows, and fall back to the agent's first non-blocked default.
-  const requestedModelRef = requested && !isBlockedModel(requested) ? requested : null
+  // Models off the allowlist are never sent: drop such a request and
+  // such Claude rows, and fall back to the agent's first allowed default.
+  const requestedModelRef = requested && isAllowedModel(requested) ? requested : null
   if (requestedModelRef) return requestedModelRef
   if (agentId === 'claude') {
-    const claudeModels = allClaudeModels.filter((m) => !isBlockedModel(m.value, m.resolvedModel))
-    // Sending no model lets the CLI apply its `default` row, unless that row is blocked.
+    const claudeModels = allClaudeModels.filter((m) => isAllowedModel(m.value, m.resolvedModel))
+    // Sending no model lets the CLI apply its `default` row, unless that row is not allowed.
     if (allClaudeModels.length === 0 || claudeModels.some((m) => m.value === 'default')) {
       return null
     }
@@ -2981,7 +2981,7 @@ export function resolveUnblockedModelRef(
   }
   if (CLI_LISTED_MODEL_AGENT_IDS.includes(agentId)) {
     const cliDefault = cliModels.find((model) => model.isDefault)
-    if (!cliDefault || !isBlockedModel(cliDefault.id)) return null
+    if (!cliDefault || isAllowedModel(cliDefault.id)) return null
     return getAgentCliModelChoices(cliModels).find((choice) => choice.isDefault)?.id || null
   }
   return null

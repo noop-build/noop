@@ -1,7 +1,7 @@
 //! The pure composer logic, ported from `packages/noop-ui/src/composer-model.ts`
 //! (permission modes and auto-approval, send/stop/steer state, slash commands, context
 //! usage), the model-list rules of `agent-runtime-contracts/src/harness-catalog.ts`
-//! (`isBlockedModel`, `getAgentCliModelChoices`) and `harness-model-catalog.ts`, and the
+//! (`isAllowedModel`, `getAgentCliModelChoices`) and `harness-model-catalog.ts`, and the
 //! effort options of `components/ConversationWorkspace.tsx`.
 
 use noop_client::protocol::{Approval, InputPart, ItemBody, Turn, UsageSnapshot};
@@ -667,17 +667,16 @@ pub fn derive_context_usage_summary(
 
 // ---- models ----
 
-/// `BLOCKED_MODEL_FAMILIES` (harness-catalog.ts).
-const BLOCKED_MODEL_FAMILIES: [&str; 49] = [
-    "claude-opus-5-5", "claude-opus-5", "claude-opus-4", "claude-opus-4-8", "claude-opus-4-7", "claude-opus-4-6",
-    "claude-opus-4-5", "claude-sonnet-5-5", "claude-sonnet-5", "claude-sonnet-4", "claude-sonnet-4-6",
-    "claude-sonnet-4-5", "claude-haiku-4-5", "claude-fable-5", "claude-fable-5-1", "claude-4", "claude-4-5",
-    "claude-4-6", "gpt-6-2-astra", "gpt-6-astra", "gpt-6-1-sol", "gpt-6-sol", "gpt-5-6-sol", "gpt-5-6-terra",
-    "gpt-5-6-luna", "gpt-5-5", "gpt-5-4", "gpt-5-3-codex", "gpt-5-2", "gpt-5-1", "gpt-5-mini", "grok-4-6", "grok-4-5",
-    "cursor-grok-4-6", "cursor-grok-4-5", "gemini-4-hydrogen", "gemini-4-argon", "gemini-3-8-flash",
-    "gemini-3-7-flash", "gemini-3-6-flash", "gemini-3-5-flash", "gemini-3-flash", "gemini-3-1-pro", "kimi-k3",
-    "kimi-k2-7-code", "glm-5p3-low", "glm-5p3-high", "glm-5p3-max", "glm-5-2",
-];
+#[derive(serde::Deserialize)]
+struct AllowedModels {
+    exact: Vec<String>,
+    families: Vec<String>,
+}
+
+/// The allowlist shared with `isAllowedModel` (harness-catalog.ts).
+static ALLOWED_MODELS: std::sync::LazyLock<AllowedModels> = std::sync::LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../../agent-runtime-contracts/src/allowed-models.json")).expect("allowed-models.json")
+});
 
 /// Lowercase, drop `[...]` overrides, zero-width chars and provider prefixes, `.` to `-`.
 fn normalize_model_id(id: &str) -> String {
@@ -697,18 +696,19 @@ fn normalize_model_id(id: &str) -> String {
     bare[start..].replace('.', "-")
 }
 
-pub fn is_blocked_model(id: &str) -> bool {
+/// `isAllowedModel` (harness-catalog.ts) for one id; pass a Claude alias row's resolved model.
+pub fn is_allowed_model(id: &str) -> bool {
     let normalized = normalize_model_id(id);
-    if normalized.is_empty() {
-        return false;
+    if normalized.is_empty() || ALLOWED_MODELS.exact.contains(&normalized) {
+        return true;
     }
-    BLOCKED_MODEL_FAMILIES.iter().any(|entry| {
-        normalized == *entry
-            || normalized.strip_prefix(&format!("{entry}-")).is_some_and(|rest| {
-                // A newer point version (`claude-opus-5` vs `claude-opus-5-6`) is not blocked.
-                let digits = rest.chars().take_while(char::is_ascii_digit).count();
-                !((1..=2).contains(&digits) && rest[digits..].chars().next().is_none_or(|c| c == '-'))
-            })
+    let id = format!("-{normalized}-");
+    ALLOWED_MODELS.families.iter().any(|family| {
+        id.split_once(&format!("-{family}-")).is_some_and(|(_, rest)| {
+            // Another point version (`gpt-6-luna-2` vs `gpt-6-luna`) does not match.
+            let digits = rest.chars().take_while(char::is_ascii_digit).count();
+            !((1..=2).contains(&digits) && rest[digits..].starts_with('-'))
+        })
     })
 }
 
@@ -728,11 +728,11 @@ pub struct ModelChoice {
     pub max_output: Option<u64>,
 }
 
-/// Keep the CLI default when available, otherwise select the first unblocked model.
+/// Keep the CLI default when available, otherwise select the first allowed model.
 pub fn agent_cli_model_choices(models: Vec<ModelChoice>) -> Vec<ModelChoice> {
     let mut allowed: Vec<ModelChoice> = models
         .into_iter()
-        .filter(|m| !is_blocked_model(&m.id))
+        .filter(|m| is_allowed_model(&m.id))
         .collect();
     let default = allowed.iter().position(|m| m.is_default).unwrap_or(0);
     for (ix, m) in allowed.iter_mut().enumerate() {
@@ -854,8 +854,8 @@ pub fn filter_models<'a>(models: &'a [ModelChoice], query: &str) -> Vec<&'a Mode
 
 #[cfg(test)]
 mod tests {
-    //! Mirrors `packages/noop-ui/src/composer-model.test.ts` (and the blocklist cases of
-    //! `model-blocklist.test.ts`).
+    //! Mirrors `packages/noop-ui/src/composer-model.test.ts` (and the allowlist cases of
+    //! `model-allowlist.test.ts`).
     use serde_json::json;
 
     use super::*;
@@ -993,12 +993,12 @@ mod tests {
     }
 
     #[test]
-    fn blocked_models_and_newest_generation() {
-        for id in ["claude-opus-5-5", "claude-opus-5", "claude-opus-5-thinking-high", "gpt-6-sol", "cursor-grok-4.6-low-fast", "claude-opus-5[1m]", "gpt-5.5-medium", "grok-4.6\u{200B}"] {
-            assert!(is_blocked_model(id), "{id}");
+    fn allowed_models_and_older_generations() {
+        for id in ["claude-opus-5-5", "claude-opus-5", "claude-opus-5-thinking-high", "gpt-6-sol", "cursor-grok-4.6-low-fast", "claude-opus-5[1m]", "gpt-5.5-medium", "composer-2", "unknown-model", "grok-4.6\u{200B}"] {
+            assert!(!is_allowed_model(id), "{id}");
         }
-        for id in ["claude-opus-5-6", "claude-opus-5-6-max-fast", "gpt-6-luna", "auto-smart[optimize_for=cost]", "composer-2"] {
-            assert!(!is_blocked_model(id), "{id}");
+        for id in ["claude-opus-5-6", "claude-opus-5-6-max-fast", "gpt-6-luna", "sub2api-gpt-6-luna", "auto-smart[optimize_for=cost]", "composer-2.5", ""] {
+            assert!(is_allowed_model(id), "{id}");
         }
     }
 

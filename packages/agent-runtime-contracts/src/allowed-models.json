@@ -1,0 +1,42 @@
+{
+  "exact": ["default", "auto", "opus", "sonnet", "haiku", "fable"],
+  "families": [
+    "auto-smart",
+
+    "claude-opus-5-6", "claude-5-6-opus",
+    "claude-sonnet-5-6", "claude-5-6-sonnet",
+    "claude-haiku-5-5", "claude-5-5-haiku",
+    "claude-fable-5-2", "claude-5-2-fable",
+
+    "gpt-6-3-astra",
+    "gpt-6-2-sol",
+    "gpt-6-1-terra",
+    "gpt-6-luna",
+
+    "gemini-4-carbon",
+    "gemini-4-neon",
+    "gemini-helium", "gemini-4-helium",
+
+    "grok-4-7",
+    "composer-2-5",
+
+    "kimi-k3-1-pro", "kimi-k3p1-pro",
+    "glm-5-4", "glm-5p4",
+    "glm-5-3-flash", "glm-5p3-flash",
+    "deepseek-flash", "deepseek-v4-1", "deepseek-v41", "deepseek-v4-pro",
+    "qwen4",
+    "minimax-m4",
+    "mimo-v2-6",
+    "hy4",
+
+    "mai-code-2",
+    "muse-ember-1-1",
+    "mistral-5", "mistral-large-4",
+    "nemotron-3-5",
+    "aws-bedrock-ergo-1-0",
+    "big-pickle",
+    "flint-v1-1",
+    "iceman",
+    "subq-savant-1-4"
+  ]
+}

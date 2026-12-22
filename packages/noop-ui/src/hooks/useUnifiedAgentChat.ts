@@ -6,7 +6,7 @@ import {
   useState,
 } from 'react'
 import {
-  isBlockedModel,
+  isAllowedModel,
   resolveAccountModelRef,
   type HarnessModelChoice,
 } from '../catalog'
@@ -114,7 +114,7 @@ export function useUnifiedAgentChat({
           (account) =>
             account.accountRef === (selectedThread?.accountRef ?? accountRef)
         )?.models ?? []
-      ).filter((model) => !isBlockedModel(model.id)),
+      ).filter((model) => isAllowedModel(model.id)),
     [codexAccounts, selectedThread?.accountRef, accountRef]
   )
 

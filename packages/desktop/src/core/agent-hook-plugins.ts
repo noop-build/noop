@@ -1,14 +1,11 @@
 import { chmod, mkdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { supportsAgentHook, type AgentHook } from '../shared/agent-hooks'
+import { copyFastSkill, shellQuote as quote } from './agentic-fast'
 import { writeCursorHookPlugin } from './ai-memory/hooks'
 import { writeFileAtomic } from './bots/fs-utils'
 
 type Command = { type: 'command'; command: string; matcher?: string; timeout?: number }
-
-function quote(value: string) {
-  return "'" + value.replaceAll("'", "'\\''") + "'"
-}
 
 /** Cursor login shells can reset PATH. Keep the hook and its output wrapper in the same plugin. */
 async function cursorCommands(dir: string, rtk?: string): Promise<Record<string, Command[]>> {
@@ -22,9 +19,17 @@ async function cursorCommands(dir: string, rtk?: string): Promise<Record<string,
   const command = `env ELECTRON_RUN_AS_NODE=1 ${quote(process.execPath)} ${quote(runner)}`
   await writeFileAtomic(bin, `#!/bin/sh\nexec ${command} "$@"\n`)
   await chmod(bin, 0o700)
+  await copyFastSkill(path.join(dir, 'skills'))
+  const fastBin = path.resolve(dir, '../bin')
+  const fast = `env PATH=${quote(fastBin)}:"$PATH" ${quote(path.join(fastBin, 'agentic-fast-hook'))}`
   return {
+    sessionStart: [{ type: 'command', command: `${command} fast` }],
     preToolUse: [{ type: 'command', command: rtk ? `${command} ${quote(rtk)}` : command, matcher: 'Shell' }],
-    postToolUse: [{ type: 'command', command, matcher: '^(Write|Edit|StrReplace)$', timeout: 15 }],
+    postToolUse: [
+      { type: 'command', command, matcher: '^(Write|Edit|StrReplace)$', timeout: 15 },
+      { type: 'command', command: fast, matcher: '^(Read|Grep)$' },
+      { type: 'command', command: `${command} fast`, matcher: '^(Shell|Write|Edit|StrReplace)$', timeout: 15 },
+    ],
   }
 }
 

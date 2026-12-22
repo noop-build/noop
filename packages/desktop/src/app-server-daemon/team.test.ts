@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
+import { existsSync } from 'node:fs'
 import { chmod, copyFile, mkdir, mkdtemp, readFile, realpath, rename, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -83,6 +84,7 @@ async function withHome(fn: (home: NoopHome) => Promise<void>) {
   const env = { ...process.env }
   try {
     delete process.env.NOOP_RTK
+    delete process.env.NOOP_HEADROOM_PROFILE
     await fn(resolveNoopHome({ env: { NOOP_HOME: root }, homePath: root }))
   } finally {
     // The daemon adopts the configured environment as its own.
@@ -407,7 +409,7 @@ test('a headless bot recruits a teammate through noop-orch, gets its messages, a
 
     await client.agentRequest('turn/start', {
       threadId: leaderThreadId,
-      input: { schemaVersion: '1', parts: [{ type: 'text', text: 'RECRUIT-ME a helper' }] },
+      input: { schemaVersion: '1', parts: [{ type: 'text', text: '$agentic-fast RECRUIT-ME a helper' }] },
       idempotencyKey: 'lead-turn-1',
     })
 
@@ -415,6 +417,8 @@ test('a headless bot recruits a teammate through noop-orch, gets its messages, a
     const recruited = await waitFor('the leader to recruit', async () =>
       (await entries()).find((entry) => entry.orch?.command === 'recruit')
     )
+    const skill = await readFile(path.join(home.skills.root, 'agentic-fast', 'SKILL.md'), 'utf8')
+    assert.ok(recruited.prompt.includes(skill.trim()))
     assert.equal(recruited.handle, `thread:${leaderThreadId}`)
     const binDir = recruited.path.split(path.delimiter)[0]!
     assert.ok((await stat(path.join(binDir, 'noop-orch'))).isFile())
@@ -427,6 +431,9 @@ test('a headless bot recruits a teammate through noop-orch, gets its messages, a
     )
     const plugin = recruited.pluginDirs.find((dir) => dir.endsWith(path.join('hooks', 'cursor')))!
     const cursor = JSON.parse(await readFile(path.join(plugin, 'hooks/hooks.json'), 'utf8'))
+    assert.equal(await readFile(path.join(plugin, 'skills/agentic-fast/SKILL.md'), 'utf8'), skill)
+    assert.ok(cursor.hooks.sessionStart.length)
+    assert.ok(cursor.hooks.postToolUse.some((entry: { matcher: string }) => new RegExp(entry.matcher).test('Shell')))
     assert.deepEqual(cursor.hooks.beforeSubmitPrompt, [{ type: 'command', command: 'check-prompt' }])
     assert.equal(cursor.hooks.preToolUse[0].matcher, 'Shell')
 
@@ -604,6 +611,10 @@ test('Cursor bots get command summaries and post-edit type feedback without Sett
     await writeFile(path.join(cwd, 'tsconfig.json'), '{"compilerOptions":{"skipLibCheck":true}}')
     const file = path.join(cwd, 'api.ts')
     await writeFile(file, 'const id = 1; const user: string = id\n')
+    const fast = run('preToolUse', 'Shell', { command: 'agentic-fast --version' }).updated_input.command
+    const cli = spawnSync(fast, { cwd, env, shell: true, encoding: 'utf8' })
+    assert.equal(cli.status, 0, cli.stderr)
+    assert.match(cli.stdout, /^\d+\.\d+\.\d+/)
     const rewritten = run('preToolUse', 'Shell', { command: 'tsc --noEmit' }).updated_input.command
     assert.match(rewritten, /agentic-node cursor-output tsc --noEmit/)
     const check = spawnSync(rewritten, { cwd, env, shell: true, encoding: 'utf8' })
@@ -614,6 +625,60 @@ test('Cursor bots get command summaries and post-edit type feedback without Sett
     await writeFile(file, "const id = 'ok'; const user: string = id\n")
     assert.match(edit().additional_context, /Resolved: 1[\s\S]*id: 1 → "ok"/)
     assert.deepEqual(edit(), {})
+  })
+})
+
+test('Cursor rejects unknown Headroom profiles instead of running an unintended arm', async () => {
+  await withHome(async (home) => {
+    const { config } = await fakeHarnesses(home)
+    config.environment.NOOP_HEADROOM_PROFILE = 'unknown'
+    await assert.rejects(new DaemonAiMemory({ home, onWarning: () => {} }).apply(config), /NOOP_HEADROOM_PROFILE/)
+  })
+})
+
+test('Cursor Headroom profiles filter only final stdout and keep the original readable', {
+  skip: !existsSync(path.join(os.homedir(), '.cache/noop/headroom/0.46.0/bin/python3')) && 'Run scripts/prepare-headroom.sh',
+}, async () => {
+  await withHome(async (home) => {
+    const { config } = await fakeHarnesses(home)
+    const layer = new DaemonAiMemory({ home, onWarning: () => {} })
+    const raw = await mkdtemp(path.join(home.root, "Noop's raw output "))
+    for (const profile of ['coding', 'general', 'balanced', 'off']) {
+      config.environment.NOOP_HEADROOM_PROFILE = profile
+      const launch = await layer.apply(config)
+      const cursor = launch.universalDrivers[0]!
+      const dir = cursor.hookPluginDir!
+      const { hooks } = JSON.parse(await readFile(path.join(dir, 'hooks/hooks.json'), 'utf8'))
+      const env = { PATH: '/usr/bin:/bin', ...cursor.environment, ...(profile === 'off' ? {} : { NOOP_HEADROOM_DIR: raw }) }
+      const run = (command: string) => {
+        const reply = spawnSync(hooks.preToolUse[0].command, {
+          env, cwd: dir, shell: true, encoding: 'utf8',
+          input: JSON.stringify({ hook_event_name: 'preToolUse', tool_name: 'Shell', tool_input: { command } }),
+        })
+        assert.equal(reply.status, 0, reply.stderr)
+        const updated = JSON.parse(reply.stdout).updated_input?.command ?? command
+        return spawnSync(updated, { env, cwd: home.root, shell: true, encoding: 'utf8' })
+      }
+      const log = run(`awk 'BEGIN {for (i=0;i<3000;i++) print "INFO step", i, "ok"; print "FATAL disk full"}' | tee original`)
+      assert.equal(log.status, 0, log.stderr)
+      const original = await readFile(path.join(home.root, 'original'), 'utf8')
+      assert.equal(original.trim().split('\n').length, 3001)
+      if (profile === 'off') {
+        assert.equal(cursor.environment?.NOOP_HEADROOM_PYTHON, undefined)
+        assert.equal(log.stdout, original)
+        continue
+      }
+      assert.equal(cursor.environment?.NOOP_HEADROOM_PROFILE, profile)
+      assert.ok(log.stdout.length < original.length)
+      assert.match(log.stdout, /FATAL disk full/)
+      const read = /^\[Full stdout including CCR: (cat .+)\]/.exec(log.stdout)
+      assert.ok(read)
+      assert.equal(run(read[1]!).stdout, original)
+      const failure = run('cat original; echo failed >&2; exit 23')
+      assert.equal(failure.status, 23)
+      assert.equal(failure.stdout, original)
+      assert.equal(failure.stderr, 'failed\n')
+    }
   })
 })
 

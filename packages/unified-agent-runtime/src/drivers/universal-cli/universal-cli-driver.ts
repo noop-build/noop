@@ -40,6 +40,7 @@ import {
 
 import { sessionInstructionsPart } from '../../driver-router.js'
 import { vaultReply } from '../../vault-turn.js'
+import { workspaceInventory } from './workspace-inventory.js'
 
 /**
  * Every Cursor model step re-reads the whole conversation, so round trips cost
@@ -294,7 +295,8 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
       startedAt,
       prompt,
       call,
-      input.command.options?.modelRef
+      input.command.options?.modelRef,
+      input.command.firstTurn === true
     )
 
     return {
@@ -346,7 +348,8 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
     startedAt: string,
     prompt: string,
     call: ReturnType<OpenVaultTurn>,
-    turnModelRef?: string
+    turnModelRef?: string,
+    firstTurn?: boolean
   ) {
     const model = resolveModelName(
       this.#spec.driverId,
@@ -358,8 +361,11 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
         ? await this.#spec.resolveSessionMcpServers({ harnessId: 'cursor', workspaceRoot: session.workspaceRoot })
         : []
     const mcpPlugin = mcpServers.length > 0 ? await writeCursorMcpPlugin(mcpServers) : null
+    // A first Cursor turn gets the file list so the agent skips its opening ls/find.
+    const inventory = this.#spec.driverId === 'cursor' && firstTurn ? await workspaceInventory(session.workspaceRoot) : ''
+    const turnPrompt = inventory ? `${prompt}\n\n${inventory}\n` : prompt
     const vault = vaultReply(call)
-    const input = vault ? prompt + '\n\n' + vault.instructions : prompt
+    const input = vault ? turnPrompt + '\n\n' + vault.instructions : turnPrompt
     const invocation = buildCliInvocation(
       this.#spec.driverId,
       input,
@@ -386,6 +392,12 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
     // Cursor session must not reach this one.
     delete env.CURSOR_CONVERSATION_ID
     delete env.CURSOR_REQUEST_ID
+    // One private directory per Cursor process. Discard all raw outputs at turn end.
+    const headroomDir = this.#spec.driverId === 'cursor' && environment.NOOP_HEADROOM_PYTHON
+      ? await mkdtemp(path.join(os.tmpdir(), 'noop-headroom-'))
+      : undefined
+    if (headroomDir) env.NOOP_HEADROOM_DIR = headroomDir
+    else delete env.NOOP_HEADROOM_DIR
     const child = spawn(this.#spec.binary, invocation.args, {
       cwd: session.workspaceRoot,
       env,
@@ -525,6 +537,7 @@ export class UniversalCliAgentDriver implements BundledAgentDriver {
     })
 
     child.once('close', async (code, signal) => {
+      if (headroomDir) await rm(headroomDir, { recursive: true, force: true })
       if (session.activeChild !== child) return
       if (vault && !toolItems.size && code === 0 && !session.interrupted && this.#sessions.get(session.sessionId) === session) {
         const result = await vault.finish()

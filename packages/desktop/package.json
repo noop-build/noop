@@ -42,6 +42,7 @@
     "@radix-ui/react-use-controllable-state": "^1.3.0",
     "@streamdown/cjk": "^1.0.4",
     "@streamdown/code": "^2.0.0",
+    "agentic-fast": "file:../../vendor/agentic-fast-0.1.0.tgz",
     "agentic-node": "0.3.0-dev.63",
     "ai": "^7.0.166",
     "class-variance-authority": "^0.7.1",
@@ -98,7 +99,11 @@
     "files": [
       "dist/**/*",
       "resources/cursor-hooks.cjs",
+      "resources/cursor-headroom.py",
       "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/{agentic-fast,agentic-node,csv-parse,ical.js,postal-mime}/**/*"
     ],
     "extraResources": [
       {

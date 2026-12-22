@@ -445,3 +445,65 @@ it('cursor: a native id containing "/" passes through, and survives canonical st
   assert.equal(await cursorModelArg('cursor/gpt-5.3-codex'), 'cursor/gpt-5.3-codex')
   assert.equal(await cursorModelArg('cursor/cursor/openai/gpt-5'), 'openai/gpt-5')
 })
+
+it('cursor: the first turn appends the workspace file list after the user text; a later turn does not', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'universal-cli-driver-'))
+  const workspace = path.join(dir, 'workspace')
+  const { mkdir, readFile } = await import('node:fs/promises')
+  try {
+    await mkdir(path.join(workspace, 'src'), { recursive: true })
+    await writeFile(path.join(workspace, 'src', 'app.ts'), 'x'.repeat(42))
+    const probe = path.join(dir, 'prompts.jsonl')
+    const binary = path.join(dir, 'cursor-agent')
+    await writeFile(
+      binary,
+      `#!/usr/bin/env node
+const argv = process.argv.slice(2);
+require('node:fs').appendFileSync(${JSON.stringify(probe)}, JSON.stringify(argv[argv.indexOf('-p') + 1]) + '\\n');
+`
+    )
+    await chmod(binary, 0o755)
+    const driver = new UniversalCliAgentDriver({ driverId: 'cursor', binary })
+    await driver.initialize({} as never)
+    await driver.startSession({
+      sessionId: 's1',
+      generationFence: 'g1',
+      workspaceRoot: workspace,
+      executionProfile: {
+        profileVersion: EXECUTION_PROFILE_VERSION,
+        driver: { driverId: 'cursor', requiredContractVersion: DRIVER_CONTRACT_VERSION },
+        workspaceRef: 'w1',
+        approvalPolicy: { policyRef: 'ask' },
+        toolGrants: [],
+        mcpServerRefs: [],
+        credentialRefs: [],
+      },
+      executionProfileDigest: 'digest',
+    })
+    const dispatch = (turnId: string, text: string, firstTurn?: boolean) =>
+      driver.dispatch({
+        commandId: `c-${turnId}`,
+        command: {
+          kind: 'turn.dispatch',
+          sessionId: 's1',
+          turnId,
+          ...(firstTurn ? { firstTurn } : {}),
+          input: { schemaVersion: '1', parts: [{ type: 'text', text }] },
+        },
+      } as Parameters<typeof driver.dispatch>[0])
+    await dispatch('t1', 'Fix the failing git test', true)
+    let completed = 0
+    for await (const batch of driver.events({} as never)) {
+      if (!batch.events.some((event) => event.payload.type === 'turn.completed')) continue
+      completed++
+      if (completed === 1) await dispatch('t2', 'Now add a test')
+      else await driver.shutdown('test' as never)
+    }
+    const [first, second] = (await readFile(probe, 'utf8')).trim().split('\n').map((line) => JSON.parse(line) as string)
+    assert.ok(first.endsWith('Fix the failing git test\n\nFiles in the workspace (1; hidden files, symlinks and node_modules not listed):\n./src/app.ts (42 B)\n'), first)
+    assert.match(second, /Now add a test$/)
+    assert.ok(!second.includes('Files in the workspace'), second)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})

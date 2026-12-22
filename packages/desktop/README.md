@@ -207,6 +207,26 @@ existing daemon with `noop app-server daemon stop`, then start it with
 `NOOP_RTK=1 noop app-server daemon start` or omit the variable to disable it.
 An existing daemon keeps its startup environment across `noop exec` calls.
 
+Cursor also supports an optional local [Headroom](https://github.com/headroomlabs-ai/headroom)
+filter for Shell results on macOS and Linux. From the repository root, run
+`sh packages/desktop/scripts/prepare-headroom.sh` once with Python 3.11+ and
+venv support. It installs the pinned SDK and tokenizer in
+`~/.cache/noop/headroom/0.46.0`. The filter uses that environment directly.
+The agent's own Python and PATH stay unchanged.
+
+Set `NOOP_HEADROOM_PROFILE` when starting Desktop or a fresh daemon.
+Choose `coding`, `general` or `balanced` to select the corresponding SDK
+profile. Leave it unset or use `off` to disable it. For example, with no
+running daemon, use `NOOP_HEADROOM_PROFILE=coding noop app-server daemon start`.
+The same daemon startup rule as RTK applies.
+
+Only the final stdout of a successful Cursor Shell command is eligible.
+Headroom runs locally after the existing command hooks. It can omit details.
+Each shortened result includes a command to read its original stdout during
+that turn. Noop removes the private output directory when the CLI process
+closes. The filter does not proxy model traffic, change provider caching,
+or rewrite native Read and Grep results, prompts or prior turns.
+
 Desktop and `noop exec` also load commands from `$NOOP_HOME/config/agent-hooks.json`
 at runtime startup. These commands run locally with your permissions and can
 see prompts and tool data. Only use commands you trust.

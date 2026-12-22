@@ -1,9 +1,11 @@
 import { cliStorageEnvironment } from '@noop-build/unified-agent-runtime/harness-environment'
+import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { promisify } from 'node:util'
 import type {
   LocalRuntimePrimaryDriverConfig,
   LocalRuntimeUniversalDriverConfig,
@@ -31,7 +33,9 @@ import {
   writeAiMemoryCursorPlugin,
   writeAiMemoryGeneratedPlugin,
 } from '../core/ai-memory'
+import { installFast } from '../core/agentic-fast'
 import { writeAgentHookPlugins } from '../core/agent-hook-plugins'
+import { writeFileAtomic } from '../core/bots/fs-utils'
 import type { NoopHome } from '../core/noop-home'
 import { readDesktopOpenCodeCopilotCredential } from '../core/opencode-copilot-credential'
 import type { AppServerRuntimeConfig } from './protocol'
@@ -124,6 +128,7 @@ export class DaemonAiMemory {
       }
     }
     const rtk = prepareRtk(config.environment)
+    await installFast(this.#home)
     if (!binary && !rtk && !config.agentHooks?.length && !config.universalDrivers.some((d) => d.driverId === 'cursor')) {
       return config
     }
@@ -170,6 +175,7 @@ export class DaemonAiMemory {
       hooks,
       rtk
     )
+    const headroom = plugins.cursor && await prepareHeadroom(config.environment, plugins.cursor)
     const token = binary
       ? await readFile(path.join(aiMemoryDataDir(os.homedir()), 'auth-tokens', 'default'), 'utf8')
           .then((value) => value.trim())
@@ -239,8 +245,12 @@ export class DaemonAiMemory {
       return {
         ...driver,
         ...(hookPluginDir && { hookPluginDir }),
-        ...(binary && driver.driverId === 'cursor' && {
-          environment: { ...driver.environment, NOOP_AI_MEMORY_CURSOR_PLUGIN: home.aiMemoryCursorPlugin },
+        ...((binary || headroom) && driver.driverId === 'cursor' && {
+          environment: {
+            ...driver.environment,
+            ...(binary && { NOOP_AI_MEMORY_CURSOR_PLUGIN: home.aiMemoryCursorPlugin }),
+            ...headroom,
+          },
         }),
       }
     }
@@ -251,6 +261,22 @@ export class DaemonAiMemory {
       universalDrivers: config.universalDrivers.map(universal),
     }
   }
+}
+
+// Validate the optional SDK before a Cursor turn can spend any model calls.
+async function prepareHeadroom(env: Record<string, string>, plugin: string) {
+  const profile = env.NOOP_HEADROOM_PROFILE
+  if (!profile || profile === 'off') return
+  if (!['coding', 'general', 'balanced'].includes(profile)) {
+    throw new Error('NOOP_HEADROOM_PROFILE must be off, coding, general or balanced.')
+  }
+  if (process.platform === 'win32') throw new Error('Headroom requires a POSIX Cursor shell.')
+  const python = path.join(os.homedir(), '.cache/noop/headroom/0.46.0/bin/python3')
+  if (!existsSync(python)) throw new Error('Run sh packages/desktop/scripts/prepare-headroom.sh before enabling Headroom.')
+  const script = path.join(plugin, 'cursor-headroom.py')
+  await writeFileAtomic(script, await readFile(path.resolve(__dirname, '../../resources/cursor-headroom.py'), 'utf8'))
+  await promisify(execFile)(python, ['-I', script, profile, '--check'])
+  return { NOOP_HEADROOM_PROFILE: profile, NOOP_HEADROOM_PYTHON: python }
 }
 
 /** RTK's native hooks produce commands beginning with bare `rtk`. The daemon

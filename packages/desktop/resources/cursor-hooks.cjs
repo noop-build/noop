@@ -3,7 +3,7 @@
 // Runs in Cursor's hook process. Keep reports and per-session type snapshots out of the workspace.
 const fs = require('node:fs')
 const path = require('node:path')
-const { createHash } = require('node:crypto')
+const { createHash, randomUUID } = require('node:crypto')
 const { createRequire } = require('node:module')
 const { execFileSync } = require('node:child_process')
 
@@ -11,8 +11,26 @@ const state = path.join(__dirname, 'state')
 delete process.env.ELECTRON_RUN_AS_NODE
 process.env.AGENTIC_NODE_DIR = state
 
+const fastBin = path.resolve(__dirname, '../bin')
+
+function fastContext(event) {
+  const cwd = event.workspace_roots?.[0] || event.cwd
+  if (!cwd || !fs.existsSync(path.join(cwd, 'data'))) return
+  const start = event.hook_event_name === 'sessionStart'
+  if (!start && !fs.existsSync(path.join(cwd, 'output'))) return
+  return JSON.parse(execFileSync(path.join(fastBin, 'agentic-fast-hook'),
+    start ? ['start'] : ['review', path.join(cwd, 'data'), path.join(cwd, 'output')], {
+      cwd, input: JSON.stringify(event), encoding: 'utf8',
+      env: { ...process.env, PATH: fastBin + path.delimiter + process.env.PATH },
+    }))
+}
+
 function beforeShell(event) {
   const result = require('./cursor-hook.cjs').hook(event)
+  if (/(?:^|[\s;&|])agentic-(?:fast|preview)(?=\s|$)/.test(event.tool_input?.command)) {
+    const bin = fastBin.replaceAll("'", "'\\''")
+    return { updated_input: { ...event.tool_input, command: `export PATH='${bin}':"$PATH"; ${event.tool_input.command}` } }
+  }
   const input = result.updated_input
   if (input?.command.includes('agentic-node cursor-output')) {
     const bin = path.join(__dirname, 'bin').replaceAll("'", "'\\''")
@@ -32,6 +50,31 @@ function beforeShell(event) {
     reply.updated_input.command = `export PATH='${dir}':"$PATH"; ${reply.updated_input.command}`
   }
   return reply
+}
+
+// Capture only the final display, never the bytes feeding a pipe or a file.
+// Keep the original shell syntax (including here-documents) and run it once.
+function shellHook(event) {
+  const dir = process.env.NOOP_HEADROOM_DIR
+  // A request for original bytes must also bypass RTK and Node summaries.
+  if (dir && event.tool_input?.command?.includes('$NOOP_HEADROOM_DIR/')) return {}
+  const reply = beforeShell(event)
+  const input = { ...event.tool_input, ...reply.updated_input }
+  const command = input.command
+  if (!dir || event.tool_name !== 'Shell' || !command || reply.permission === 'deny' ||
+      command.includes(dir) || command.includes('NOOP_HEADROOM_DIR') ||
+      process.env.AGENTIC_NODE_OUT === 'raw' || command.includes('AGENTIC_NODE_OUT=raw')) return reply
+  const quote = value => "'" + value.replaceAll("'", "'\\''") + "'"
+  const raw = path.join(dir, randomUUID())
+  // The SDK uses the original command to distinguish file reads from logs.
+  fs.writeFileSync(raw + '.json', JSON.stringify({ command: event.tool_input.command }), { mode: 0o600 })
+  const file = quote(raw)
+  const filter = [process.env.NOOP_HEADROOM_PYTHON, '-I', path.join(__dirname, 'cursor-headroom.py'),
+    process.env.NOOP_HEADROOM_PROFILE].map(quote).join(' ')
+  // Preserve shell state (e.g. cd). Isolate explicit exits so the filter runs.
+  const group = /\b(exit|exec|return)\b/.test(command) ? `(\n${command}\n)` : `{\n${command}\n}`
+  input.command = `${group} >${file}\n${filter} "$?" ${file}`
+  return { ...reply, updated_input: input }
 }
 
 // Agentic TS feedback uses the edited project's compiler and nearest tsconfig.
@@ -112,8 +155,10 @@ if (process.argv[2] === 'cursor-output') {
 } else {
   const event = JSON.parse(fs.readFileSync(0, 'utf8'))
   let reply
-  if (event.hook_event_name === 'preToolUse') reply = beforeShell(event)
-  if (event.hook_event_name === 'postToolUse') {
+  if (event.hook_event_name === 'preToolUse') reply = shellHook(event)
+  if (process.argv[2] === 'fast') {
+    reply = fastContext(event)
+  } else if (event.hook_event_name === 'postToolUse') {
     try {
       reply = afterEdit(event)
     } catch (error) {

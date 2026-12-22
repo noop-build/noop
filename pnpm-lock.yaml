@@ -137,6 +137,9 @@ importers:
       '@streamdown/code':
         specifier: ^2.0.0
         version: 2.0.0(react@19.3.0)
+      agentic-fast:
+        specifier: file:../../vendor/agentic-fast-0.1.0.tgz
+        version: file:vendor/agentic-fast-0.1.0.tgz
       agentic-node:
         specifier: 0.3.0-dev.63
         version: 0.3.0-dev.63
@@ -2533,8 +2536,19 @@ packages:
     resolution: {integrity: sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ==}
     engines: {node: '>= 14'}
 
+  agentic-fast@file:vendor/agentic-fast-0.1.0.tgz:
+    resolution: {integrity: sha512-6/kRpg4UMpT9ahl9P2Swe9VgnIF25gFad7mnUh+ZuR1zNAUnAjo3U9OIuhgxN6bJ2etcbD+18tHDXZ/255M/Lw==, tarball: file:vendor/agentic-fast-0.1.0.tgz}
+    version: 0.1.0
+    engines: {node: '>=22.0.0'}
+    hasBin: true
+
   agentic-node@0.3.0-dev.63:
     resolution: {integrity: sha512-APUzXdopdlF9JLsphds80d/xKDG+H+ifSjta9hvIw6Rw3Zf/qGpcym2uxPfEHcuUnFGvsS1Zz28gTfMmOaJghQ==}
+    engines: {node: '>=22.0.0'}
+    hasBin: true
+
+  agentic-node@0.4.0:
+    resolution: {integrity: sha512-qF9YyT3bhB33M5gExfeGz1N5caw5YsuAYMq0LJ6xXy04/KmbIbbyBMcxJr+BG3SrFgMtofL2SZJxVe5Q+y+btg==}
     engines: {node: '>=22.0.0'}
     hasBin: true
 
@@ -2869,6 +2883,9 @@ packages:
 
   csstype@3.2.3:
     resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
+
+  csv-parse@7.0.3:
+    resolution: {integrity: sha512-YFd3QM/yo17vH91L1IOZuvl09zM0zEEtdfTcOCKWcMdM++MNaQSyp09slXyFCLaPXvHstQFx/xC8myiFHSMUvw==}
 
   debug@4.4.3:
     resolution: {integrity: sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA==}
@@ -3381,6 +3398,9 @@ packages:
   https-proxy-agent@7.0.6:
     resolution: {integrity: sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw==}
     engines: {node: '>= 14'}
+
+  ical.js@2.2.1:
+    resolution: {integrity: sha512-yK/UlPbEs316igb/tjRgbFA8ZV75rCsBJp/hWOatpyaPNlgw0dGDmU+FoicOcwX4xXkeXOkYiOmCqNPFpNPkQg==}
 
   iconv-lite@0.7.3:
     resolution: {integrity: sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ==}
@@ -4209,6 +4229,10 @@ packages:
   pngjs@5.0.0:
     resolution: {integrity: sha512-40QW5YalBNfQo5yRYmiw7Yz6TKKVr3h6970B2YE+3fQpsWcrbj1PzJgxeJ19DRQjhMbKPIuMY8rFaXc8moolVw==}
     engines: {node: '>=10.13.0'}
+
+  postal-mime@4.2.1:
+    resolution: {integrity: sha512-uFQnu6TPJe5IGzj3ZIjzAYCk7qnVYM3KFvo0JpRFftJKtxJcUSMgTaWsIXDakTKfN71fUULhjNNVbNonim5f0Q==}
+    engines: {node: '>=20'}
 
   postcss@8.5.28:
     resolution: {integrity: sha512-RRuzqDtt5Y9h3quz5hWhK+TPnsmVs6WwSU6LkJMeY4HstUEDuYTG8UJSdawMRzmzAtV+KEoG8N3Qg2qLy5vM/A==}
@@ -7096,7 +7120,16 @@ snapshots:
 
   agent-base@7.1.4: {}
 
+  agentic-fast@file:vendor/agentic-fast-0.1.0.tgz:
+    dependencies:
+      agentic-node: 0.4.0
+      csv-parse: 7.0.3
+      ical.js: 2.2.1
+      postal-mime: 4.2.1
+
   agentic-node@0.3.0-dev.63: {}
+
+  agentic-node@0.4.0: {}
 
   ai@6.0.330(zod@3.25.76):
     dependencies:
@@ -7460,6 +7493,8 @@ snapshots:
   css.escape@1.5.1: {}
 
   csstype@3.2.3: {}
+
+  csv-parse@7.0.3: {}
 
   debug@4.4.3:
     dependencies:
@@ -8155,6 +8190,8 @@ snapshots:
       debug: 4.4.3
     transitivePeerDependencies:
       - supports-color
+
+  ical.js@2.2.1: {}
 
   iconv-lite@0.7.3:
     dependencies:
@@ -9119,6 +9156,8 @@ snapshots:
       xmlbuilder: 15.1.1
 
   pngjs@5.0.0: {}
+
+  postal-mime@4.2.1: {}
 
   postcss@8.5.28:
     dependencies:

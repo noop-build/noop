@@ -7,7 +7,7 @@ import { createSerialQueue } from './bots/fs-utils'
 import { requestVaultApi, validateVaultApiCall } from './vault-api'
 import { parseVaultTotp } from './vault-totp'
 import {
-  CONTACT_FIELDS, vaultApiOrigin, vaultWebsite, type ContactField, type VaultApproval, type VaultCard, type VaultDraft, type VaultItem, type VaultRequest,
+  CONTACT_FIELDS, vaultApiOrigin, vaultWebsite, type ContactField, type VaultAddress, type VaultApproval, type VaultCard, type VaultDraft, type VaultItem, type VaultRequest,
 } from '../shared/vault'
 
 type Entry = { item: VaultItem; secret?: string; totp?: string }
@@ -37,11 +37,34 @@ function remember(choice: VaultApproval | undefined) {
   return choice === 'always'
 }
 
-function contactValues(item: Extract<VaultItem, { kind: 'contact' }>, fields: ContactField[]) {
+type Contact = Extract<VaultItem, { kind: 'contact' }>
+
+/** The value an agent receives for a field: the primary entry first, then the others. */
+function contactValue(item: Contact, field: ContactField) {
+  if (field === 'email') return [item.email, ...item.otherEmails ?? []].join(', ')
+  if (field === 'phone') return [item.phone, ...item.otherPhones ?? []].join(', ')
+  return item[field]
+}
+
+function contactValues(item: Contact, fields: ContactField[]) {
   if (!fields.length || fields.some(field => !CONTACT_FIELDS.includes(field) || !item[field])) {
     throw new Error('Enter the requested contact fields.')
   }
-  return Object.fromEntries(fields.map(field => [field, item[field]]))
+  return Object.fromEntries(fields.map(field => [field, contactValue(item, field)]))
+}
+
+/** Undefined keeps the saved entries, so drafts that only know the primary value do not drop them. */
+function contactList(values: unknown, previous: string[] | undefined, limit: number) {
+  if (values === undefined) return previous ?? []
+  if (!Array.isArray(values) || values.length > 10) throw new Error('Add at most 10 entries.')
+  return values.map(value => text(value, limit)).filter(Boolean)
+}
+
+function cardBrand(number: string) {
+  if (/^4/.test(number)) return 'Visa'
+  if (/^(5[1-5]|2(22[1-9]|2[3-9]\d|[3-6]\d\d|7[01]\d|720))/.test(number)) return 'Mastercard'
+  if (/^3[47]/.test(number)) return 'Amex'
+  if (/^(6011|65|64[4-9])/.test(number)) return 'Discover'
 }
 
 function entryFor(draft: VaultDraft, previous?: Entry): Entry {
@@ -59,15 +82,34 @@ function entryFor(draft: VaultDraft, previous?: Entry): Entry {
     return { item: { ...base, kind: 'passkey', origin: url.origin, signInUrl: url.href } }
   }
   if (draft.kind === 'contact') {
+    const oldContact = old?.kind === 'contact' ? old : undefined
     const name = text(draft.name)
-    const email = text(draft.email, 320)
-    const phone = text(draft.phone)
-    const address = text(draft.address, 1000)
+    let email = text(draft.email, 320)
+    let phone = text(draft.phone)
+    const otherEmails = contactList(draft.otherEmails, oldContact?.otherEmails, 320)
+    const otherPhones = contactList(draft.otherPhones, oldContact?.otherPhones, 200)
+    if (!email) email = otherEmails.shift() ?? ''
+    if (!phone) phone = otherPhones.shift() ?? ''
+    let address = text(draft.address, 1000)
+    let addressParts: VaultAddress | undefined
+    if (draft.addressParts) {
+      const { line1, line2, city, region, postalCode, country } = draft.addressParts
+      addressParts = {
+        line1: text(line1), line2: text(line2), city: text(city), region: text(region), postalCode: text(postalCode), country: text(country),
+      }
+      address = Object.values(addressParts).filter(Boolean).join(', ')
+      if (!address) addressParts = undefined
+    } else if (oldContact?.addressParts && oldContact.address === address) {
+      addressParts = oldContact.addressParts
+    }
     if (!name && !email && !phone && !address) throw new Error('Enter at least one contact detail.')
-    const item: VaultItem = { ...base, kind: 'contact', name, email, phone, address }
-    if (old?.kind === 'contact' && old.allowedAgents) {
-      item.allowedAgents = old.allowedAgents.flatMap(agent => {
-        const fields = agent.fields?.filter(field => item[field] && item[field] === old[field])
+    const item: Contact = { ...base, kind: 'contact', name, email, phone, address }
+    if (addressParts) item.addressParts = addressParts
+    if (otherEmails.length) item.otherEmails = otherEmails
+    if (otherPhones.length) item.otherPhones = otherPhones
+    if (oldContact?.allowedAgents) {
+      item.allowedAgents = oldContact.allowedAgents.flatMap(agent => {
+        const fields = agent.fields?.filter(field => item[field] && contactValue(item, field) === contactValue(oldContact, field))
         return fields?.length ? [{ ...agent, fields }] : []
       })
     }
@@ -113,7 +155,8 @@ function entryFor(draft: VaultDraft, previous?: Entry): Entry {
       const expiry = text(draft.expiry)
       if (!/^\d{12,19}$/.test(number)) throw new Error('Enter a card number with 12 to 19 digits.')
       if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry)) throw new Error('Use MM/YY for the expiration date.')
-      return { item: { ...base, kind: 'payment', last4: number.slice(-4), expiry }, secret: number }
+      const brand = cardBrand(number)
+      return { item: { ...base, kind: 'payment', last4: number.slice(-4), expiry, ...brand && { brand } }, secret: number }
     }
     case 'env': {
       if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(label)) throw new Error('Enter a valid environment variable name.')

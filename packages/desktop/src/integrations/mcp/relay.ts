@@ -30,7 +30,7 @@ import {
   type HostMcpOAuthState,
   type HostMcpServer,
   type HostMcpServerList,
-} from '../core/mcp-servers/types'
+} from './types'
 
 /**
  * Host MCP servers in the daemon: the list the user added in Noop, filtered

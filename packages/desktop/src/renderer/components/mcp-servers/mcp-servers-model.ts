@@ -1,16 +1,16 @@
-import type { DiscoveredMcpBlocker } from '../../../core/mcp-servers/discovery'
-import type { HostMcpErrorCode } from '../../../core/mcp-servers/errors'
-import type { McpPasteRefusal } from '../../../core/mcp-servers/paste-parser'
-import type { HostMcpServerProblem } from '../../../core/mcp-servers/service'
-import type { HostMcpServerView } from '../../../core/mcp-servers/store'
 import {
+  hostMcpErrorCode,
   hostMcpWorkspaceKey,
   isHostMcpServerOnForWorkspace,
+  type DiscoveredMcpBlocker,
+  type HostMcpErrorCode,
   type HostMcpServer,
+  type HostMcpServerProblem,
+  type HostMcpServerView,
   type HostMcpWorkspaces,
-} from '../../../core/mcp-servers/types'
+  type McpPasteRefusal,
+} from '../../../integrations'
 import { ipcErrorMessage } from '@noop-build/unified-chat-ui'
-import { hostMcpErrorCode } from '../../../shared/host-mcp-ipc'
 import { DESKTOP_LOCAL_AGENT_CATALOG } from '../../../shared/local-agents'
 
 export type McpWorkspace = { projectId: string; root: string; displayName: string }

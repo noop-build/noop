@@ -211,6 +211,41 @@ test('Contact permissions cover only approved fields and edits invalidate just t
   await assert.rejects(store.request(request, access), /declined/)
 })
 
+test('Contact details compose the agent-facing strings, and any change to a field drops its grant', async t => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'noop-vault-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const store = new VaultStore(directory, storage, () => undefined)
+  const addressParts = { line1: '1 Example Road', line2: '', city: 'Sydney', region: 'NSW', postalCode: '2000', country: 'Australia' }
+  const [contact] = await store.save({
+    kind: 'contact', label: 'Office', hint: '', email: '', otherEmails: ['team@example.test', ' ops@example.test ', ''],
+    phone: '555-0100', addressParts,
+  })
+  assert.ok(contact.kind === 'contact')
+  assert.equal(contact.address, '1 Example Road, Sydney, NSW, 2000, Australia')
+  assert.equal(contact.email, 'team@example.test')
+  assert.deepEqual(contact.otherEmails, ['ops@example.test'])
+  const [, payment] = await store.save({ kind: 'payment', label: 'Card', hint: '', secret: '4242 4242 4242 4242', expiry: '12/30' })
+  assert.equal(payment.kind === 'payment' && payment.brand, 'Visa')
+  let decision: VaultApproval = 'always'
+  const access = { confirm: async () => decision, prepareFill: () => assert.fail('No form access requested') }
+  const request = { action: 'contact' as const, agent: reports, caller: 'chat', id: contact.id, fields: ['email', 'address'] }
+  assert.deepEqual(await store.request(request, access),
+    { contact: { email: 'team@example.test, ops@example.test', address: contact.address } })
+  assert.doesNotMatch(JSON.stringify(await store.request({ action: 'search', query: 'office' }, access)), /example\.test|Sydney/)
+  decision = 'deny'
+  // A draft that only knows the plain strings keeps the structured parts and the other emails.
+  const [legacy] = await store.save({ kind: 'contact', id: contact.id, label: 'Office', hint: '', email: contact.email, phone: '555-0100', address: contact.address })
+  assert.ok(legacy.kind === 'contact')
+  assert.deepEqual(legacy.addressParts, addressParts)
+  assert.deepEqual(legacy.otherEmails, ['ops@example.test'])
+  assert.deepEqual((await store.request(request, access)).contact, { email: 'team@example.test, ops@example.test', address: contact.address })
+  await store.save({ ...legacy, otherEmails: ['billing@example.test'] })
+  await assert.rejects(store.request({ ...request, fields: ['email'] }, access), /declined/)
+  assert.deepEqual((await store.request({ ...request, fields: ['address'] }, access)).contact, { address: contact.address })
+  const [edited] = await store.save({ ...legacy, addressParts: undefined, address: 'Other Road' })
+  assert.ok(edited.kind === 'contact' && !edited.addressParts)
+})
+
 test('Login access stays with one agent, account and origin and never returns credentials', async t => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'noop-vault-'))
   t.after(() => rm(directory, { recursive: true, force: true }))

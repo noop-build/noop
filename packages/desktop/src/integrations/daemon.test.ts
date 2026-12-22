@@ -9,12 +9,12 @@ import test from 'node:test'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import type { SessionMcpResolver } from '@noop-build/agent-runtime-contracts' with { 'resolution-mode': 'import' }
-import type { HostMcpCredentials, HostMcpOAuthState, HostMcpServer } from '../core/mcp-servers/types'
+import type { HostMcpCredentials, HostMcpOAuthState, HostMcpServer } from './mcp/types'
 import { resolveNoopHome } from '../core/noop-home'
-import { AppServerClient } from './client'
-import { startAppServerDaemon, type AppServerDaemon, type StartRuntimeHost } from './daemon'
-import { HostMcpRelay, hostMcpServersForSession, MCP_BRIDGE_AUTHORIZATION_ENV } from './host-mcp'
-import type { AppServerRuntimeConfig } from './protocol'
+import { AppServerClient } from '../app-server-daemon/client'
+import { startAppServerDaemon, type AppServerDaemon, type StartRuntimeHost } from '../app-server-daemon/daemon'
+import { HostMcpRelay, hostMcpServersForSession, MCP_BRIDGE_AUTHORIZATION_ENV } from './mcp/relay'
+import type { AppServerRuntimeConfig } from '../app-server-daemon/protocol'
 
 function server(overrides: Partial<HostMcpServer> & Pick<HostMcpServer, 'id' | 'name' | 'transport'>): HostMcpServer {
   return {
@@ -427,7 +427,7 @@ test('the daemon resolves a session from servers.v1.json and the credentials Des
 })
 
 test('a shared command server runs once in the daemon, serves several agents over the relay with their own request ids, and stops when sharing is switched off', async () => {
-  const fixture = path.join(__dirname, 'host-mcp-stdio-fixture.mjs')
+  const fixture = path.join(__dirname, 'mcp-stdio-fixture.mjs')
   const shared = server({
     id: 'srv-shared',
     name: 'shared',
@@ -475,7 +475,7 @@ test('a shared command server runs once in the daemon, serves several agents ove
 })
 
 test('idle shutdown waits for the shared MCP child to exit', { timeout: 8_000 }, async () => {
-  const fixture = path.join(__dirname, 'host-mcp-stdio-fixture.mjs')
+  const fixture = path.join(__dirname, 'mcp-stdio-fixture.mjs')
   const shared = server({
     id: 'srv-shared', name: 'shared', sharedProcess: true,
     transport: { type: 'stdio', command: process.execPath, args: [fixture, '--slow-exit'], env: {}, secretEnvKeys: [] },

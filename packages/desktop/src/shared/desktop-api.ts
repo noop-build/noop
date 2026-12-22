@@ -31,15 +31,20 @@ import type {
   UpdateBotPatch,
 } from '../core/bots'
 import type { SidebarState, SidebarStatePatch } from './bot-sidebar-model'
-import type { DiscoveredMcpServerRow, MoveResult } from '../core/mcp-servers/discovery'
-import type { McpPasteResult } from '../core/mcp-servers/paste-parser'
 import type {
+  DiscoveredMcpServerRow,
   HostMcpChangedEvent,
   HostMcpMoveAllResult,
+  HostMcpServer,
+  HostMcpServerInput,
+  HostMcpServerPatch,
   HostMcpServerProblem,
-} from '../core/mcp-servers/service'
-import type { HostMcpServerInput, HostMcpServerPatch, HostMcpServerView } from '../core/mcp-servers/store'
-import type { HostMcpServer, HostMcpWorkspaces } from '../core/mcp-servers/types'
+  HostMcpServerView,
+  HostMcpWorkspaces,
+  LinkWalletStatus,
+  McpPasteResult,
+  MoveResult,
+} from '../integrations'
 import type { DesktopHarnessUnifierSnapshot } from '../core/harness-unifier'
 import type {
   DesktopLocalAgentSnapshot,
@@ -713,6 +718,13 @@ export type NoopDesktopApi = {
     remove(id: string): Promise<VaultItem[]>
     revoke(id: string, agentId: string, scope?: 'totp'): Promise<VaultItem[]>
   }
+  linkWallet: {
+    status(): Promise<LinkWalletStatus>
+    connect(): Promise<LinkWalletStatus>
+    cancel(): Promise<void>
+    disconnect(): Promise<LinkWalletStatus>
+    onChanged(listener: (status: LinkWalletStatus) => void): () => void
+  }
   // --- bot sidebar layout (docs/design/bot-sidebar.md §5.2) ---
   schedules: {
     list(): Promise<ScheduledMessage[]>
@@ -739,7 +751,7 @@ export type NoopDesktopApi = {
   /**
    * Noop's own MCP servers (given to every new agent session). A failed call
    * rejects with an error whose HostMcpError code `hostMcpErrorCode()`
-   * (`shared/host-mcp-ipc.ts`) reads. No result holds a saved secret value.
+   * (`integrations/mcp/ipc-result.ts`) reads. No result holds a saved secret value.
    */
   mcpServers: {
     list(): Promise<{ servers: HostMcpServerView[]; credentialsUnavailable: boolean }>

@@ -1,4 +1,4 @@
-// A tiny stdio MCP server for host-mcp.test.ts. It accepts one `initialize`
+// A tiny stdio MCP server for daemon.test.ts. It accepts one `initialize`
 // only (a second one is an error, as for a real single-session server) and
 // has one tool, `whoami`, that answers with its pid, the caller's text, and
 // FIXTURE_TOKEN from its env.

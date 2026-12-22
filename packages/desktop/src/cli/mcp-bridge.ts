@@ -1,7 +1,7 @@
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import type { JSONRPCMessage } from '@modelcontextprotocol/sdk/types.js'
-import { MCP_BRIDGE_AUTHORIZATION_ENV } from '../app-server-daemon/host-mcp'
+import { MCP_BRIDGE_AUTHORIZATION_ENV } from '../integrations/daemon'
 
 /**
  * `noop mcp-bridge <url>`: a stdio MCP server that pumps every message to a

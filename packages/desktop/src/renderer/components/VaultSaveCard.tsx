@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { Check, LockKeyhole, Vault } from 'lucide-react'
 import { ipcErrorMessage } from '@noop-build/unified-chat-ui'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { vaultApiOrigin, type ContactField, type VaultCard, type VaultDraft } from '../../shared/vault'
-import { VaultApiFields, VaultDialog, categories } from './VaultSection'
+import { categories, fieldClass } from './vault/model'
+import { VaultDialog } from './vault/VaultDialog'
+import { VaultApiFields } from './vault/VaultForm'
 
 // Only Desktop's verified suggestions can render cards. Never interpret assistant text or shell output.
 export function useVaultCards() {
@@ -66,8 +67,8 @@ function VaultSaveCard({ card }: { card: VaultCard }) {
   }
 
   const header = (
-    <header className="flex items-center gap-2 text-[13px] font-semibold">
-      <Vault size={17} className="text-primary" aria-hidden="true" />
+    <header className="flex items-center gap-2 text-sm font-medium">
+      <Vault size={17} className="text-ink-icon" aria-hidden="true" />
       {waitForSave ? 'Save to Vault to continue' : 'Save to Vault?'}
       <span className="ml-auto flex items-center gap-1 text-[11px] font-normal text-muted-foreground">
         <LockKeyhole size={12} aria-hidden="true" /> On this device
@@ -76,7 +77,7 @@ function VaultSaveCard({ card }: { card: VaultCard }) {
   )
   if (card.api || card.loginOrigin || card.contactFields) {
     return (
-      <Card as="section" aria-label="Save to Vault" className="-mt-4 max-w-[540px] gap-3 rounded-xl">
+      <section aria-label="Save to Vault" className="-mt-4 grid max-w-[540px] gap-4 rounded-2xl border bg-card p-5 text-card-foreground">
         {header}
         <form autoComplete="off" onSubmit={event => {
           event.preventDefault()
@@ -84,24 +85,24 @@ function VaultSaveCard({ card }: { card: VaultCard }) {
           const fields = Object.fromEntries(new FormData(event.currentTarget))
           void respond({ kind, hint: '', label, origin: card.loginOrigin, ...fields } as VaultDraft)
         }}>
-          <fieldset disabled={busy} className="@container grid min-w-0 gap-3 text-xs font-medium">
+          <fieldset disabled={busy} className="@container grid min-w-0 gap-4 text-xs">
             {card.loginOrigin ? <LoginRequest card={card} /> : card.contactFields ?
               <ContactRequest card={card} fields={card.contactFields} /> : <ApiKeyRequest card={card} />}
             {error && <p className="text-destructive" role="alert">{error}</p>}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Button type="button" variant="ghost" onClick={() => void respond()}>Dismiss</Button>
-              <Button type="submit">{busy ? 'Saving…' : 'Save and continue'}</Button>
+              <Button type="button" variant="ghost" size="pill" onClick={() => void respond()}>Dismiss</Button>
+              <Button type="submit" variant="strong" size="pill">{busy ? 'Saving…' : 'Save and continue'}</Button>
             </div>
           </fieldset>
         </form>
-      </Card>
+      </section>
     )
   }
   return (
-    <Card as="section" aria-label="Save to Vault" className="-mt-4 max-w-[480px] gap-3 rounded-xl">
+    <section aria-label="Save to Vault" className="-mt-4 grid max-w-[480px] gap-4 rounded-2xl border bg-card p-5 text-card-foreground">
       {header}
-      <div className="flex items-center gap-3 rounded-lg border border-border-subtle bg-inset p-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg border bg-card">
+      <div className="flex items-center gap-3 rounded-xl border p-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-[9px] border bg-card text-ink-icon">
           <Icon size={18} aria-hidden="true" />
         </span>
         <div className="grid min-w-0 gap-0.5 text-xs break-words text-muted-foreground">
@@ -113,17 +114,17 @@ function VaultSaveCard({ card }: { card: VaultCard }) {
       </div>
       <div className="space-y-1 text-xs leading-relaxed text-muted-foreground">
         {waitForSave && <p role="status" className="font-medium text-foreground">Your agent is waiting. Saving resumes this task automatically.</p>}
-        <p>{direct ? 'Agents can search the item name. Reading contact details requires your permission.' : instructions[kind]}</p>
+        <p>{direct ? 'Agents can search the label. Reading contact details requires your permission.' : instructions[kind]}</p>
       </div>
       {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button variant="ghost" className="mr-auto" disabled={busy} onClick={() => void respond()}>Dismiss</Button>
+        <Button variant="ghost" size="pill" className="mr-auto" disabled={busy} onClick={() => void respond()}>Dismiss</Button>
         <VaultDialog card={card}>
-          <Button variant={direct ? 'outline' : 'default'} disabled={busy}>{direct ? 'Edit' : 'Enter details'}</Button>
+          <Button variant={direct ? 'soft' : 'strong'} size="pill" disabled={busy}>{direct ? 'Edit' : 'Enter details'}</Button>
         </VaultDialog>
-        {direct && <Button disabled={busy} onClick={() => void respond({ kind: 'contact', label, hint: '', name, email })}>{waitForSave ? 'Save and continue' : 'Save to Vault'}</Button>}
+        {direct && <Button variant="strong" size="pill" disabled={busy} onClick={() => void respond({ kind: 'contact', label, hint: '', name, email })}>{waitForSave ? 'Save and continue' : 'Save to Vault'}</Button>}
       </div>
-    </Card>
+    </section>
   )
 }
 
@@ -135,12 +136,12 @@ function AccessChoice({ name, title, once, always }: {
 }) {
   return (
     <fieldset className="grid min-w-0 gap-2 @min-[380px]:grid-cols-2">
-      <legend className={name === 'apiApproval' ? 'sr-only' : 'mb-1.5 font-semibold'}>{title}</legend>
+      <legend className={name === 'apiApproval' ? 'sr-only' : 'mb-2 text-xs text-muted-foreground'}>{title}</legend>
       {(['once', 'always'] as const).map(value => (
-        <label key={value} className="flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 has-checked:border-primary has-checked:bg-accent">
-          <input type="radio" name={name} value={value} defaultChecked={value === 'once'} className="mt-0.5 accent-primary" />
-          <span>{value === 'once' ? 'Allow once' : 'Always allow'}
-            <span className="mt-1 block font-normal text-muted-foreground">{value === 'once' ? once : always}</span>
+        <label key={value} className="flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-[13px] transition-colors has-checked:border-foreground/50 has-focus-visible:ring-2 has-focus-visible:ring-ring">
+          <input type="radio" name={name} value={value} defaultChecked={value === 'once'} className="mt-0.5 accent-foreground" />
+          <span className="font-medium">{value === 'once' ? 'Allow once' : 'Always allow'}
+            <span className="mt-1 block text-xs font-normal text-muted-foreground">{value === 'once' ? once : always}</span>
           </span>
         </label>
       ))}
@@ -160,29 +161,29 @@ function LoginRequest({ card }: { card: VaultCard }) {
       </p>
       {!card.totpOnly && (
         <>
-          <label className="grid gap-1.5">Item name
-            <Input name="label" required maxLength={200} defaultValue={card.label || card.loginOrigin} />
+          <label className="grid gap-1.5 text-muted-foreground">Label
+            <Input className={fieldClass} name="label" required maxLength={200} defaultValue={card.label || card.loginOrigin} />
           </label>
           <div className="grid gap-3 @min-[380px]:grid-cols-2">
-            <label className="grid gap-1.5">Username or email
-              <Input name="username" required maxLength={320} spellCheck={false} />
+            <label className="grid gap-1.5 text-muted-foreground">Username or email
+              <Input className={fieldClass} name="username" required maxLength={320} spellCheck={false} />
             </label>
-            <label className="grid gap-1.5">Password
-              <Input name="secret" type="password" autoComplete="new-password" required />
+            <label className="grid gap-1.5 text-muted-foreground">Password
+              <Input className={fieldClass} name="secret" type="password" autoComplete="new-password" required />
             </label>
           </div>
           <AccessChoice name="loginApproval" title="Password access" once="Only this sign-in."
             always={`Future sign-ins to this account ${scope}.`} />
         </>
       )}
-      <label className="grid gap-1.5">TOTP setup key{!card.totpOnly && ' (optional)'}
-        <Input name="totp" type="password" autoComplete="off" spellCheck={false} maxLength={4096} required={card.totpOnly}
-          placeholder="Base32 setup key or otpauth://totp/ URI" onChange={event => setHasSetup(!!event.target.value)} />
+      <label className="grid gap-1.5 text-muted-foreground">TOTP setup key{!card.totpOnly && ' (optional)'}
+        <Input className={fieldClass} name="totp" type="password" autoComplete="off" spellCheck={false} maxLength={4096} required={card.totpOnly}
+          placeholder="Base32 key or otpauth:// link" onChange={event => setHasSetup(!!event.target.value)} />
       </label>
       {(hasSetup || card.totpOnly) && <AccessChoice name="totpApproval" title="TOTP access" once="One code for this sign-in."
         always={`Future codes for this account ${scope}.`} />}
       <p className="text-[11px] leading-relaxed font-normal text-muted-foreground">
-        Passwords, setup keys and codes stay out of chat. Agents can search the item name and site.
+        Passwords, setup keys and codes stay out of chat. Agents can search the label and site.
       </p>
     </>
   )
@@ -197,20 +198,20 @@ function ContactRequest({ card, fields }: { card: VaultCard; fields: ContactFiel
       <p className="font-normal break-words" role="status">
         <strong>{bot ? card.agent.label : 'This chat'}</strong> needs the following contact details. Saving shares them with the agent and resumes this task.
       </p>
-      <label className="grid gap-1.5">Item name
-        <Input name="label" required maxLength={200} defaultValue={card.label} placeholder="Work contact" />
+      <label className="grid gap-1.5 text-muted-foreground">Label
+        <Input className={fieldClass} name="label" required maxLength={200} defaultValue={card.label} placeholder="Work contact" />
       </label>
       {fields.map(field => (
-        <label className="grid gap-1.5" key={field}>{contactLabels[field]}
-          {field === 'address' ? <Textarea name="address" rows={2} required maxLength={1000} /> :
-            <Input name={field} type={field === 'email' ? 'email' : field === 'phone' ? 'tel' : 'text'} required
+        <label className="grid gap-1.5 text-muted-foreground" key={field}>{contactLabels[field]}
+          {field === 'address' ? <Textarea name="address" rows={2} required maxLength={1000} className="rounded-xl px-3.5 py-2 text-sm shadow-none" /> :
+            <Input className={fieldClass} name={field} type={field === 'email' ? 'email' : field === 'phone' ? 'tel' : 'text'} required
               maxLength={field === 'email' ? 320 : 200} defaultValue={field === 'phone' ? '' : card[field]} />}
         </label>
       ))}
       <AccessChoice name="contactApproval" title="Contact access" once="Share these fields once."
         always={`Read these fields again ${bot ? 'across this bot’s chats' : 'in this chat only'}.`} />
       <p className="text-[11px] font-normal text-muted-foreground">
-        Shared details may appear in chat history. All agents can search the item name.
+        Shared details may appear in chat history. All agents can search the label.
       </p>
     </>
   )
@@ -233,15 +234,15 @@ function ApiKeyRequest({ card }: { card: VaultCard }) {
         <strong className="font-semibold break-words">{bot ? agent.label : 'This chat'}</strong> needs an API key. Saving sends the request below and resumes this task.
       </p>
       <div className="grid gap-3 @min-[380px]:grid-cols-2">
-        <label className="grid gap-1.5">Variable name
-          <Input name="label" required maxLength={200} defaultValue={card.label} placeholder="SERVICE_API_KEY" spellCheck={false} />
+        <label className="grid gap-1.5 text-muted-foreground">Variable name
+          <Input className={fieldClass} name="label" required maxLength={200} defaultValue={card.label} placeholder="SERVICE_API_KEY" spellCheck={false} />
         </label>
-        <label className="grid gap-1.5">Secret value
-          <Input name="secret" type="password" autoComplete="new-password" required placeholder="Enter API key" />
+        <label className="grid gap-1.5 text-muted-foreground">Secret value
+          <Input className={fieldClass} name="secret" type="password" autoComplete="new-password" required placeholder="Enter API key" />
         </label>
       </div>
       <VaultApiFields onOriginChange={setSite} />
-      <div className="grid min-w-0 gap-1.5 rounded-lg border border-border-subtle bg-inset px-3 py-2.5">
+      <div className="grid min-w-0 gap-1.5 rounded-xl border px-3.5 py-3">
         <code className="break-all" dir="ltr">{api.method} {origin ? new URL(api.path, origin).href : api.path}</code>
         {api.body && <pre className="max-h-32 overflow-auto font-normal break-all whitespace-pre-wrap" dir="ltr">{api.body}</pre>}
       </div>

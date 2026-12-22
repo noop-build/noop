@@ -82,12 +82,8 @@ import { AgentApiKeyStore, withAgentApiKeys } from './core/agent-api-key-store'
 import { VaultStore } from './core/vault'
 import { VaultPasskeyBrowser } from './core/vault-passkey'
 import type { VaultApproval, VaultDraft } from './shared/vault'
-import { HostMcpError } from './core/mcp-servers/errors'
 import { defaultBotName } from './core/bots/default-bot-name'
-import { McpOAuthSignIn } from './core/mcp-servers/oauth-sign-in'
-import { HostMcpService, type HostMcpChangedEvent } from './core/mcp-servers/service'
-import { HostMcpServerStore } from './core/mcp-servers/store'
-import type { HostMcpIpcResult } from './shared/host-mcp-ipc'
+import { createIntegrations, registerIntegrationsIpc, type Integrations } from './integrations/desktop'
 import {
   AGENT_READINESS_TABLE,
   AGENT_STATUS_COMMAND_TIMEOUT_MS,
@@ -401,7 +397,7 @@ let copilotAccountManager: DesktopCopilotAccountManager | null = null
 let agentApiKeys: AgentApiKeyStore | null = null
 let vault: VaultStore
 const passkeyBrowser = new VaultPasskeyBrowser()
-let hostMcp: HostMcpService | null = null
+let integrations: Integrations | null = null
 /** The last readiness check per agent; in memory only, shown on the agent rows. */
 const agentReadiness = new Map<DesktopLocalAgentId, DesktopAgentReadiness>()
 /** Login commands in progress; a second sign-in for the same agent joins the running one. */
@@ -734,7 +730,7 @@ async function runtimeConfigForProjects(
     environment: stringEnvironment(await agentRuntimeConfig.resolveEnvironment()),
     aiMemoryEnabled: appearanceController?.status().memoryEnabled === true,
     agentHooks: await readAgentHooks(requireNoopHome().config.agentHooks),
-    hostMcpCredentials: (await hostMcp?.runtimeCredentials()) ?? {},
+    hostMcpCredentials: (await integrations?.mcp.runtimeCredentials()) ?? {},
     host: hostContext(),
   }
 }
@@ -2371,7 +2367,7 @@ async function confirmVaultAccess(message: string, detail: string, allowAlways =
 }
 
 function registerIpcHandlers() {
-  registerHostMcpIpc()
+  registerIntegrationsIpc({ ipcMain, assertTrustedSender, integrations: () => integrations })
   ipcMain.handle('desktop:vault-list', event => {
     assertTrustedSender(event)
     return vault.list()
@@ -3949,7 +3945,28 @@ async function bootstrap() {
   vault.onCardsChanged = cards => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('desktop:vault-cards-changed', cards)
   }
-  hostMcp = createHostMcpService()
+  integrations = createIntegrations({
+    mcpHome: requireNoopHome().mcp,
+    safeStorage,
+    openExternal: (url) => shell.openExternal(url),
+    send: (channel, payload) => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload)
+    },
+    spawnEnvironment: harnessSpawnEnvironment,
+    notifyDaemon: async (credentials) => {
+      // Without a daemon yet, runtime/configure brings the credentials.
+      if (!appServerConnection) return
+      await (await requireAppServerClient()).request('mcp-servers/changed', { credentials })
+    },
+    namesForSession: async (input) =>
+      (await (await requireAppServerClient()).request('mcp-servers/for-session', input)).names,
+    discoveryOptions: async () => ({
+      ...(await harnessUnifierInputs()),
+      homePath: os.homedir(),
+      platform: process.platform,
+      env: process.env,
+    }),
+  })
   claudeAccountManager = new DesktopClaudeAccountManager({
     noopHome: requireNoopHome(),
     safeStorage,
@@ -4246,6 +4263,7 @@ async function stopDesktopRuntimeGraph() {
 }
 
 async function ensureDesktopAgentProtocolInitialized() {
+  integrations?.link.cancel()
   return await initializeAgentProtocolConnection({
     jsonrpc: '2.0',
     id: `main-init-${randomUUID()}`,
@@ -4375,11 +4393,11 @@ function connectAppServer() {
           })
       })
       client.on('mcp-servers/oauth-refreshed', ({ serverId, oauth }) => {
-        void hostMcp?.oauthRefreshed(serverId, oauth).catch((error) =>
+        void integrations?.mcp.oauthRefreshed(serverId, oauth).catch((error) =>
           console.error('[mcp-servers] refreshed sign-in could not be saved', error)
         )
       })
-      client.on('mcp-servers/oauth-rejected', ({ serverId }) => hostMcp?.oauthRejected(serverId))
+      client.on('mcp-servers/oauth-rejected', ({ serverId }) => integrations?.mcp.oauthRejected(serverId))
       client.on('ai-memory/changed', ({ warning }) => {
         if (appearanceController) publishAppearance(appearanceController.setMemoryWarning(warning))
       })
@@ -4529,76 +4547,6 @@ function publishBots(snapshot: BotsSnapshot) {
     mainWindow.webContents.send('desktop:bots-changed', rendererBotsSnapshot(snapshot))
   }
 }
-
-// ---- host MCP servers ----
-
-function createHostMcpService() {
-  const home = requireNoopHome()
-  const store = new HostMcpServerStore({ servers: home.mcp.servers, credentials: home.mcp.credentials }, safeStorage)
-  return new HostMcpService({
-    store,
-    signIn: new McpOAuthSignIn({ store, openExternal: (url) => shell.openExternal(url) }),
-    notifyDaemon: async (credentials) => {
-      // Without a daemon yet, runtime/configure brings the credentials.
-      if (!appServerConnection) return
-      await (await requireAppServerClient()).request('mcp-servers/changed', { credentials })
-    },
-    publish: publishHostMcpChanged,
-    discoveryOptions: async () => ({
-      ...(await harnessUnifierInputs()),
-      homePath: os.homedir(),
-      platform: process.platform,
-      env: process.env,
-    }),
-    spawnPath: async () => {
-      const env = await harnessSpawnEnvironment()
-      return env.PATH ?? env.Path ?? ''
-    },
-    namesForSession: async (input) =>
-      (await (await requireAppServerClient()).request('mcp-servers/for-session', input)).names,
-  })
-}
-
-function publishHostMcpChanged(event: HostMcpChangedEvent) {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('desktop:mcp-servers-changed', event)
-  }
-}
-
-/** `desktop:mcp-servers:<name>`: a HostMcpError comes back as `{ ok: false, code, message }` so the renderer can read the code. */
-function registerHostMcpIpc() {
-  const handle = (name: string, run: (service: HostMcpService, ...args: unknown[]) => unknown) => {
-    ipcMain.handle(`desktop:mcp-servers:${name}`, async (event, ...args: unknown[]): Promise<HostMcpIpcResult<unknown>> => {
-      assertTrustedSender(event)
-      if (!hostMcp) throw new Error('MCP servers are not ready.')
-      try {
-        return { ok: true, value: await run(hostMcp, ...args) }
-      } catch (error) {
-        if (error instanceof HostMcpError) return { ok: false, code: error.code, message: error.message }
-        throw error
-      }
-    })
-  }
-  handle('list', (service) => service.list())
-  handle('parse-paste', (service, text) => service.parsePaste(text))
-  handle('add', (service, input) => service.add(input))
-  handle('update', (service, id, patch) => service.update(id, patch))
-  handle('remove', (service, id) => service.remove(id))
-  handle('set-agent-enabled', (service, id, harnessId, enabled) => service.setAgentEnabled(id, harnessId, enabled))
-  handle('set-workspaces', (service, id, workspaces) => service.setWorkspaces(id, workspaces))
-  handle('set-shared-process', (service, id, on) => service.setSharedProcess(id, on))
-  handle('sign-in-start', (service, id) => service.startSignIn(id))
-  handle('sign-in-cancel', (service, attemptId) => service.cancelSignIn(attemptId))
-  handle('sign-out', (service, id) => service.signOut(id))
-  handle('discover', (service) => service.discover())
-  handle('copy', (service, rowKey) => service.copy(rowKey))
-  handle('move', (service, rowKey) => service.move(rowKey))
-  handle('move-all', (service) => service.moveAll())
-  handle('problems', (service) => service.problems())
-  handle('for-session', (service, input) => service.forSession(input))
-}
-
-// ---- end host MCP servers ----
 
 /** Starts or stops ai-memory's server in the daemon; a failed start throws the sentence the user sees. */
 async function setDaemonMemoryEnabled(enabled: boolean) {

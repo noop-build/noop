@@ -149,7 +149,7 @@ export function resolveNoopHome(input: {
     mcp: {
       root: path.join(root, 'mcp'),
       registry: path.join(root, 'mcp', 'registry.v1.json'),
-      /** Noop's own MCP server list (core/mcp-servers/store.ts); no secrets. */
+      /** Noop's own MCP server list (integrations/mcp/store.ts); no secrets. */
       servers: path.join(root, 'mcp', 'servers.v1.json'),
       /** Header values, secret env values and OAuth state of those servers, encrypted. */
       credentials: path.join(root, 'mcp', 'credentials.v1.enc'),

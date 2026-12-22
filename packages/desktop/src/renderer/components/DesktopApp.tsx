@@ -241,6 +241,7 @@ export function DesktopApp() {
   }, [])
   // The product tour shows once after onboarding ('auto') and replays from Help ('open').
   const [tourMode, setTourMode] = useState<'auto' | 'open' | 'closed'>('auto')
+  const tourOpen = tourMode === 'open' || (tourMode === 'auto' && !platform.appearance.tourCompleted)
   // --- bots (W6) ---
   const [botsView, setBotsView] = useState<BotsView>({ kind: 'list' })
   const botsState = useBots()
@@ -1604,7 +1605,9 @@ export function DesktopApp() {
               agents={platform.agents}
               appearance={platform.appearance}
               localAgents={platform.localAgents}
+              key={section}
               unifier={platform.unifier}
+              initialCategory={tourOpen ? 'agents' : undefined}
               auth={platform.auth}
               codexAuth={platform.codexAuth}
               claudeAuth={platform.claudeAuth}
@@ -1788,7 +1791,7 @@ export function DesktopApp() {
           }}
         />
         <NoticeToaster warnings={toastWarnings} />
-        {tourMode === 'open' || (tourMode === 'auto' && !platform.appearance.tourCompleted) ? (
+        {tourOpen ? (
           <ProductTour
             section={section}
             canvasOpen={section === 'agent' && rightSidebarOpen && rightSidebarTab === 'canvas'}

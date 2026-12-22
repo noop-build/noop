@@ -9,6 +9,9 @@ type SaveApproval = Exclude<VaultApproval, 'deny'>
 /** Derived by the daemon from the verified main agent, never from CLI flags. */
 export type VaultAgent = { id: string; label: string }
 export type VaultGrant = VaultAgent & { fields?: ContactField[]; signIn?: true }
+export type VaultAddress = { line1: string; line2: string; city: string; region: string; postalCode: string; country: string }
+/** Structured contact details. `address`, `email` and `phone` stay the agent-facing strings. */
+type VaultContactExtras = { addressParts?: VaultAddress; otherEmails?: string[]; otherPhones?: string[] }
 
 /** A card can suggest a public label and contact details the user already typed in chat. */
 export type VaultSuggestion = {
@@ -37,8 +40,8 @@ export type VaultCard = VaultSuggestion & {
 export type VaultItem = { id: string; label: string; hint: string } & (
   | { kind: 'login'; origin: string; username: string; allowedAgents?: VaultGrant[]; hasTotp?: boolean; totpAllowedAgents?: VaultAgent[] }
   | { kind: 'passkey'; origin: string; signInUrl: string }
-  | { kind: 'payment'; last4: string; expiry: string }
-  | ({ kind: 'contact'; allowedAgents?: VaultGrant[] } & Record<ContactField, string>)
+  | { kind: 'payment'; last4: string; expiry: string; brand?: string }
+  | ({ kind: 'contact'; allowedAgents?: VaultGrant[] } & Record<ContactField, string> & VaultContactExtras)
   | { kind: 'env'; origin?: string; auth?: VaultApiAuth; allowedAgents?: VaultGrant[] }
 )
 
@@ -61,7 +64,8 @@ export type VaultDraft = {
   expiry?: string
   /** Empty when keeping an existing password, card number or env value. */
   secret?: string
-} & Partial<Record<ContactField, string>>
+} & Partial<Record<ContactField, string>> &
+  VaultContactExtras
 
 /** The only operations an agent can request over the daemon connection. */
 export type VaultRequest =

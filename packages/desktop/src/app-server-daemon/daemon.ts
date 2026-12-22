@@ -38,9 +38,9 @@ import type { ReviewTarget } from '../core/review'
 import { SidebarStore } from '../core/sidebar-store'
 import type { ThreadRecapSyncRequest } from '../core/thread-recap-service'
 import { isDesktopLocalAgentId } from '../shared/local-agents'
-import { hostMcpWorkspaceKey, type HostMcpCredentials, type HostMcpServer } from '../core/mcp-servers/types'
+import type { HostMcpCredentials } from '../integrations'
+import { DaemonIntegrations, type NoopCliLaunch } from '../integrations/daemon'
 import { DaemonAiMemory } from './ai-memory-host'
-import { HostMcpRelay, hostMcpServersForSession, readHostMcpServerList, type NoopCliLaunch } from './host-mcp'
 import { assertSocketPathFits, NOOP_BUILD_VERSION, socketAnswers } from './client'
 import { JsonlPeer, type JsonRpcIncoming, type JsonRpcResponse } from './jsonl-peer'
 import { OrchestrationHost } from './orchestration-host'
@@ -283,53 +283,29 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
 
   // ---- host MCP servers: the list file, the credentials Desktop sends, the relay ----
 
-  let hostMcpServers: HostMcpServer[] = []
-  let hostMcpCredentials: HostMcpCredentials = {}
-  async function reloadHostMcpServers() {
-    hostMcpServers = await readHostMcpServerList(home.root).catch((error) => {
-      console.error(`[app-server] could not read the host MCP server list: ${error instanceof Error ? error.message : String(error)}`)
-      return hostMcpServers
-    })
-  }
-  await reloadHostMcpServers()
-  const mcpRelay = new HostMcpRelay({
-    servers: () => hostMcpServers,
-    credentials: () => hostMcpCredentials,
-    onOAuthRefreshed: (serverId, oauth) => {
-      hostMcpCredentials = { ...hostMcpCredentials, [serverId]: { ...hostMcpCredentials[serverId], oauth } }
-      broadcast('mcp-servers/oauth-refreshed', { serverId, oauth })
+  const mcp = await DaemonIntegrations.start({
+    noopHome: home.root,
+    projectId: (root) =>
+      runtimeConfig?.projects.find((project) => path.resolve(project.workspaceRoot) === root)?.projectId ??
+      runtimeConfig?.host.projects.find((project) => path.resolve(project.root) === root)?.projectId,
+    botForFolder: async (root) => {
+      const realRoot = await realpath(root).catch(() => root)
+      let bot: { hostMcpServers?: boolean } | null = null
+      for (const candidate of (await bots.bots.list()).bots) {
+        const folder = await realpath(bots.bots.folderFor(candidate.botId)).catch(() => null)
+        if (folder === realRoot) bot = candidate
+      }
+      return bot
     },
+    agentServerNames: async ({ harnessId, workspaceRoot, agentHome }) =>
+      isAgentHarnessId(harnessId)
+        ? await readHarnessMcpServerNames({ agentId: harnessId, workspaceRoot, ...(agentHome ? { agentHome } : {}) })
+        : new Set(),
+    noopCli: noopCliLaunch,
+    onOAuthRefreshed: (serverId, oauth) => broadcast('mcp-servers/oauth-refreshed', { serverId, oauth }),
     onOAuthRejected: (serverId) => broadcast('mcp-servers/oauth-rejected', { serverId }),
   })
-  await mcpRelay.start()
-
-  /** A session's host servers: its workspace key is its catalog project, else its folder; a bot folder makes it the bot's. */
-  const resolveSessionMcpServers: SessionMcpResolver = async ({ harnessId, workspaceRoot, agentHome, httpSupported }) => {
-    if (hostMcpServers.length === 0) return []
-    const root = path.resolve(workspaceRoot)
-    const realRoot = await realpath(root).catch(() => root)
-    const projectId =
-      runtimeConfig?.projects.find((project) => path.resolve(project.workspaceRoot) === root)?.projectId ??
-      runtimeConfig?.host.projects.find((project) => path.resolve(project.root) === root)?.projectId
-    let bot: { hostMcpServers?: boolean } | null = null
-    for (const candidate of (await bots.bots.list()).bots) {
-      const folder = await realpath(bots.bots.folderFor(candidate.botId)).catch(() => null)
-      if (folder === realRoot) bot = candidate
-    }
-    return hostMcpServersForSession({
-      servers: hostMcpServers,
-      credentials: hostMcpCredentials,
-      relay: { url: mcpRelay.url, token: mcpRelay.token },
-      harnessId,
-      workspaceKey: hostMcpWorkspaceKey(projectId, root),
-      bot,
-      agentServerNames: isAgentHarnessId(harnessId)
-        ? await readHarnessMcpServerNames({ agentId: harnessId, workspaceRoot: root, ...(agentHome ? { agentHome } : {}) })
-        : new Set(),
-      httpSupported: httpSupported !== false,
-      noopCli: noopCliLaunch(),
-    })
-  }
+  const resolveSessionMcpServers = mcp.resolveSessionServers
 
   async function botsSnapshot(): Promise<BotsSnapshot> {
     return { ...(await bots.bots.list()), threadBots: bots.threadBots() }
@@ -483,9 +459,9 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
    */
   function configure(config: AppServerRuntimeConfig, reuse: boolean) {
     hostContext = config.host
-    if (config.hostMcpCredentials) hostMcpCredentials = config.hostMcpCredentials
+    if (config.hostMcpCredentials) mcp.setCredentials(config.hostMcpCredentials)
     return serializeRuntime(async (): Promise<AppServerRuntimeState> => {
-      await reloadHostMcpServers()
+      await mcp.reload()
       if (reuse && host && runtimeConfig && runtimeState.state === 'running') {
         if (restartKey(config) === restartKey(runtimeConfig)) {
           runtimeConfig = { ...runtimeConfig, host: config.host }
@@ -960,9 +936,7 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
     'approval-rules/remove': async (params) => removeApprovalRule(approvalRulesFilePath(home.root), requireString(params, 'ruleId')),
 
     'mcp-servers/changed': async (params) => {
-      hostMcpCredentials = requireRecord(params, 'credentials') as HostMcpCredentials
-      await reloadHostMcpServers()
-      await mcpRelay.syncSharedProcesses()
+      await mcp.changed(requireRecord(params, 'credentials') as HostMcpCredentials)
       return {}
     },
     'mcp-servers/for-session': async (params) => {
@@ -1140,7 +1114,7 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
           await serializeRuntime(() => stopHost(reason, 'daemon-shutdown'))
           await orchestration.dispose()
           // Close shared MCP after the harnesses have finished their SessionEnd hooks.
-          await (closingMcp ??= mcpRelay.close())
+          await (closingMcp ??= mcp.close())
           return true
         })(),
         new Promise<false>((resolve) => {
@@ -1152,7 +1126,7 @@ async function startBoundDaemon(options: AppServerDaemonOptions, bound: BoundSoc
         console.error(`[app-server] shutdown did not drain within ${deadlineMs}ms; closing anyway`)
         // The stuck drain never got to it: noop-orch's bridge stops with the daemon regardless.
         void orchestration.dispose().catch(() => undefined)
-        void (closingMcp ??= mcpRelay.close())
+        void (closingMcp ??= mcp.close())
       }
       // Last, so the harnesses' SessionEnd hooks above still reach it.
       aiMemory.stop()

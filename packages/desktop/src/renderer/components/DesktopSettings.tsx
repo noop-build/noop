@@ -2,15 +2,12 @@ import {
   Bot,
   CheckCircle2,
   ChevronDown,
-  Cloud,
   Copy,
-  CornerDownRight,
   ExternalLink,
   Github,
   KeyRound,
   Link2,
   LogOut,
-  Moon,
   MoreHorizontal,
   Plus,
   RefreshCw,
@@ -19,12 +16,14 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
-  Sun,
   Terminal,
   Trash2,
   UserRound,
   Users,
   Info,
+  Plug,
+  Vault as VaultIcon,
+  X,
 } from 'lucide-react'
 import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { useHarnessModelCatalog } from '../hooks/useHarnessModelCatalog'
@@ -84,19 +83,11 @@ import type {
   DesktopUpdateStatus,
 } from '../../shared/desktop-api'
 import {
-  isDarkDesktopTheme,
   isDesktopThemeId,
   type DesktopLocalAgentId,
   type DesktopThemeId,
 } from '../../shared/local-agents'
 import { ipcErrorMessage } from '@noop-build/unified-chat-ui'
-
-const THEME_LABELS: Record<DesktopThemeId, string> = {
-  dark: 'Dark',
-  dim: 'Dim',
-  light: 'Light',
-  warm: 'Warm',
-}
 import {
   codexAccountBadge,
   codexProfileKindLabel,
@@ -109,8 +100,40 @@ import { useMobileCompanion } from '../hooks/useMobileCompanion'
 import { McpServersSection } from './mcp-servers/McpServersSection'
 import { VaultSection } from './VaultSection'
 
+export type SettingsCategory =
+  | 'general'
+  | 'account'
+  | 'agents'
+  | 'connectors'
+  | 'memory'
+  | 'permissions'
+  | 'vault'
+  | 'mobile'
+
+const SETTINGS_CATEGORIES: {
+  id: SettingsCategory
+  title: string
+  description?: string
+  icon: typeof Settings
+}[] = [
+  { id: 'general', title: 'General', icon: Settings },
+  {
+    id: 'account',
+    title: 'Account',
+    description: 'Sign in to use Noop. Local agent work stays available without an account.',
+    icon: UserRound,
+  },
+  { id: 'agents', title: 'Agents', icon: Bot },
+  { id: 'connectors', title: 'Connectors', icon: Plug },
+  { id: 'memory', title: 'Bots & memory', icon: Users },
+  { id: 'permissions', title: 'Permissions', icon: ShieldCheck },
+  { id: 'vault', title: 'Vault', icon: VaultIcon },
+  { id: 'mobile', title: 'Mobile', icon: Smartphone },
+]
+
 export function DesktopSettings({
   section,
+  initialCategory,
   auth,
   agents,
   appearance,
@@ -141,6 +164,8 @@ export function DesktopSettings({
   onBack,
 }: {
   section: Exclude<DesktopSection, 'agent' | 'bots' | 'archived' | 'group' | 'schedules'>
+  /** The category to open first (the product tour opens on Agents). */
+  initialCategory?: SettingsCategory
   auth: DesktopAuthStatus
   agents: DesktopAgentInventory
   appearance: DesktopAppearanceStatus
@@ -175,48 +200,17 @@ export function DesktopSettings({
   onOpenAboutYou?: () => void
   onBack: () => void
 }) {
-  if (section === 'account') {
-    return (
-      <SettingsLayout
-        title="Account"
-        description="Sign in to use Noop. Local agent work stays available without an account."
-        icon={<UserRound size={20} />}
-        onBack={onBack}
-      >
-        <AccountPanel auth={auth} loginEnabled={loginEnabled} />
-      </SettingsLayout>
-    )
-  }
-
-  if (section === 'settings') {
-    return (
-      <SettingsLayout
-        title="Settings"
-        description="Manage the local agent runtime and updates."
-        icon={<Settings size={20} />}
-        onBack={onBack}
-      >
+  const [category, setCategory] = useState<SettingsCategory>(
+    initialCategory ?? (section === 'account' ? 'account' : 'general')
+  )
+  if (section === 'account' || section === 'settings') {
+    const panels: Record<SettingsCategory, ReactNode> = {
+      general: <>
         <SettingsSection
           testId="desktop-appearance"
-          icon={
-            isDarkDesktopTheme(appearance.theme) ? (
-              <Moon size={17} aria-hidden="true" />
-            ) : (
-              <Sun size={17} aria-hidden="true" />
-            )
-          }
           title="Appearance"
           description="Light, warm, dark, and dim themes apply across the desktop shell."
-        >
-          <SettingRow>
-            <div className="grid gap-1">
-              <strong className="text-xs font-medium text-foreground">
-                {THEME_LABELS[appearance.theme]}
-              </strong>
-              <span className="text-[11px] text-muted-foreground">
-                Chosen during setup and changeable here at any time.
-              </span>
-            </div>
+          action={
             <ToggleGroup
               type="single"
               size="sm"
@@ -253,13 +247,12 @@ export function DesktopSettings({
                 Warm
               </ToggleGroupItem>
             </ToggleGroup>
-          </SettingRow>
+          }
+        >
           <NativeUiSettingRow enabled={appearance.nativeUi} />
         </SettingsSection>
-
         <SettingsSection
           testId="desktop-follow-up-behavior"
-          icon={<CornerDownRight size={17} aria-hidden="true" />}
           title="Messages while an agent works"
           description="Choose what Enter does when you send a message during a running turn. Cmd/Ctrl+Enter does the other."
         >
@@ -300,12 +293,36 @@ export function DesktopSettings({
             </ToggleGroup>
           </SettingRow>
         </SettingsSection>
-
-        <VaultSection key={auth.user?.id ?? 'local'} />
-
+        <SettingsSection
+          title="Updates"
+          description="Noop installs updates only after the local runtime drains."
+        >
+          <SettingRow>
+            <div className="grid gap-1">
+              <strong className="text-xs font-medium text-foreground">
+                {updateTitle(update)}
+              </strong>
+              <span
+                className="text-[11px] text-muted-foreground"
+                data-testid="desktop-current-version"
+              >
+                Current version {appVersion}
+              </span>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void window.noopDesktop.updates.check()}
+            >
+              Check for updates
+            </Button>
+          </SettingRow>
+        </SettingsSection>
+      </>,
+      account: <AccountPanel auth={auth} loginEnabled={loginEnabled} />,
+      agents: <>
         <SettingsSection
           testId="desktop-agent-inventory"
-          icon={<RefreshCw size={17} aria-hidden="true" />}
           title="Agent runtime"
           description="Select one default coordinator driver; all detected agents remain co-hosted."
         >
@@ -333,7 +350,6 @@ export function DesktopSettings({
             />
           </div>
         </SettingsSection>
-
         <DefaultModelsPanel
           overrides={harnessOverrides}
           codexAuth={codexAuth}
@@ -341,19 +357,11 @@ export function DesktopSettings({
           localAgents={localAgents}
           onChanged={onDefaultModelChanged}
         />
-
         <LocalAgentsPanel
           snapshot={localAgents}
           onManagedAgentsChanged={onManagedAgentsChanged}
           onRefresh={onRefreshLocalAgents}
         />
-        <McpServersSection localAgents={localAgents.agents} />
-        {unifier ? (
-          <UnifiedHarnessSkillsPanel
-            unifier={unifier}
-            onSync={onSyncHarnessUnifier}
-          />
-        ) : null}
         <AgentAccountsPanel
           localAgents={localAgents}
           codexAuth={codexAuth}
@@ -364,59 +372,18 @@ export function DesktopSettings({
           onClaudeAuthChanged={onClaudeAuthChanged}
           onCopilotAuthChanged={onCopilotAuthChanged}
         />
-        <MobileCompanionPanel />
-
-        <SettingsSection
-          icon={<RefreshCw size={17} aria-hidden="true" />}
-          title="Updates"
-          description="Noop installs updates only after the local runtime drains."
-        >
-          <SettingRow>
-            <div className="grid gap-1">
-              <strong className="text-xs font-medium text-foreground">
-                {updateTitle(update)}
-              </strong>
-              <span
-                className="text-[11px] text-muted-foreground"
-                data-testid="desktop-current-version"
-              >
-                Current version {appVersion}
-              </span>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void window.noopDesktop.updates.check()}
-            >
-              Check for updates
-            </Button>
-          </SettingRow>
-        </SettingsSection>
-
-        <SettingsSection
-          icon={<ShieldCheck size={17} aria-hidden="true" />}
-          title="Runtime isolation"
-          description="Private loopback transport and renderer sandbox are active."
-        >
-          <SettingRow>
-            <div className="grid gap-1">
-              <strong className="text-xs font-medium text-foreground">
-                Local-only by default
-              </strong>
-              <span className="text-[11px] text-muted-foreground">
-                Agent Protocol v1 · Runtime Protocol v1
-              </span>
-            </div>
-            <CheckCircle2
-              className="size-[18px] shrink-0 text-success"
-              aria-label="Healthy"
-            />
-          </SettingRow>
-        </SettingsSection>
-
-        {onOpenAboutYou ? (
+      </>,
+      connectors: <>
+        <McpServersSection localAgents={localAgents.agents} />
+        {unifier ? (
+          <UnifiedHarnessSkillsPanel
+            unifier={unifier}
+            onSync={onSyncHarnessUnifier}
+          />
+        ) : null}
+      </>,
+      memory: <>
           <SettingsSection
-            icon={<Users size={17} aria-hidden="true" />}
             title="Bots & memory"
             description="What every bot knows about you, and each bot's own notes."
           >
@@ -435,9 +402,60 @@ export function DesktopSettings({
               </Button>
             </SettingRow>
           </SettingsSection>
-        ) : null}
-
+      </>,
+      permissions: <>
         <ApprovalRulesPanel />
+        <SettingsSection
+          title="Runtime isolation"
+          description="Private loopback transport and renderer sandbox are active."
+        >
+          <SettingRow>
+            <div className="grid gap-1">
+              <strong className="text-xs font-medium text-foreground">
+                Local-only by default
+              </strong>
+              <span className="text-[11px] text-muted-foreground">
+                Agent Protocol v1 · Runtime Protocol v1
+              </span>
+            </div>
+            <CheckCircle2
+              className="size-[18px] shrink-0 text-success"
+              aria-label="Healthy"
+            />
+          </SettingRow>
+        </SettingsSection>
+      </>,
+      vault: <VaultSection key={auth.user?.id ?? 'local'} />,
+      mobile: <MobileCompanionPanel />,
+    }
+    const shown = SETTINGS_CATEGORIES.filter(entry => entry.id !== 'memory' || onOpenAboutYou)
+    const current = shown.find(entry => entry.id === category) ?? shown[0]
+    return (
+      <SettingsLayout
+        title={current.title}
+        description={current.description}
+        onBack={onBack}
+        nav={
+          <nav aria-label="Settings" className="flex shrink-0 gap-1 overflow-x-auto border-b px-3 py-2 [scrollbar-width:none] @min-[640px]:w-[200px] @min-[640px]:flex-col @min-[640px]:overflow-visible @min-[640px]:border-r @min-[640px]:border-b-0 @min-[640px]:px-3 @min-[640px]:py-6">
+            {shown.map(({ id, title, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                aria-current={id === current.id ? 'page' : undefined}
+                onClick={() => setCategory(id)}
+                className={cn(
+                  'flex h-9 shrink-0 items-center gap-2.5 rounded-xl px-3 text-[13px] whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  id === current.id ? 'bg-accent text-foreground' : 'text-ink-secondary hover:bg-accent/60 hover:text-foreground'
+                )}
+              >
+                <Icon size={16} aria-hidden="true" />
+                {title}
+              </button>
+            ))}
+          </nav>
+        }
+      >
+        {panels[current.id]}
       </SettingsLayout>
     )
   }
@@ -446,28 +464,24 @@ export function DesktopSettings({
     orchestration: {
       title: 'Multi-agent orchestration',
       description: 'Bots recruit other bots into a team and work together in a group chat.',
-      icon: <Bot size={20} />,
       heading: 'Bot teams ready',
       copy: 'Ask a bot to recruit others, or add bots from a chat. The team appears under Groups in the sidebar.',
     },
     preview: {
       title: 'Preview',
       description: 'Run and inspect the current local project.',
-      icon: <Cloud size={20} />,
       heading: 'No preview running',
       copy: 'Attach a project with a supported development command to start a preview.',
     },
     source: {
       title: 'Source control',
       description: 'Review file activity created by local agent turns.',
-      icon: <ShieldCheck size={20} />,
       heading: 'Working tree ready',
       copy: 'File changes from the selected thread appear in the Review pane.',
     },
     search: {
       title: 'Search',
       description: 'Find threads, files, and actions.',
-      icon: <RefreshCw size={20} />,
       heading: 'Search local work',
       copy: 'Use the command palette to search without leaving the keyboard.',
     },
@@ -477,7 +491,6 @@ export function DesktopSettings({
     <SettingsLayout
       title={content.title}
       description={content.description}
-      icon={content.icon}
       onBack={onBack}
     >
       <Card className="min-h-[160px] justify-center gap-1.5 bg-inset p-6">
@@ -493,7 +506,6 @@ export function DesktopSettings({
 }
 
 function SettingsSection({
-  icon,
   title,
   description,
   action,
@@ -503,7 +515,6 @@ function SettingsSection({
   dataBusy,
   children,
 }: {
-  icon: ReactNode
   title: string
   description: string
   action?: ReactNode
@@ -515,33 +526,29 @@ function SettingsSection({
   children: ReactNode
 }) {
   return (
-    <Card
-      as="section"
+    <section
       data-testid={testId}
       data-tour={tourId}
       data-state={dataState}
       data-busy={dataBusy}
-      className="min-w-0 gap-0 bg-inset p-5"
+      className="flex min-w-0 flex-col rounded-2xl border bg-card p-5 text-card-foreground"
     >
       <div
         className={cn(
-          'grid items-start gap-2.5 border-b border-border-subtle pb-3.5',
-          action
-            ? 'grid-cols-[20px_minmax(0,1fr)_auto]'
-            : 'grid-cols-[20px_minmax(0,1fr)]'
+          'grid items-start gap-3 border-b border-border-subtle pb-4',
+          action ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-1'
         )}
       >
-        <span className="mt-0.5 text-primary">{icon}</span>
         <div className="min-w-0">
-          <h2 className="text-[13px] font-semibold text-foreground">{title}</h2>
-          <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+          <h2 className="text-sm font-medium text-foreground">{title}</h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             {description}
           </p>
         </div>
         {action}
       </div>
       {children}
-    </Card>
+    </section>
   )
 }
 
@@ -746,7 +753,6 @@ function DefaultModelsPanel({
   return (
     <SettingsSection
       testId="desktop-default-models"
-      icon={<Sparkles size={17} aria-hidden="true" />}
       title="Default models"
       description="Used when you don't pick a model or effort in a chat. Noop keeps these on its own side and never changes your Codex, Claude Code, or OpenCode config."
     >
@@ -878,7 +884,6 @@ function MobileCompanionPanel() {
   return (
     <SettingsSection
       testId="desktop-mobile-companion"
-      icon={<Smartphone size={17} aria-hidden="true" />}
       title="Mobile"
       description="Pair a phone on the same network to follow your local projects."
       action={
@@ -1023,7 +1028,6 @@ function LocalAgentsPanel({
     <SettingsSection
       testId="desktop-local-agents"
       tourId="harnesses"
-      icon={<Bot size={17} aria-hidden="true" />}
       title={`Supported coding agents (${installedCount} ready / ${snapshot.agents.length} cataloged)`}
       description="All Orca-compatible structured and CLI coding agents managed from one unified UI."
       action={
@@ -1164,7 +1168,6 @@ function UnifiedHarnessSkillsPanel({
   return (
     <SettingsSection
       testId="desktop-harness-unifier"
-      icon={<Sparkles size={17} aria-hidden="true" />}
       title={`Unified Skills (${unifier.skills.totalLoaded} skills)`}
       description="Symlinks all global Agent Skills from your connected agent harnesses into ~/.noop/skills."
       action={
@@ -1546,7 +1549,6 @@ function AgentAccountsPanel({
   return (
     <SettingsSection
       testId="desktop-agent-accounts"
-      icon={<KeyRound size={17} aria-hidden="true" />}
       title="Agent accounts"
       description="Accounts for the agents you have turned on."
     >
@@ -2717,38 +2719,50 @@ function DeviceLoginPanel({
 function SettingsLayout({
   title,
   description,
-  icon,
+  nav,
   children,
   onBack,
 }: {
   title: string
-  description: string
-  icon: ReactNode
+  description?: string
+  /** The category nav: a column, or a scrolling row on top below 640px. */
+  nav?: ReactNode
   children: ReactNode
   onBack: () => void
 }) {
   return (
     <main
-      className="col-span-full col-start-2 min-h-0 min-w-0 overflow-y-auto bg-background px-[clamp(28px,5vw,72px)] pt-9 pb-16"
+      className="@container col-span-full col-start-2 min-h-0 min-w-0 overflow-hidden bg-background"
       data-testid="desktop-settings"
     >
-      <header className="mx-auto mb-7 grid max-w-[860px] grid-cols-[38px_minmax(0,1fr)_auto] items-start gap-3.5">
-        <span className="grid size-[38px] place-items-center rounded-lg border bg-card text-primary">
-          {icon}
-        </span>
-        <div className="min-w-0">
-          <h1 className="text-[21px] font-semibold tracking-tight text-foreground">
-            {title}
-          </h1>
-          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-            {description}
-          </p>
+      <div className="flex h-full min-h-0 flex-col @min-[640px]:flex-row">
+        {nav}
+        <div className="relative min-h-0 min-w-0 flex-1 overflow-y-auto bg-background [scrollbar-gutter:stable]">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-pill"
+            className="absolute top-4 right-4 text-muted-foreground"
+            aria-label="Back to agent"
+            onClick={onBack}
+          >
+            <X />
+          </Button>
+          <div className="mx-auto max-w-[780px] px-[clamp(20px,5cqw,40px)] pt-12 pb-16">
+            <header className="mb-7 pr-10">
+              <h1 className="text-[22px] font-medium tracking-tight text-foreground">
+                {title}
+              </h1>
+              {description && (
+                <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
+                  {description}
+                </p>
+              )}
+            </header>
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-4">{children}</div>
+          </div>
         </div>
-        <Button type="button" variant="outline" onClick={onBack}>
-          Back to agent
-        </Button>
-      </header>
-      <div className="mx-auto grid max-w-[860px] gap-3.5">{children}</div>
+      </div>
     </main>
   )
 }
@@ -3311,7 +3325,6 @@ function ApprovalRulesPanel() {
   return (
     <SettingsSection
       testId="desktop-approval-rules"
-      icon={<ShieldCheck size={17} aria-hidden="true" />}
       title="Approval rules"
       description="Commands you chose to always allow. Matching commands run without asking; Noop never edits harness settings."
     >

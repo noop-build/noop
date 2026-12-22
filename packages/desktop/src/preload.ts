@@ -34,7 +34,7 @@ import type {
   ThreadRecapSnapshot,
   NoopDesktopApi,
 } from './shared/desktop-api'
-import type { HostMcpIpcResult } from './shared/host-mcp-ipc'
+import type { HostMcpIpcResult, LinkWalletStatus } from './integrations'
 import type { VaultCard } from './shared/vault'
 
 /**
@@ -881,6 +881,17 @@ const noopDesktopApi: NoopDesktopApi = {
     save: (draft, cardId) => ipcRenderer.invoke('desktop:vault-save', draft, cardId),
     remove: id => ipcRenderer.invoke('desktop:vault-remove', id),
     revoke: (id, agentId, scope) => ipcRenderer.invoke('desktop:vault-revoke', id, agentId, scope),
+  },
+  linkWallet: {
+    status: () => ipcRenderer.invoke('desktop:link-wallet-status'),
+    connect: () => ipcRenderer.invoke('desktop:link-wallet-connect'),
+    cancel: () => ipcRenderer.invoke('desktop:link-wallet-cancel'),
+    disconnect: () => ipcRenderer.invoke('desktop:link-wallet-disconnect'),
+    onChanged: listener => {
+      const wrapped = (_event: Electron.IpcRendererEvent, status: LinkWalletStatus) => listener(status)
+      ipcRenderer.on('desktop:link-wallet-changed', wrapped)
+      return () => ipcRenderer.removeListener('desktop:link-wallet-changed', wrapped)
+    },
   },
   schedules: {
     list: () => ipcRenderer.invoke('desktop:schedule-list'),

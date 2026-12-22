@@ -4,9 +4,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { confirmDialog } from '@/lib/confirm-dialog'
-import type { HostMcpServerProblem } from '../../../core/mcp-servers/service'
-import type { HostMcpServerView } from '../../../core/mcp-servers/store'
-import { isHostMcpServerOnForWorkspace, type HostMcpWorkspaces } from '../../../core/mcp-servers/types'
+import {
+  isHostMcpServerOnForWorkspace,
+  type HostMcpServerProblem,
+  type HostMcpServerView,
+  type HostMcpWorkspaces,
+} from '../../../integrations'
 import { announceMcpChange } from './change-notices'
 import {
   errorText,

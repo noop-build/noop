@@ -21,7 +21,8 @@
     "src/lib/**/*.ts",
     "src/shared/**/*.ts",
     "src/cli/**/*.ts",
-    "src/app-server-daemon/**/*.ts"
+    "src/app-server-daemon/**/*.ts",
+    "src/integrations/**/*.ts"
   ],
   "exclude": ["src/**/*.test.ts", "src/**/*.live.test.ts"]
 }

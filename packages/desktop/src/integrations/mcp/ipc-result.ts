@@ -1,4 +1,4 @@
-import type { HostMcpErrorCode } from '../core/mcp-servers/errors'
+import type { HostMcpErrorCode } from './errors'
 
 /**
  * How `mcpServers` IPC results cross: a HostMcpError comes back as a value,

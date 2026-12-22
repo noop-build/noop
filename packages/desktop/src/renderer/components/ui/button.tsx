@@ -18,6 +18,12 @@ const buttonVariants = cva(
         ghost:
           "text-muted-foreground hover:bg-accent hover:text-foreground",
         link: "text-primary underline-offset-4 hover:underline",
+        /** Near-black (near-white in dark themes) main action. */
+        strong: "bg-foreground text-background hover:bg-foreground/85",
+        /** Neutral grey secondary action. */
+        soft: "bg-accent text-foreground hover:bg-border",
+        "soft-destructive":
+          "bg-danger-soft text-destructive-foreground hover:bg-danger-soft/70 focus-visible:ring-destructive/30",
       },
       size: {
         default: "h-8 px-3 py-1.5",
@@ -28,6 +34,9 @@ const buttonVariants = cva(
         "icon-xs": "size-6 rounded-sm [&_svg:not([class*='size-'])]:size-3.5",
         "icon-sm": "size-7 rounded-md",
         "icon-lg": "size-9 rounded-md",
+        pill: "h-9 rounded-full px-4 text-[13px] [&_svg:not([class*='size-'])]:size-4",
+        "pill-sm": "h-8 rounded-full px-3.5 text-[13px]",
+        "icon-pill": "size-9 rounded-full [&_svg:not([class*='size-'])]:size-[18px]",
       },
     },
     defaultVariants: {

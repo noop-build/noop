@@ -20,7 +20,7 @@ import type {
 } from '../core/bots'
 import type { HarnessModelChoice } from '@noop-build/unified-agent-runtime/catalog'
 import type { ClaudeUsage } from '../core/claude-usage'
-import type { HostMcpCredentials, HostMcpOAuthState } from '../core/mcp-servers/types'
+import type { HostMcpCredentials, HostMcpOAuthState } from '../integrations'
 import type { CanvasLineageRecord, OrchestrationSnapshot } from '../core/orchestration-coordinator'
 import type { ReviewRunResult } from '../core/review'
 import type { SidebarState } from '../core/sidebar-store'

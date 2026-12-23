@@ -335,8 +335,8 @@ PATH=$T/wasm-bindgen-0.2.130:$T/wasm-opt-version_131/bin:$PATH \
   trunk build --release --offline --dist ~/Library/Caches/agent-builds/noop-native/dist-web
 ```
 
-The release build uses the `wasm-release` cargo profile (`opt-level = "z"`, LTO, one codegen
-unit, no debug info) and `wasm-opt -Oz`. Output: `noop_native.js` and `noop_native_bg.wasm`.
+The release build uses the `wasm-release` cargo profile (`opt-level = 3`, LTO, one codegen
+unit, no debug info) and `wasm-opt -O3`. Output: `noop_native.js` and `noop_native_bg.wasm`.
 An embedding page does `import init, { mount } from "./noop_native.js"; await init(); mount(host);`.
 The app draws on a full-page canvas that the GPUI web platform appends to `<body>`; the view
 also writes its state to `window.__noopNativeStats` on every render.

@@ -1002,6 +1002,37 @@ impl NoopApp {
 
     // ---- rendering ----
 
+    /// Transcript row heights for the scrollbar where the list has not measured a row (GPUI
+    /// counts those as 0): the turn's user and assistant text wrapped at the column width, plus
+    /// its padding and footer. Byte counts only, so it stays cheap on every frame.
+    fn transcript_row_estimates(&self) -> Rc<Vec<Pixels>> {
+        let column = (self.list.viewport_bounds().size.width - theme::zpx(48.)).min(theme::zpx(720.)).max(theme::zpx(200.));
+        let chars_per_line = (f32::from(column) / f32::from(theme::zpx(7.5))).max(20.);
+        let lines = |bytes: usize| (bytes as f32 / chars_per_line).ceil().max(1.);
+        let estimates = self.turns.iter().map(|turn| {
+            if transcript::is_empty_stopped_turn(turn) {
+                return px(0.);
+            }
+            let text: f32 = turn
+                .items
+                .iter()
+                .map(|item| match &item.body {
+                    ItemBody::UserMessage(message) => {
+                        let bytes = message.content.iter().map(|part| match part {
+                            noop_client::protocol::InputPart::Text { text } => text.len(),
+                            _ => 0,
+                        });
+                        40. + lines(bytes.sum()) * 21.
+                    }
+                    ItemBody::AgentMessage(message) => 16. + lines(message.text.len()) * 24.,
+                    _ => 0.,
+                })
+                .sum();
+            theme::zpx(80. + text)
+        });
+        Rc::new(estimates.collect())
+    }
+
     /// The web stats' `statusLine` (`js_host.rs`).
     #[cfg_attr(not(target_family = "wasm"), allow(dead_code))]
     pub(crate) fn status_line(&self) -> String {
@@ -1083,12 +1114,13 @@ impl Render for NoopApp {
                     .flex_col()
                     .child(
                         // `w-[100cqw]`: the rows keep the pane's width under the scrollbar.
-                        scrollbar::list_scrollbar(
+                        scrollbar::estimated_list_scrollbar(
                             "transcript-rows",
                             list(self.list.clone(), cx.processor(|this, ix, window, cx| this.render_transcript_row(ix, window, cx)))
                                 .flex_1()
                                 .min_h_0(),
                             &self.list,
+                            self.transcript_row_estimates(),
                         )
                         .overlay(),
                     )

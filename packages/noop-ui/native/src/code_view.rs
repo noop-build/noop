@@ -20,7 +20,10 @@ use gpui::{
 };
 use gpui_base::SelectableText;
 use gpui_base::text::{MarkdownExtensions, MarkdownNode, TextView, TextViewState, TextViewStyle, markdown_ast as mdast};
-use syntect::parsing::{ParseState, Scope, ScopeStack, SyntaxReference, SyntaxSet};
+use syntect::parsing::{
+    ParseState, Scope, ScopeStack, SyntaxReference, SyntaxSet,
+    syntax_definition::{ContextReference, Pattern},
+};
 
 use crate::{
     MONO_FONT,
@@ -135,12 +138,38 @@ fn scope_color(scope: Scope, dark: bool) -> Option<u32> {
         .map(|(_, light, dark_color)| if dark { *dark_color } else { *light })
 }
 
-fn parse(language: &str, code: &str, dark: bool) -> Vec<(Range<usize>, HighlightStyle)> {
-    let Some(syntax) = find_syntax(language) else { return Vec::new() };
-    let mut parser = ParseState::new(syntax);
-    let mut stack = ScopeStack::new();
-    let mut colors = HashMap::<Scope, Option<u32>>::new();
-    let mut spans: Vec<(Range<usize>, u32)> = Vec::new();
+/// The parse of a code block's finished lines (each ends in `\n`), kept so that a block that
+/// grows or changes only in its last line (streaming) parses just the lines after them.
+struct LineParse {
+    syntax: &'static SyntaxReference,
+    dark: bool,
+    done: String,
+    parser: ParseState,
+    stack: ScopeStack,
+    colors: HashMap<Scope, Option<u32>>,
+    /// Colors of `done`, adjacent runs of one color merged.
+    spans: Vec<(Range<usize>, u32)>,
+}
+
+/// Line parses kept, most recently used last.
+const LINE_PARSES: usize = 64;
+
+thread_local! {
+    static PARSES: RefCell<Vec<LineParse>> = const { RefCell::new(Vec::new()) };
+    /// Grammars by syntax name: `true` once their regexes are compiled, `false` while compiling.
+    static GRAMMARS: RefCell<HashMap<&'static str, bool>> = RefCell::default();
+}
+
+/// Parses `text` (whole lines but the last), which starts at `offset` in the block.
+fn parse_lines(
+    parser: &mut ParseState,
+    stack: &mut ScopeStack,
+    colors: &mut HashMap<Scope, Option<u32>>,
+    dark: bool,
+    text: &str,
+    mut offset: usize,
+    spans: &mut Vec<(Range<usize>, u32)>,
+) {
     let mut push = |range: Range<usize>, stack: &ScopeStack, spans: &mut Vec<(Range<usize>, u32)>| {
         if range.is_empty() {
             return;
@@ -153,28 +182,143 @@ fn parse(language: &str, code: &str, dark: bool) -> Vec<(Range<usize>, Highlight
             }
         }
     };
-    let mut offset = 0;
-    for line in syntect::util::LinesWithEndings::from(code) {
+    for line in syntect::util::LinesWithEndings::from(text) {
         if let Ok(ops) = parser.parse_line(line, &SYNTAXES) {
             let mut cursor = 0;
             for (index, op) in ops {
-                push(offset + cursor..offset + index, &stack, &mut spans);
+                push(offset + cursor..offset + index, stack, spans);
                 let _ = stack.apply(&op);
                 cursor = index;
             }
-            push(offset + cursor..offset + line.len(), &stack, &mut spans);
+            push(offset + cursor..offset + line.len(), stack, spans);
         }
         offset += line.len();
     }
-    spans.into_iter().map(|(r, c)| (r, HighlightStyle { color: Some(hex(c)), ..Default::default() })).collect()
 }
 
-fn highlight(language: &str, code: &str, dark: bool) -> Spans {
-    let key = hash_of((language, code, dark));
-    if let Some(spans) = HIGHLIGHTS.with(|h| h.borrow().get(&key).cloned()) {
-        return spans;
+/// The colors of `code`, the same as parsing it whole. Continues the kept parse whose finished
+/// lines `code` starts with (the longest), so only the lines after them are parsed.
+fn parse(parses: &mut Vec<LineParse>, syntax: &'static SyntaxReference, code: &str, dark: bool) -> Vec<(Range<usize>, u32)> {
+    let kept = parses
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| std::ptr::eq(p.syntax, syntax) && p.dark == dark && code.starts_with(p.done.as_str()))
+        .max_by_key(|(_, p)| p.done.len())
+        .map(|(ix, _)| ix);
+    let mut p = match kept {
+        Some(ix) => parses.remove(ix),
+        None => LineParse {
+            syntax,
+            dark,
+            done: String::new(),
+            parser: ParseState::new(syntax),
+            stack: ScopeStack::new(),
+            colors: HashMap::new(),
+            spans: Vec::new(),
+        },
+    };
+    let finished = code.rfind('\n').map_or(0, |ix| ix + 1);
+    let new_lines = &code[p.done.len()..finished];
+    let offset = p.done.len();
+    parse_lines(&mut p.parser, &mut p.stack, &mut p.colors, dark, new_lines, offset, &mut p.spans);
+    p.done.push_str(new_lines);
+    let mut spans = p.spans.clone();
+    let last_line = &code[finished..];
+    if !last_line.is_empty() {
+        // The last line may still change: parse it from a copy of the state.
+        let (mut parser, mut stack) = (p.parser.clone(), p.stack.clone());
+        parse_lines(&mut parser, &mut stack, &mut p.colors, dark, last_line, finished, &mut spans);
     }
-    let spans = Rc::new(parse(language, code, dark));
+    parses.push(p);
+    if parses.len() > LINE_PARSES {
+        parses.remove(0);
+    }
+    spans
+}
+
+/// Every regex of `syntax`'s own contexts. syntect hands out contexts only through context
+/// references, so they are made from their serialized form: the syntax's index in the set and
+/// the context's index in the syntax. Regexes with backreferences compile per match, not here.
+fn grammar_regexes(syntax: &'static SyntaxReference) -> Vec<&'static syntect::parsing::Regex> {
+    let syntaxes: &'static SyntaxSet = &SYNTAXES;
+    let Some(syntax_index) = syntaxes.syntaxes().iter().position(|s| std::ptr::eq(s, syntax)) else { return Vec::new() };
+    let mut regexes = Vec::new();
+    for context_index in 0.. {
+        let reference = serde_json::from_value::<ContextReference>(
+            serde_json::json!({ "Direct": { "syntax_index": syntax_index, "context_index": context_index } }),
+        );
+        let Some(context) = reference.ok().and_then(|r| r.resolve(syntaxes).ok()) else { break };
+        regexes.extend(context.patterns.iter().filter_map(|pattern| match pattern {
+            Pattern::Match(m) if !m.has_captures => Some(&m.regex),
+            _ => None,
+        }));
+    }
+    regexes
+}
+
+fn compile(regex: &syntect::parsing::Regex) {
+    regex.search("", 0, 0, None);
+}
+
+/// Whether `syntax`'s regexes are compiled. Compiling one takes 10-200 ms the first time
+/// (TypeScript is the slowest), so the first call starts it off the UI thread (on the web, in
+/// idle slices of the main thread) and code shows unhighlighted until it is done.
+fn grammar_ready(syntax: &'static SyntaxReference, cx: &App) -> bool {
+    if let Some(ready) = GRAMMARS.with(|g| g.borrow().get(syntax.name.as_str()).copied()) {
+        return ready;
+    }
+    GRAMMARS.with(|g| g.borrow_mut().insert(syntax.name.as_str(), false));
+    #[cfg(not(target_family = "wasm"))]
+    let compiled = cx.background_executor().spawn(async move { grammar_regexes(syntax).into_iter().for_each(compile) });
+    #[cfg(target_family = "wasm")]
+    let compiled = {
+        // Each poll runs in a browser idle period (or as a plain task after 200 ms without one)
+        // and compiles regexes until the period is used up, at least 4 ms' worth. A single
+        // regex cannot be split, so the longest one bounds a slice.
+        let executor = cx.foreground_executor().clone();
+        cx.foreground_executor().spawn_when_idle(Some(Duration::from_millis(200)), async move {
+            let mut slice = (web_time::Instant::now(), Duration::from_millis(4));
+            for regex in grammar_regexes(syntax) {
+                if slice.0.elapsed() >= slice.1 {
+                    let mut yielded = false;
+                    std::future::poll_fn(|task| {
+                        if yielded {
+                            return std::task::Poll::Ready(());
+                        }
+                        yielded = true;
+                        task.waker().wake_by_ref();
+                        std::task::Poll::Pending
+                    })
+                    .await;
+                    let idle = executor.idle_time_remaining().unwrap_or_default();
+                    slice = (web_time::Instant::now(), idle.max(Duration::from_millis(4)));
+                }
+                compile(regex);
+            }
+        })
+    };
+    cx.spawn(async move |cx| {
+        compiled.await;
+        GRAMMARS.with(|g| g.borrow_mut().insert(syntax.name.as_str(), true));
+        cx.update(|cx| cx.refresh_windows());
+    })
+    .detach();
+    false
+}
+
+/// The highlight of `code`, or none while its grammar compiles (or it has no grammar).
+fn highlight(language: &str, code: &str, dark: bool, cx: &App) -> Option<Spans> {
+    let syntax = find_syntax(language)?;
+    if !grammar_ready(syntax, cx) {
+        return None;
+    }
+    let key = hash_of((syntax.name.as_str(), code, dark));
+    if let Some(spans) = HIGHLIGHTS.with(|h| h.borrow().get(&key).cloned()) {
+        return Some(spans);
+    }
+    let spans = PARSES.with(|p| parse(&mut p.borrow_mut(), syntax, code, dark));
+    let spans: Spans =
+        Rc::new(spans.into_iter().map(|(r, c)| (r, HighlightStyle { color: Some(hex(c)), ..Default::default() })).collect());
     HIGHLIGHTS.with(|h| {
         let mut h = h.borrow_mut();
         if h.len() >= 512 {
@@ -182,12 +326,16 @@ fn highlight(language: &str, code: &str, dark: bool) -> Spans {
         }
         h.insert(key, spans.clone());
     });
-    spans
+    Some(spans)
 }
 
 /// Highlighted, selectable code: one unwrapped line per source line.
-fn code_text(id: SharedString, code: &str, language: &str, dark: bool) -> SelectableText {
-    SelectableText::new(id, code.to_string()).highlights(highlight(language, code, dark).iter().cloned())
+fn code_text(id: SharedString, code: &str, language: &str, dark: bool, cx: &App) -> SelectableText {
+    let text = SelectableText::new(id, code.to_string());
+    match highlight(language, code, dark, cx) {
+        Some(spans) => text.highlights(spans.iter().cloned()),
+        None => text,
+    }
 }
 
 // Buttons ------------------------------------------------------------------------------------
@@ -272,7 +420,7 @@ fn code_block(key: &str, code: &str, language: &str, max_h: f32, with_copy: bool
                     .t_sm()
                     .whitespace_nowrap()
                     .text_color(hex(github_foreground(dark)))
-                    .child(code_text(SharedString::from(format!("code-text-{key}")), &code, language, dark)),
+                    .child(code_text(SharedString::from(format!("code-text-{key}")), &code, language, dark, cx)),
             ).scrollbars(),
         )
         .when(with_copy, |d| d.child(
@@ -554,7 +702,7 @@ fn code_surface(node: &MarkdownNode, data: &CodeData, cx: &App) -> AnyElement {
                                 .t_sm()
                                 .whitespace_nowrap()
                                 .text_color(hex(github_foreground(dark)))
-                                .child(code_text(SharedString::from(format!("md-code-text-{key}")), &code, &data.language, dark)),
+                                .child(code_text(SharedString::from(format!("md-code-text-{key}")), &code, &data.language, dark, cx)),
                         ),
                 )
                 .scrollbars(),
@@ -916,4 +1064,44 @@ pub fn link_prompt(url: String, on_close: Rc<dyn Fn(&mut Window, &mut App)>, win
                 .child(body),
         )
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn whole(language: &str, code: &str) -> Vec<(Range<usize>, u32)> {
+        parse(&mut Vec::new(), find_syntax(language).unwrap(), code, false)
+    }
+
+    /// Parses every prefix in order with one set of kept parses, as a streamed block does.
+    fn streamed(language: &str, prefixes: &[&str]) -> Vec<(Range<usize>, u32)> {
+        let mut parses = Vec::new();
+        let syntax = find_syntax(language).unwrap();
+        prefixes.iter().map(|code| parse(&mut parses, syntax, code, false)).last().unwrap()
+    }
+
+    #[test]
+    fn streamed_parse_matches_the_whole_parse() {
+        let code = "const a = `multi\nline ${x} string`;\n/* block\n   comment */ let b: number = 1;\n// line\nfunction f() {\n  return \"s\";\n}\n";
+        assert!(whole("ts", code).len() > 10);
+        for end in 1..=code.len() {
+            let prefixes: Vec<&str> = (1..=end).map(|n| &code[..n]).collect();
+            assert_eq!(streamed("ts", &prefixes), whole("ts", &code[..end]), "prefix of {end} bytes");
+        }
+        let py = "def f():\n    \"\"\"doc\n    string\"\"\"\n    return 1\n";
+        let prefixes: Vec<&str> = py.char_indices().map(|(ix, c)| &py[..ix + c.len_utf8()]).collect();
+        assert_eq!(streamed("python", &prefixes), whole("python", py));
+    }
+
+    #[test]
+    fn edited_last_line_and_earlier_line_match_the_whole_parse() {
+        let a = "let x = 1;\nlet y = \"open";
+        let b = "let x = 1;\nlet y = 2; // done";
+        assert_eq!(streamed("ts", &[a, b]), whole("ts", b));
+        // An earlier line changed: the kept parse no longer applies.
+        let c = "/* x = 1;\nlet y = 2; // done";
+        assert_eq!(streamed("ts", &[a, b, c]), whole("ts", c));
+        assert_eq!(streamed("ts", &[a, b, c, b]), whole("ts", b));
+    }
 }

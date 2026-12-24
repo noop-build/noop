@@ -1,10 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { cn } from '../../lib/utils'
-import {
-  BOT_AVATAR_PALETTES,
-  resolveBotAvatar,
-  type BotAvatarPalette,
-} from '../../bot-avatar'
+import { botAvatarColors, resolveBotAvatar, type BotAvatarValue } from '../../bot-avatar'
 import {
   avatarMarkup,
   hasAvatarDriver,
@@ -17,7 +13,8 @@ import { LocalAgentIcon } from '../LocalAgentIcon'
 
 export type BotAvatarProps = {
   bot?: { botId: string; avatar?: string | null; harness?: string } | null
-  palette?: BotAvatarPalette
+  /** A preset name or a custom lowercase `#rrggbb`. */
+  palette?: BotAvatarValue
   harness?: string
   size?: number
   running?: boolean
@@ -28,7 +25,7 @@ export type BotAvatarProps = {
 }
 
 /**
- * A bot's avatar: its harness logo on a tile in its palette. It is still unless the bot is running
+ * A bot's avatar: its harness logo on a tile in its palette or custom color. It is still unless the bot is running
  * or the pointer enters its row. `running` plays one of its two running styles, picked at random per run; `ring` adds the rotating ring (only for the running bot
  * the user is viewing). `still` never registers with the scheduler, so the logo stays put.
  * A harness without a logo driver shows its static icon.
@@ -46,7 +43,8 @@ export function BotAvatar({
   const id = harness ?? bot?.harness ?? ''
   const pal = palette ?? resolveBotAvatar({ botId: bot?.botId ?? '', avatar: bot?.avatar ?? null }).palette
   const animated = hasAvatarDriver(id)
-  const html = useMemo(() => (animated ? avatarMarkup(id, pal, size) : ''), [animated, id, pal, size])
+  // The markup does not depend on the color (CSS variables below), so a color change keeps the parts.
+  const html = useMemo(() => (animated ? avatarMarkup(id, size) : ''), [animated, id, size])
   const ref = useRef<HTMLSpanElement>(null)
 
   // Register after the markup lands; a new markup string is a new set of parts.
@@ -65,7 +63,10 @@ export function BotAvatar({
     return <LocalAgentIcon agentId={id as AgentHarnessId} size={size} className={className} />
   }
 
-  const [hi, lo] = BOT_AVATAR_PALETTES[pal]
+  const {
+    stops: [hi, lo],
+    mark,
+  } = botAvatarColors(pal)
   return (
     <span
       ref={ref}
@@ -74,7 +75,7 @@ export function BotAvatar({
       data-id={id}
       data-mode="idle"
       data-ring={ring ? '' : undefined}
-      style={{ '--s': `${size}px`, '--hi': hi, '--lo': lo } as CSSProperties}
+      style={{ '--s': `${size}px`, '--hi': hi, '--lo': lo, '--mark': mark } as CSSProperties}
       dangerouslySetInnerHTML={{ __html: html }}
     />
   )

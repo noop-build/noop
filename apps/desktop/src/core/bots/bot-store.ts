@@ -12,6 +12,7 @@ import {
 } from './fs-utils'
 import type {
   BotAvatarPalette,
+  BotAvatarValue,
   BotCreatedBy,
   BotListResult,
   BotLoadProblem,
@@ -23,6 +24,7 @@ import { aiMemoryProjectFor, isReservedAiMemoryProject } from '../ai-memory/proj
 
 export type {
   BotAvatarPalette,
+  BotAvatarValue,
   BotCreatedBy,
   BotListResult,
   BotLoadProblem,
@@ -33,22 +35,25 @@ export type {
 
 const BOT_AVATAR_PALETTES: Record<BotAvatarPalette, true> = {
   coral: true,
-  tangerine: true,
   honey: true,
   lime: true,
   mint: true,
-  teal: true,
   sky: true,
-  indigo: true,
   violet: true,
   orchid: true,
-  rose: true,
   graphite: true,
 }
 
 /** Main's palette check for stored and patched bots; the UI's palettes live in noop-ui. */
 export function isBotAvatarPalette(value: unknown): value is BotAvatarPalette {
   return typeof value === 'string' && Object.hasOwn(BOT_AVATAR_PALETTES, value)
+}
+
+/** A palette name as is, or a `#rrggbb` color in either case lowercased; null for anything else. */
+export function normalizeBotAvatar(value: unknown): BotAvatarValue | null {
+  if (isBotAvatarPalette(value)) return value
+  if (typeof value === 'string' && COLOR_PATTERN.test(value)) return value.toLowerCase() as `#${string}`
+  return null
 }
 
 export const BOT_NAME_MAX = 60
@@ -327,8 +332,8 @@ export function parseBotRecord(raw: string, expectedBotId?: string): BotRecord {
     ...(v.intro !== undefined && v.intro !== null ? { intro: v.intro as string } : {}),
     ...(v.emoji !== undefined && v.emoji !== null ? { emoji: v.emoji as string } : {}),
     ...(v.color !== undefined && v.color !== null ? { color: v.color as string } : {}),
-    // Unknown values (such as old cartoon avatar objects) are dropped; the UI derives a palette.
-    ...(isBotAvatarPalette(v.avatar) ? { avatar: v.avatar } : {}),
+    // Unknown values (such as old cartoon avatar objects or removed palettes) are dropped; the UI derives a palette.
+    ...(normalizeBotAvatar(v.avatar) ? { avatar: v.avatar as BotAvatarValue } : {}),
   })
   const createdBy = validateCreatedBy(v.createdBy)
   if (typeof v.createdAt !== 'string' || !v.createdAt) {
@@ -458,8 +463,9 @@ function validatePatch(patch: UpdateBotPatch, current?: BotRecord): UpdateBotPat
     out.color = patch.color.toLowerCase()
   }
   if (patch.avatar !== undefined) {
-    if (!isBotAvatarPalette(patch.avatar)) throw new BotValidationError('avatar must be a palette name.')
-    out.avatar = patch.avatar
+    const avatar = normalizeBotAvatar(patch.avatar)
+    if (!avatar) throw new BotValidationError('avatar must be a palette name or a #rrggbb hex color.')
+    out.avatar = avatar
   }
   return out
 }

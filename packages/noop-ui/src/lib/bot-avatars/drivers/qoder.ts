@@ -29,4 +29,4 @@ const qoderDriver = (id: string, name: string, palette: string): Driver => {
 };
 
 export const qoder = qoderDriver('qoder', 'Qoder', 'lime')
-export const qoderCn = qoderDriver('qoder-cn', 'Qoder CN', 'rose')
+export const qoderCn = qoderDriver('qoder-cn', 'Qoder CN', 'orchid')

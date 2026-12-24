@@ -5,7 +5,7 @@ import { kick } from './kit-a'
 // 3. Ante: the chip under the arrowhead is a coin — it flips, hops into the notch and lands; the body leans.
 const chipT = (x: number, y: number, sx = 1, sy = 1) => `translate(${x}px,${y}px) scale(${sx},${sy})`;
 export const ante: Driver = {
-  name: "Ante", palette: 'tangerine',
+  name: "Ante", palette: 'coral',
   svg: (L) => `<g class="an-all" style="${O(L.base)}"><g class="an-body" style="${O(L.base)}"><path d="${L.body}"/></g><g class="an-chip" style="${O(L.chipC)}"><path d="${L.chip}"/></g></g>`,
   beats: {
     flip: (el) => [anim($(el, '.an-chip'), [{ offset: 0, transform: chipT(0, 0), easing: EOUT }, { offset: .4, transform: chipT(0, -3.6, -1), easing: 'cubic-bezier(.5,0,.75,.4)' }, { offset: .72, transform: chipT(0, 0, 1), easing: EOUT }, { offset: .82, transform: chipT(0, .4, 1.1, .88), easing: SPR }, { offset: 1, transform: chipT(0, 0) }], { duration: 1000 })],

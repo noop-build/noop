@@ -15,6 +15,8 @@ The Noop Desktop and web chat now come from this package.
 - `app-drag` and `app-no-drag` classes for Electron window drag regions.
 - `--chat-accent-strong` token, used for strong coral text (it was referenced but missing).
 - `BotTemplateView`: a bot template whose `intro` is optional, for hosts whose templates have none.
+- `noop-ui/ui`: `ColorPicker`, a saturation/brightness area, hue slider and `#RRGGBB` field (`value`, `onChange`).
+- Bot avatars can use a custom color: the `BotEditorDialog` avatar picker has a Custom color swatch, `BotAvatar` and `resolveBotAvatar` accept a lowercase `#rrggbb`, and `botAvatarColors` returns its stops and mark color.
 
 ### Changed
 
@@ -22,6 +24,7 @@ The Noop Desktop and web chat now come from this package.
 - Messages: the user bubble is at most 70% wide (85% in a narrow chat) with larger corners, text wraps anywhere, and raw HTML in agent markdown stays literal text.
 - Bot avatar styles, workspace tokens (brand and agent-icon colours) and sidebar colours are part of `noop-ui/styles.css`.
 - New dependency: `motion` (prompt queue reordering).
+- Bot avatar presets are `coral`, `honey`, `lime`, `mint`, `sky`, `violet`, `orchid` and `graphite`; `tangerine`, `teal`, `indigo` and `rose` are gone, and a bot that stored one gets its derived palette. `avatarMarkup` no longer takes a palette: the tile and mark colors come from the avatar root's `--lo` and `--mark`.
 
 
 ## 0.3.2

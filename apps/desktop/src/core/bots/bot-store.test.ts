@@ -128,6 +128,28 @@ test('BotStore gives unique slugs and validates input', async () => {
   })
 })
 
+test('BotStore accepts a palette or a #rrggbb avatar, lowercases hex, and drops removed palettes on read', async () => {
+  await withRoot(async (root) => {
+    const store = new BotStore(root)
+    const teal = await store.create({ name: 'Teal', harness: 'codex', createdBy: 'user', avatar: '#0E8C95' })
+    assert.equal(teal.avatar, '#0e8c95')
+    assert.equal((await store.update('teal', { avatar: 'violet' })).avatar, 'violet')
+    assert.equal((await store.update('teal', { avatar: '#ABCDEF' })).avatar, '#abcdef')
+    for (const avatar of ['teal', '#abc', 'abcdef', '#abcdefg', 'Coral']) {
+      await assert.rejects(
+        store.update('teal', { avatar: avatar as never }),
+        /avatar must be a palette name or a #rrggbb hex color/
+      )
+    }
+
+    const file = path.join(root, 'bots', 'teal', 'bot.json')
+    const onDisk = JSON.parse(await readFile(file, 'utf8'))
+    assert.equal(onDisk.avatar, '#abcdef')
+    await writeFile(file, JSON.stringify({ ...onDisk, avatar: 'indigo' }))
+    assert.equal('avatar' in (await store.get('teal'))!, false)
+  })
+})
+
 test('BotStore skips and reports corrupt bot.json and tolerates unknown fields', async () => {
   await withRoot(async (root) => {
     const store = new BotStore(root)

@@ -4,7 +4,7 @@ import { msk, tr } from './kit-b'
 
 // Jcode: a ring. It turns edge-on like a torus, its hole breathes; running, it becomes a spinner with a sweeping arc.
 export const jcode: Driver = {
-  name: 'Jcode', palette: 'teal',
+  name: 'Jcode', palette: 'mint',
   svg: (L, u) => `<defs>${msk(`b${u}m`, `<path class="jc-hole" d="${L.hole}" fill="#000" style="${O(L.C)}"/><path class="jc-arc" d="${L.arc}" fill="#000" opacity="0" style="${O(L.C)}"/>`)}</defs>
     <g class="jc-ring" style="${O(L.C)}"><path d="${L.disc}" mask="url(#b${u}m)"/></g>
     ${Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6, r = (L.ro + L.ri) / 2, x = L.C[0] + r * Math.cos(a), y = L.C[1] + r * Math.sin(a); return `<circle class="jc-d" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="3" opacity="0" style="${O([+x.toFixed(2), +y.toFixed(2)])}"/>`; }).join('')}`,

@@ -8,7 +8,7 @@ const zcDirs = () => { const d = LOGOS.zcode.diag; return [[1, 0], d, [1, 0]]; }
 const zcRun = (el: AvatarEl, A: number, dur: number, stagger: number) => $$(el, '.zc-p').map((p, i) => { const [x, y] = zcDirs()[i];
   return anim(p, [{ transform: tr(0, 0), easing: EOUT }, { offset: .25, transform: tr(x * A, y * A), easing: SPR }, { transform: tr(0, 0) }], { duration: dur, delay: i * stagger }); });
 export const zcode: Driver = {
-  name: 'ZCode', palette: 'teal',
+  name: 'ZCode', palette: 'mint',
   svg: (L) => `<g class="zc-all" style="${O(L.C)}">${L.parts.map((d: Geo) => `<g class="zc-p"><path d="${d}" fill-rule="evenodd"/></g>`).join('')}</g>`,
   beats: {
     zip: (el) => zcRun(el, 2.6, 900, 130),

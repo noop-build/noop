@@ -3,30 +3,23 @@ import { Text, View } from 'react-native'
 import { SvgXml } from 'react-native-svg'
 import { DRIVERS } from '../../../../packages/noop-ui/src/lib/bot-avatars/drivers'
 import { LOGOS } from '../../../../packages/noop-ui/src/lib/bot-avatars/geometry'
+import { avatarColors } from '../../../../packages/noop-ui/src/lib/bot-avatars/colors'
 
-// Copied from packages/noop-ui/src/bot-avatar.ts (BOT_AVATAR_PALETTES): [light, dark] tile stops.
-// That file imports a workspace package mobile cannot resolve, so the table lives here.
-const BOT_AVATAR_PALETTES: Record<string, readonly [string, string]> = {
-  coral: ['#FF8A73', '#F04E37'],
-  tangerine: ['#FFB25C', '#F07A12'],
-  honey: ['#FFD36B', '#E8A40C'],
-  lime: ['#B8E05A', '#6BAA18'],
-  mint: ['#5EE0B5', '#139C78'],
-  teal: ['#4FD3D0', '#0E8C95'],
-  sky: ['#6CCBFF', '#1786D9'],
-  indigo: ['#8E9BFF', '#4A4FE0'],
-  violet: ['#C29BFF', '#7A3FE6'],
-  orchid: ['#F49BE3', '#C23FA8'],
-  rose: ['#FF8FB0', '#E0346A'],
-  graphite: ['#8A93A3', '#3B4150']
+// Preset stops and the custom-color rules come from a dependency-free noop-ui file: `palette` is a
+// preset name or a custom `#rrggbb`. Anything else draws graphite.
+function colorsFor(palette: string) {
+  return avatarColors(palette) ?? avatarColors('graphite')!
 }
 
 let uid = 0
 
 function tileMarkup(palette: string, mark: string): string {
-  const [hi, lo] = BOT_AVATAR_PALETTES[palette] ?? BOT_AVATAR_PALETTES.graphite!
+  const {
+    stops: [hi, lo],
+    mark: ink
+  } = colorsFor(palette)
   const u = ++uid
-  return `<svg viewBox="0 0 100 100"><defs><linearGradient id="pg${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${hi}"/><stop offset="1" stop-color="${lo}"/></linearGradient></defs><rect x="4" y="4" width="92" height="92" rx="30" fill="url(#pg${u})"/><g fill="#fff">${mark}</g></svg>`
+  return `<svg viewBox="0 0 100 100"><defs><linearGradient id="pg${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${hi}"/><stop offset="1" stop-color="${lo}"/></linearGradient></defs><rect x="4" y="4" width="92" height="92" rx="30" fill="url(#pg${u})"/><g fill="${ink}">${mark}</g></svg>`
 }
 
 // The desktop's static avatar (noop-ui scheduler.ts `avatarMarkup`) without its motion: the
@@ -41,7 +34,7 @@ function logoMarkup(harness: string, palette: string): string | null {
   const mark = driver
     .svg(logo, ++uid)
     .replace(/\sstyle="[^"]*"/g, '')
-    .replaceAll('currentColor', '#fff')
+    .replaceAll('currentColor', colorsFor(palette).mark)
   return tileMarkup(palette, mark)
 }
 
@@ -64,7 +57,7 @@ export function BotAvatar(props: { harness: string; palette: string; name: strin
             justifyContent: 'center'
           }}
         >
-          <Text style={{ color: '#fff', fontWeight: '700', fontSize: size * 0.42 }}>
+          <Text style={{ color: colorsFor(palette).mark, fontWeight: '700', fontSize: size * 0.42 }}>
             {props.name.trim().charAt(0).toUpperCase()}
           </Text>
         </View>

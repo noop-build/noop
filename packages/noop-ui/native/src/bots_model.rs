@@ -16,24 +16,85 @@ pub const BOT_FORM_CAPABILITIES_MAX: usize = 20;
 pub const CHARTER_PLACEHOLDER: &str = "Who this bot is and how it works. For example: \"Reviews pull requests for bugs and security issues. Ranks each finding P0–P3, cites file and line, and stays terse.\"";
 
 /// `BOT_AVATAR_PALETTES`: id, [light, dark]. The dark stop is the bot's accent color.
-pub const BOT_AVATAR_PALETTES: [(&str, [&str; 2]); 12] = [
+pub const BOT_AVATAR_PALETTES: [(&str, [&str; 2]); 8] = [
     ("coral", ["#FF8A73", "#F04E37"]),
-    ("tangerine", ["#FFB25C", "#F07A12"]),
     ("honey", ["#FFD36B", "#E8A40C"]),
     ("lime", ["#B8E05A", "#6BAA18"]),
     ("mint", ["#5EE0B5", "#139C78"]),
-    ("teal", ["#4FD3D0", "#0E8C95"]),
     ("sky", ["#6CCBFF", "#1786D9"]),
-    ("indigo", ["#8E9BFF", "#4A4FE0"]),
     ("violet", ["#C29BFF", "#7A3FE6"]),
     ("orchid", ["#F49BE3", "#C23FA8"]),
-    ("rose", ["#FF8FB0", "#E0346A"]),
     ("graphite", ["#8A93A3", "#3B4150"]),
 ];
 
-/// The palette's [light, dark] stops; coral for an unknown id.
-pub fn palette_stops(palette: &str) -> [&'static str; 2] {
-    BOT_AVATAR_PALETTES.iter().find(|(id, _)| *id == palette).map_or(BOT_AVATAR_PALETTES[0].1, |(_, s)| *s)
+/// The mark's color on a custom avatar whose dark stop is too light for white.
+pub const DARK_MARK: u32 = 0x1b1f27;
+
+/// A stored custom avatar color: exactly `#rrggbb`, lowercase.
+pub fn is_custom_avatar(value: &str) -> bool {
+    value.len() == 7 && value.starts_with('#') && value[1..].bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+/// Typed or pasted hex (with or without `#`, any case) as a stored custom color, when it is a
+/// full 6-digit value.
+pub fn normalize_hex_color(text: &str) -> Option<String> {
+    let digits = text.trim();
+    let digits = digits.strip_prefix('#').unwrap_or(digits);
+    (digits.len() == 6 && digits.bytes().all(|b| b.is_ascii_hexdigit())).then(|| format!("#{}", digits.to_ascii_lowercase()))
+}
+
+/// `#rrggbb` (or `rrggbb`, any case) as 0xRRGGBB.
+pub fn parse_rgb(color: &str) -> Option<u32> {
+    normalize_hex_color(color).and_then(|c| u32::from_str_radix(&c[1..], 16).ok())
+}
+
+/// 0xRRGGBB as a stored custom color.
+pub fn rgb_hex(rgb: u32) -> String {
+    format!("#{:06x}", rgb & 0xffffff)
+}
+
+fn channels(rgb: u32) -> [u8; 3] {
+    [(rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8]
+}
+
+/// A custom color's [light, dark] stops: dark is the color, light mixes each channel 40% toward
+/// white.
+pub fn custom_stops(rgb: u32) -> [u32; 2] {
+    let [r, g, b] = channels(rgb).map(|c| (c as f64 + (255. - c as f64) * 0.4).round() as u32);
+    [(r << 16) | (g << 8) | b, rgb & 0xffffff]
+}
+
+/// WCAG relative luminance.
+fn luminance(rgb: u32) -> f64 {
+    let [r, g, b] = channels(rgb).map(|c| {
+        let c = c as f64 / 255.;
+        if c <= 0.03928 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+    });
+    0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/// WCAG contrast ratio of two colors.
+pub fn contrast_ratio(a: u32, b: u32) -> f64 {
+    let (la, lb) = (luminance(a), luminance(b));
+    (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+}
+
+/// The avatar's [light, dark] stops: a palette's, a custom color's, else coral's.
+pub fn palette_stops(avatar: &str) -> [String; 2] {
+    if is_custom_avatar(avatar) {
+        return custom_stops(parse_rgb(avatar).unwrap_or(0)).map(rgb_hex);
+    }
+    let stops = BOT_AVATAR_PALETTES.iter().find(|(id, _)| *id == avatar).map_or(BOT_AVATAR_PALETTES[0].1, |(_, s)| *s);
+    stops.map(str::to_string)
+}
+
+/// The avatar mark's color: white, or `DARK_MARK` on a custom color whose dark stop gives white
+/// less than 3:1 contrast. Palettes always keep white.
+pub fn avatar_mark_color(avatar: &str) -> u32 {
+    match parse_rgb(avatar).filter(|_| is_custom_avatar(avatar)) {
+        Some(rgb) if contrast_ratio(0xffffff, rgb) < 3. => DARK_MARK,
+        _ => 0xffffff,
+    }
 }
 
 fn is_palette(value: &str) -> bool {
@@ -53,17 +114,19 @@ pub fn palette_for_bot_id(bot_id: &str) -> &'static str {
     BOT_AVATAR_PALETTES[h as usize % BOT_AVATAR_PALETTES.len()].0
 }
 
-/// `resolveBotAvatar`: the stored palette, or the derived one when absent or unknown.
+/// `resolveBotAvatar`: the stored palette or custom color, or the derived palette when absent
+/// or unknown.
 pub fn resolve_bot_palette(bot: &Bot) -> String {
     match bot.avatar.as_deref() {
-        Some(p) if is_palette(p) => p.to_string(),
+        Some(p) if is_palette(p) || is_custom_avatar(p) => p.to_string(),
         _ => palette_for_bot_id(&bot.bot_id).to_string(),
     }
 }
 
-/// `botAccentColor`.
-pub fn bot_accent_color(bot: &Bot) -> &'static str {
-    palette_stops(&resolve_bot_palette(bot))[1]
+/// `botAccentColor`: the avatar's dark stop.
+pub fn bot_accent_color(bot: &Bot) -> String {
+    let [_, dark] = palette_stops(&resolve_bot_palette(bot));
+    dark
 }
 
 /// `randomBotPalette`: a palette not in use when one is free. `random` is in [0, 1).
@@ -78,6 +141,7 @@ pub fn random_bot_palette(in_use: &[String], random: f64) -> &'static str {
 pub struct BotForm {
     pub template_id: Option<String>,
     pub name: String,
+    /// The avatar: a palette id or a custom `#rrggbb` color.
     pub palette: String,
     pub intro: String,
     pub charter: String,
@@ -229,7 +293,8 @@ pub fn bot_form_to_create_input(form: &BotForm) -> Map<String, Value> {
     input.insert("capabilities".into(), json!(form.capabilities));
     input.insert("recruitable".into(), json!(form.recruitable));
     input.insert("avatar".into(), json!(form.palette));
-    input.insert("color".into(), json!(palette_stops(&form.palette)[1].to_lowercase()));
+    let [_, dark] = palette_stops(&form.palette);
+    input.insert("color".into(), json!(dark.to_lowercase()));
     input
 }
 
@@ -502,17 +567,69 @@ mod tests {
     fn palettes_are_deterministic() {
         assert_eq!(palette_for_bot_id("noop"), "coral");
         assert_eq!(palette_for_bot_id("coder"), palette_for_bot_id("coder"));
-        // The TS `paletteForBotId` gives these (computed with node from bot-avatar.ts's hash).
-        for (id, palette) in [("coder", "sky"), ("reviewer", "rose"), ("writer", "sky"), ("", "tangerine"), ("ui-polish", "graphite")] {
+        // The TS `paletteForBotId` hash, modulo the 8 palettes.
+        for (id, palette) in [("coder", "lime"), ("reviewer", "lime"), ("writer", "lime"), ("", "violet"), ("ui-polish", "graphite")] {
             assert_eq!(palette_for_bot_id(id), palette, "{id}");
         }
-        let teal = Bot { avatar: Some("teal".into()), ..bot() };
-        assert_eq!(resolve_bot_palette(&teal), "teal");
-        let b = Bot { avatar: Some("neon".into()), ..bot() };
-        assert_eq!(resolve_bot_palette(&b), palette_for_bot_id("coder"));
+        let sky = Bot { avatar: Some("sky".into()), ..bot() };
+        assert_eq!(resolve_bot_palette(&sky), "sky");
+        // Unknown and removed palette names fall back to the derived palette.
+        for stored in ["neon", "teal", "tangerine", "indigo", "rose", "#0E8C95", "#0e8c9"] {
+            let b = Bot { avatar: Some(stored.into()), ..bot() };
+            assert_eq!(resolve_bot_palette(&b), palette_for_bot_id("coder"), "{stored}");
+        }
         let b = Bot { avatar: Some("mint".into()), ..bot() };
         assert_eq!(bot_accent_color(&b), "#139C78");
-        assert_eq!(random_bot_palette(&strs(&["coral"]), 0.0), "tangerine");
+        let custom = Bot { avatar: Some("#0e8c95".into()), ..bot() };
+        assert_eq!(resolve_bot_palette(&custom), "#0e8c95");
+        assert_eq!(bot_accent_color(&custom), "#0e8c95");
+        assert_eq!(random_bot_palette(&strs(&["coral"]), 0.0), "honey");
+        assert_eq!(random_bot_palette(&strs(&["#0e8c95"]), 0.0), "coral");
+    }
+
+    #[test]
+    fn custom_avatar_stops_and_mark() {
+        assert_eq!(palette_stops("#0e8c95"), ["#6ebabf".to_string(), "#0e8c95".to_string()]);
+        assert_eq!(palette_stops("#000000"), ["#666666".to_string(), "#000000".to_string()]);
+        assert_eq!(palette_stops("#ffffff"), ["#ffffff".to_string(), "#ffffff".to_string()]);
+        assert_eq!(palette_stops("sky"), ["#6CCBFF".to_string(), "#1786D9".to_string()]);
+        assert_eq!(palette_stops("teal"), palette_stops("coral"));
+        // White on the dark stop: kept at 3:1 or more, else the dark mark.
+        assert_eq!(avatar_mark_color("#0e8c95"), 0xffffff);
+        assert_eq!(avatar_mark_color("#1b1f27"), 0xffffff);
+        assert_eq!(avatar_mark_color("#f5e663"), DARK_MARK);
+        assert_eq!(avatar_mark_color("#ffffff"), DARK_MARK);
+        // 3:1 boundary: #959595 is just under, #949494 just over.
+        assert!(contrast_ratio(0xffffff, 0x959595) < 3. && contrast_ratio(0xffffff, 0x949494) >= 3.);
+        assert_eq!(avatar_mark_color("#959595"), DARK_MARK);
+        assert_eq!(avatar_mark_color("#949494"), 0xffffff);
+        // Presets keep white even when light.
+        assert_eq!(avatar_mark_color("honey"), 0xffffff);
+    }
+
+    #[test]
+    fn hex_input_normalizes() {
+        assert_eq!(normalize_hex_color("#0E8C95").as_deref(), Some("#0e8c95"));
+        assert_eq!(normalize_hex_color(" 0e8c95 ").as_deref(), Some("#0e8c95"));
+        assert_eq!(normalize_hex_color("#0e8c9"), None);
+        assert_eq!(normalize_hex_color("#0e8c95a"), None);
+        assert_eq!(normalize_hex_color("#gg8c95"), None);
+        assert!(is_custom_avatar("#0e8c95") && !is_custom_avatar("#0E8C95") && !is_custom_avatar("0e8c95"));
+    }
+
+    #[test]
+    fn custom_avatar_create_and_patch() {
+        let form = BotForm { palette: "#0e8c95".into(), ..empty_bot_form("codex", None) };
+        let input = bot_form_to_create_input(&form);
+        assert_eq!((input["avatar"].clone(), input["color"].clone()), (json!("#0e8c95"), json!("#0e8c95")));
+        let record = Bot { avatar: Some("mint".into()), ..bot() };
+        let custom = BotForm { palette: "#f5e663".into(), ..bot_form_from_record(&record) };
+        assert_eq!(Value::Object(bot_form_to_patch(&custom, &record)), json!({ "avatar": "#f5e663", "color": "#f5e663" }));
+        let saved = Bot { avatar: Some("#f5e663".into()), ..bot() };
+        assert_eq!(bot_form_from_record(&saved).palette, "#f5e663");
+        assert!(bot_form_to_patch(&bot_form_from_record(&saved), &saved).is_empty());
+        let back = BotForm { palette: "sky".into(), ..bot_form_from_record(&saved) };
+        assert_eq!(Value::Object(bot_form_to_patch(&back, &saved)), json!({ "avatar": "sky", "color": "#1786d9" }));
     }
 
     // default-bot-name.test.ts: "defaultBotName picks the first name free after normalization"

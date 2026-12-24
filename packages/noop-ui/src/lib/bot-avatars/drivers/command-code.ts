@@ -5,7 +5,7 @@ import { tr, H, HL, kick, ef, T0 } from './kit-a'
 // 10. Command Code: the ⌘ key. It presses like a keycap; its four lobes pop out in a clockwise chase while working.
 const qT = (q: Geo, k: number) => tr(q.s[0] * k, q.s[1] * k);
 export const commandCode: Driver = {
-  name: "Command Code", palette: 'indigo',
+  name: "Command Code", palette: 'violet',
   svg: (L, u) => `<defs>${L.q.map((q: Geo, i: number) => `<clipPath id="cc${i}-${u}"><path d="${q.clip}"/></clipPath>`).join('')}</defs>
     <g class="cc-all" style="${O(L.C)}"><g class="ga-base"><path d="${L.d}" ${ef}/></g>
     <g class="ga-parts" opacity="0">${L.q.map((q: Geo, i: number) => `<g class="cc-q"><path d="${L.d}" ${ef} clip-path="url(#cc${i}-${u})"/></g>`).join('')}</g></g>`,

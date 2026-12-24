@@ -4,7 +4,7 @@ import { tr } from './kit-b'
 // MiMo Code: a wordmark. Letters hop like typing, the i-dots bounce, the two arcs of the "O" spin like a loader.
 const hop = (h: number, _opts?: KeyframeAnimationOptions) => [{ transform: tr(0, 0), easing: EOUT }, { offset: .3, transform: tr(0, -h), easing: SPR_BOUNCE }, { transform: tr(0, 0) }];
 export const mimoCode: Driver = {
-  name: 'MiMo Code', palette: 'tangerine',
+  name: 'MiMo Code', palette: 'coral',
   svg: (L) => `${L.top.map((g: Geo) => `<path class="mm-t" d="${g.d}" fill-rule="evenodd" style="${O(g.o)}"/>`).join('')}
     ${L.dots.map((g: Geo) => `<path class="mm-d" d="${g.d}" style="${O(g.o)}"/>`).join('')}
     ${L.bot.map((g: Geo) => `<path class="mm-b" d="${g.d}" fill-rule="evenodd" style="${O(g.o)}"/>`).join('')}

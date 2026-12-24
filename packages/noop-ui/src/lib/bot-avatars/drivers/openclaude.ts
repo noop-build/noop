@@ -8,7 +8,7 @@ const oclPieces = (el: AvatarEl) => $$(el, '.ocl-p').sort((a, b) => Number(a.dat
 const oclPulse = (el: AvatarEl, A: number, dur: number, stagger: number) => { const L = LOGOS.openclaude; return oclPieces(el).map((p, i) => { const [dx, dy] = L.pieces[i].dir;
   return anim(p, [{ transform: tr(0, 0), easing: EOUT }, { offset: .3, transform: tr(dx * A, dy * A), easing: SPR }, { transform: tr(0, 0) }], { duration: dur, delay: i * stagger }); }); };
 export const openclaude: Driver = {
-  name: 'OpenClaude', palette: 'tangerine',
+  name: 'OpenClaude', palette: 'coral',
   svg: (L, u) => `<defs>${L.pieces.map((p: Geo, i: number) => cp(`ocl${u}_${i}`, p.clip)).join('')}</defs><g class="ocl-all" style="${O(L.C)}">
     ${['top', 'mid', 'bot'].map((g) => `<g class="ocl-${g}">${L.pieces.map((p: Geo, i: number) => p.grp !== g ? '' : `<g class="ocl-p" data-i="${i}"><path d="${L.d}" fill-rule="evenodd" clip-path="url(#ocl${u}_${i})"/></g>`).join('')}</g>`).join('')}</g>`,
   beats: {

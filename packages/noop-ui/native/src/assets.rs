@@ -99,6 +99,9 @@ const INLINE_MARKS: &[(&str, &[u8])] = &[
     ("cursor", include_bytes!("../assets/agent-icons/cursor.svg")),
 ];
 
+/// The avatar picker's Custom swatch (a full-colour rainbow, already rounded).
+pub const CUSTOM_COLOR_SWATCH: &str = "custom-color-swatch.svg";
+
 pub struct AppAssets;
 
 impl AssetSource for AppAssets {
@@ -113,6 +116,9 @@ impl AssetSource for AppAssets {
         }
         if let Some(id) = path.strip_prefix("avatar-marks/").and_then(|p| p.strip_suffix(".svg")) {
             return Ok(AVATAR_MARKS.iter().find(|(n, _)| *n == id).map(|(_, b)| Cow::Borrowed(*b)));
+        }
+        if path == CUSTOM_COLOR_SWATCH {
+            return Ok(Some(Cow::Borrowed(include_bytes!("../assets/custom-color-swatch.svg"))));
         }
         if let Some(stroke) = path.strip_prefix("avatar-ring/").and_then(|p| p.strip_suffix(".svg")).and_then(|w| w.parse::<f32>().ok()) {
             return Ok(Some(Cow::Owned(avatar_ring_svg(stroke).into_bytes())));
@@ -249,9 +255,10 @@ pub fn bot_avatar_motion(harness: &str, palette: &str, size: f32, fg: gpui::Hsla
     }
     let stops = crate::bots_model::palette_stops(palette);
     let color = |s: &str| crate::theme::hex(u32::from_str_radix(s.trim_start_matches('#'), 16).unwrap_or(0));
-    let (hi, ink) = (color(stops[0]), color(stops[1]));
+    let (hi, ink) = (color(&stops[0]), color(&stops[1]));
     let inset = size * 0.04;
-    let mark = svg().path(format!("avatar-marks/{harness}.svg")).absolute().top_0().left_0().size(zpx(size)).text_color(gpui::white());
+    let mark_color = crate::theme::hex(crate::bots_model::avatar_mark_color(palette));
+    let mark = svg().path(format!("avatar-marks/{harness}.svg")).absolute().top_0().left_0().size(zpx(size)).text_color(mark_color);
     let mark = if reduce || motion.key.is_empty() {
         mark.into_any_element()
     } else if motion.running {

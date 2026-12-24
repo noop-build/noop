@@ -4,7 +4,6 @@
 // A single 100ms interval walks the registered avatars and only compares timestamps and set sizes,
 // so a tick never reads layout. Everything pauses while the document is hidden; reduced motion keeps
 // the marks static.
-import { BOT_AVATAR_PALETTES, type BotAvatarPalette } from '../../bot-avatar'
 import { DRIVERS } from './drivers'
 import { LOGOS } from './geometry'
 
@@ -31,11 +30,13 @@ export function hasAvatarDriver(id: string) {
   return Object.hasOwn(DRIVERS, id) && Object.hasOwn(LOGOS, id)
 }
 
-/** Inner markup of an avatar root (`.av`): the palette tile, the mark, and the ring. Ids are unique per call. */
-export function avatarMarkup(id: string, palette: BotAvatarPalette, size: number) {
-  const [, ink] = BOT_AVATAR_PALETTES[palette]
+/**
+ * Inner markup of an avatar root (`.av`): the tile, the mark, and the ring. Ids are unique per call.
+ * The tile and mark colors come from the root's `--lo` and `--mark`, so a color change never rebuilds it.
+ */
+export function avatarMarkup(id: string, size: number) {
   const u = ++uid
-  return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true"><rect x="4" y="4" width="92" height="92" rx="30" fill="${ink}"/><g class="av-mark" fill="currentColor" style="color:#fff">${DRIVERS[id].svg(LOGOS[id], u)}</g></svg><i class="av-ring"></i>`
+  return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true"><rect x="4" y="4" width="92" height="92" rx="30" style="fill:var(--lo)"/><g class="av-mark" fill="currentColor" style="color:var(--mark)">${DRIVERS[id].svg(LOGOS[id], u)}</g></svg><i class="av-ring"></i>`
 }
 
 function track(list: Animation[], st: AvatarState) {

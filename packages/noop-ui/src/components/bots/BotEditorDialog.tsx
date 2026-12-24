@@ -3,7 +3,9 @@ import { Dialog as DialogPrimitive } from 'radix-ui'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { BotRecord, CreateBotInput, UpdateBotPatch } from '@noop-build/agent-runtime-contracts'
 import { Button } from '../ui/button'
+import { ColorPicker } from '../ui/color-picker'
 import { Input } from '../ui/input'
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select'
 import { Switch } from '../ui/switch'
 import { Textarea } from '../ui/textarea'
@@ -29,6 +31,8 @@ import {
 import {
   BOT_AVATAR_PALETTES,
   BOT_AVATAR_PALETTE_IDS,
+  botAvatarColors,
+  isBotAvatarPalette,
   paletteForBotId,
   randomBotPalette,
   resolveBotAvatar,
@@ -524,17 +528,54 @@ function AvatarPicker({
                 aria-checked={value.palette === palette}
                 aria-label={`Palette ${palette}`}
                 onClick={() => onChange({ palette })}
-                className={cn(
-                  'ucu:size-6 ucu:cursor-pointer ucu:rounded-[30%] ucu:outline-none ucu:ring-offset-2 ucu:ring-offset-card ucu:transition-shadow ucu:focus-visible:ring-2 ucu:focus-visible:ring-ring',
-                  value.palette === palette && 'ucu:ring-2 ucu:ring-foreground/70'
-                )}
+                className={cn(SWATCH_CLASS, value.palette === palette && 'ucu:ring-2 ucu:ring-foreground/70')}
                 style={{ background: `linear-gradient(135deg, ${hi}, ${lo})` }}
               />
             )
           })}
+          <CustomColorSwatch value={value} onChange={onChange} />
         </div>
       </div>
     </div>
+  )
+}
+
+const SWATCH_CLASS =
+  'ucu:size-6 ucu:cursor-pointer ucu:rounded-[30%] ucu:outline-none ucu:ring-offset-2 ucu:ring-offset-card ucu:transition-shadow ucu:focus-visible:ring-2 ucu:focus-visible:ring-ring'
+
+/**
+ * The 9th swatch: opens a color picker that starts at the avatar's dark stop. Opening it changes
+ * nothing; the first drag or valid hex makes the avatar a custom color.
+ */
+function CustomColorSwatch({
+  value,
+  onChange,
+}: {
+  value: BotAvatarSpec
+  onChange: (avatar: BotAvatarSpec) => void
+}) {
+  const custom = !isBotAvatarPalette(value.palette)
+  const [hi, lo] = botAvatarColors(value.palette).stops
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={custom}
+          aria-label="Custom color"
+          className={cn(SWATCH_CLASS, custom && 'ucu:ring-2 ucu:ring-foreground/70')}
+          style={{
+            background: custom
+              ? `linear-gradient(135deg, ${hi}, ${lo})`
+              : 'conic-gradient(from 180deg, #f04e37, #e8a40c, #6baa18, #139c78, #1786d9, #7a3fe6, #c23fa8, #f04e37)',
+          }}
+        />
+      </PopoverTrigger>
+      <PopoverContent align="end" className="ucu:w-auto ucu:p-3" data-testid="bot-avatar-color-picker">
+        <ColorPicker value={lo} onChange={(hex) => onChange({ palette: hex as `#${string}` })} />
+      </PopoverContent>
+    </Popover>
   )
 }
 

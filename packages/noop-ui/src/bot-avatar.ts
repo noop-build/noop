@@ -1,34 +1,42 @@
-// Bot avatars: the bot's harness logo, animated, on a tile in the palette the user picked.
-// No Node or DOM imports: the host stores the palette key (bot.json `avatar`), the UI
-// draws it, and `tsx --test` runs the tests.
-import type { BotAvatarPalette } from '@noop-build/agent-runtime-contracts'
+// Bot avatars: the bot's harness logo, animated, on a tile in the palette or custom color the user
+// picked. No Node or DOM imports: the host stores the avatar (bot.json `avatar`), the UI draws it,
+// and `tsx --test` runs the tests.
+import type { BotAvatarPalette, BotAvatarValue } from '@noop-build/agent-runtime-contracts'
+import {
+  BOT_AVATAR_PRESET_STOPS,
+  avatarColors,
+  isCustomAvatarColor,
+  type BotAvatarStops,
+} from './lib/bot-avatars/colors'
 
-export type { BotAvatarPalette }
+export type { BotAvatarPalette, BotAvatarValue, BotAvatarStops }
+export { customAvatarStops, customAvatarMark, isCustomAvatarColor } from './lib/bot-avatars/colors'
 
-/** Tile gradient per palette: [light, dark]. The dark stop is the bot's accent color. */
-export const BOT_AVATAR_PALETTES = {
-  coral: ['#FF8A73', '#F04E37'],
-  tangerine: ['#FFB25C', '#F07A12'],
-  honey: ['#FFD36B', '#E8A40C'],
-  lime: ['#B8E05A', '#6BAA18'],
-  mint: ['#5EE0B5', '#139C78'],
-  teal: ['#4FD3D0', '#0E8C95'],
-  sky: ['#6CCBFF', '#1786D9'],
-  indigo: ['#8E9BFF', '#4A4FE0'],
-  violet: ['#C29BFF', '#7A3FE6'],
-  orchid: ['#F49BE3', '#C23FA8'],
-  rose: ['#FF8FB0', '#E0346A'],
-  graphite: ['#8A93A3', '#3B4150'],
-} as const satisfies Record<BotAvatarPalette, readonly [string, string]>
+/** Tile gradient per preset palette: [light, dark]. The dark stop is the bot's accent color. */
+export const BOT_AVATAR_PALETTES = BOT_AVATAR_PRESET_STOPS satisfies Record<
+  BotAvatarPalette,
+  readonly [string, string]
+>
 export const BOT_AVATAR_PALETTE_IDS = Object.keys(BOT_AVATAR_PALETTES) as BotAvatarPalette[]
 
-export type BotAvatarSpec = { palette: BotAvatarPalette }
+/** `palette` is a preset name or a custom lowercase `#rrggbb`. */
+export type BotAvatarSpec = { palette: BotAvatarValue }
 
 export const DEFAULT_BOT_AVATAR_ID = 'noop'
 const NOOP_PALETTE: BotAvatarPalette = 'coral'
 
 export function isBotAvatarPalette(value: unknown): value is BotAvatarPalette {
   return typeof value === 'string' && Object.hasOwn(BOT_AVATAR_PALETTES, value)
+}
+
+/** A preset name or a custom lowercase `#rrggbb`. */
+export function isBotAvatarValue(value: unknown): value is BotAvatarValue {
+  return isBotAvatarPalette(value) || isCustomAvatarColor(value)
+}
+
+/** Tile stops [light, dark] and mark color for an avatar value; presets keep a white mark. */
+export function botAvatarColors(value: BotAvatarValue): { stops: BotAvatarStops; mark: string } {
+  return avatarColors(value) ?? avatarColors(NOOP_PALETTE)!
 }
 
 function hash(text: string) {
@@ -47,19 +55,19 @@ export function paletteForBotId(botId: string): BotAvatarPalette {
   return BOT_AVATAR_PALETTE_IDS[hash(botId) % BOT_AVATAR_PALETTE_IDS.length]!
 }
 
-/** The bot's stored palette (bot.json `avatar`), or its derived default when absent or unknown. */
+/** The bot's stored avatar (bot.json `avatar`), or its derived default when absent or unknown. */
 export function resolveBotAvatar(bot: { botId: string; avatar?: string | null }): BotAvatarSpec {
-  return { palette: isBotAvatarPalette(bot.avatar) ? bot.avatar : paletteForBotId(bot.botId) }
+  return { palette: isBotAvatarValue(bot.avatar) ? bot.avatar : paletteForBotId(bot.botId) }
 }
 
-/** The bot's accent color: the dark stop of its palette. */
+/** The bot's accent color: the dark stop of its avatar. */
 export function botAccentColor(bot: { botId: string; avatar?: string | null }) {
-  return BOT_AVATAR_PALETTES[resolveBotAvatar(bot).palette][1]
+  return botAvatarColors(resolveBotAvatar(bot).palette).stops[1]
 }
 
-/** A random palette for a new bot, avoiding palettes already in use when possible. */
+/** A random preset for a new bot, avoiding presets already in use when possible. Never a custom color. */
 export function randomBotPalette(
-  inUse: readonly BotAvatarPalette[],
+  inUse: readonly string[],
   random: () => number = Math.random
 ): BotAvatarPalette {
   const free = BOT_AVATAR_PALETTE_IDS.filter((id) => !inUse.includes(id))

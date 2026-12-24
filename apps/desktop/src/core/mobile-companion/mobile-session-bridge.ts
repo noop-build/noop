@@ -12,7 +12,7 @@ import type {
   AgentUserInputRequest,
   SidebarState
 } from '@noop-build/agent-runtime-contracts' with { 'resolution-mode': 'import' }
-import { isBotAvatarPalette } from '../bots/bot-store'
+import { normalizeBotAvatar } from '../bots/bot-store'
 import { TEAM_QUIET_MARKER, teamMessageBatchCount } from '../../shared/team-message'
 import { MobileRpcError, type MobileCompanionServer, type MobileRpcContext } from './mobile-companion-server'
 import {
@@ -980,13 +980,13 @@ function isUnread(thread: AgentThread, lastViewedAt: Record<string, string>): bo
   return Number.isFinite(activity) && activity > (Date.parse(viewed) || 0)
 }
 
-const BOT_PALETTE_IDS = [
-  'coral', 'tangerine', 'honey', 'lime', 'mint', 'teal', 'sky', 'indigo', 'violet', 'orchid', 'rose', 'graphite'
-] as const
+const BOT_PALETTE_IDS = ['coral', 'honey', 'lime', 'mint', 'sky', 'violet', 'orchid', 'graphite'] as const
 
-/** resolveBotAvatar: the stored palette, else one derived from the id (FNV-1a); `noop` is coral. */
+/** resolveBotAvatar: the stored palette or custom `#rrggbb`, else a palette derived from the id
+ *  (FNV-1a); `noop` is coral. */
 function botPalette(bot: MobileBot): string {
-  if (isBotAvatarPalette(bot.avatar)) return bot.avatar
+  const stored = normalizeBotAvatar(bot.avatar)
+  if (stored) return stored
   if (bot.botId === 'noop') return 'coral'
   let hash = 0x811c9dc5
   for (let index = 0; index < bot.botId.length; index++) {

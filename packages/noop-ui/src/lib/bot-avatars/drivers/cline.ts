@@ -3,7 +3,7 @@ import { tr, H, HL, kick, wave, ef, T0 } from './kit-a'
 
 // 7. Cline: robot head. The antenna ball pings, the eye slots look around and squint; working = eyes see-saw.
 export const cline: Driver = {
-  name: "Cline", palette: 'teal',
+  name: "Cline", palette: 'mint',
   svg: (L, u) => `<mask id="cn-${u}" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><rect width="100" height="100" fill="#fff"/>
     ${L.eyes.map((d: Geo, i: number) => `<path class="cn-eye" d="${d}" fill="#000" style="${O(L.ec[i])}"/>`).join('')}</mask>
     <g class="cn-head" style="${O(L.base)}"><g class="ga-base"><path d="${L.outline} ${L.eyes.join(' ')}" ${ef}/></g><g class="ga-parts" opacity="0"><path d="${L.outline}" mask="url(#cn-${u})"/></g><g class="cn-ant" style="${O(L.antC)}"><path d="${L.ant}"/></g></g>`,

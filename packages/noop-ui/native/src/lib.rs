@@ -8,6 +8,7 @@ pub mod assets;
 pub mod attention;
 pub mod bots_model;
 pub mod code_view;
+pub mod color_picker;
 pub mod composer_model;
 pub mod composer_view;
 pub mod controls;

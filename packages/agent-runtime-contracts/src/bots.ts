@@ -2,20 +2,19 @@
 // the chat UIs (which render them). Types only.
 import type { AgentHarnessId } from './harness-catalog.js'
 
-/** A bot avatar's palette key (bot.json `avatar`). */
+/** A bot avatar's preset palette key. */
 export type BotAvatarPalette =
   | 'coral'
-  | 'tangerine'
   | 'honey'
   | 'lime'
   | 'mint'
-  | 'teal'
   | 'sky'
-  | 'indigo'
   | 'violet'
   | 'orchid'
-  | 'rose'
   | 'graphite'
+
+/** A bot avatar (bot.json `avatar`): a preset palette key, or a custom color stored as lowercase `#rrggbb`. */
+export type BotAvatarValue = BotAvatarPalette | `#${string}`
 
 export type BotCreatedBy = 'user' | 'system' | `bot:${string}`
 
@@ -52,8 +51,8 @@ export interface BotRecord {
   emoji?: string
   /** Optional accent color for the UI, `#rrggbb`. */
   color?: string
-  /** Optional avatar palette key; absent = derived from the botId in the UI. */
-  avatar?: BotAvatarPalette
+  /** Optional avatar: a palette key or a custom `#rrggbb` color; absent = derived from the botId in the UI. */
+  avatar?: BotAvatarValue
   /** A team member recruited by harness (`recruit --agent`): hidden from the user's bot list, deleted with its team. */
   temporary?: boolean
   createdAt: string
@@ -74,7 +73,7 @@ export interface CreateBotInput {
   intro?: string
   emoji?: string
   color?: string
-  avatar?: BotAvatarPalette
+  avatar?: BotAvatarValue
   temporary?: boolean
 }
 

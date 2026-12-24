@@ -1695,7 +1695,7 @@ fn swatch(palette: &str, size: f32) -> AnyElement {
     div()
         .size(zpx(size))
         .rounded(zpx(if size <= 20. { 4. } else { 7. }))
-        .bg(gpui::linear_gradient(135., gpui::linear_color_stop(parse(light), 0.), gpui::linear_color_stop(parse(dark), 1.)))
+        .bg(gpui::linear_gradient(135., gpui::linear_color_stop(parse(&light), 0.), gpui::linear_color_stop(parse(&dark), 1.)))
         .into_any_element()
 }
 

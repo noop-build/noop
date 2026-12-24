@@ -133,6 +133,21 @@ test('the account is stored as its accountRef, and the default account as null',
   assert.deepEqual(botFormToPatch({ ...botFormFromRecord(saved), accountRef: '' }, saved), { accountRef: null })
 })
 
+test('a custom avatar color reaches the create input and the patch, with the accent color following it', () => {
+  const form = { ...emptyBotForm('codex', { palette: '#0e8c95' }), name: 'Teal bot' }
+  const input = botFormToCreateInput(form)
+  assert.equal(input.avatar, '#0e8c95')
+  assert.equal(input.color, '#0e8c95')
+
+  const record = bot({ avatar: 'mint' })
+  assert.deepEqual(botFormToPatch({ ...botFormFromRecord(record), avatar: { palette: '#0e8c95' } }, record), {
+    avatar: '#0e8c95',
+    color: '#0e8c95',
+  })
+  const custom = bot({ avatar: '#0e8c95', color: '#0e8c95' })
+  assert.deepEqual(botFormToPatch(botFormFromRecord(custom), custom), {})
+})
+
 test('origin labels name a system bot, the user, and the recruiting bot', () => {
   const lead = bot({ botId: 'lead', name: 'Lead' })
   const bots = [lead]

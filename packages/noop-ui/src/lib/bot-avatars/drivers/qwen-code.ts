@@ -6,7 +6,7 @@ import { tr } from './kit-c'
 //    circulates without the mark rotating); blades shuffle, gather to the middle, burst outward on hover.
 const qwBlades = (el: AvatarEl) => $$(el, '.qw-b');
 export const qwenCode: Driver = {
-  name: 'Qwen Code', palette: 'indigo',
+  name: 'Qwen Code', palette: 'violet',
   svg: (L) => `<g class="qw-all" style="${O(L.C)}">${L.blades.map((b: Geo) => `<g class="qw-b" style="${O(b.c)}"><path d="${b.d}" fill-rule="evenodd"/></g>`).join('')}</g>`,
   beats: {
     shuffle: (el) => { const i = (Math.random() * 3) | 0, [x, y] = LOGOS['qwen-code'].blades[i].ax, s = sign() * 2.6;

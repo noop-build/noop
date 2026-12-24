@@ -9,7 +9,7 @@ import type {
 } from '@noop-build/agent-runtime-contracts'
 import type { AgentHarnessId } from './catalog'
 import {
-  BOT_AVATAR_PALETTES,
+  botAvatarColors,
   paletteForBotId,
   resolveBotAvatar,
   type BotAvatarSpec,
@@ -164,8 +164,8 @@ export function botFormToCreateInput(form: BotFormState): Omit<CreateBotInput, '
     capabilities: form.capabilities,
     recruitable: form.recruitable,
     avatar: form.avatar.palette,
-    // The accent color other surfaces read follows the avatar palette.
-    color: BOT_AVATAR_PALETTES[form.avatar.palette][1].toLowerCase(),
+    // The accent color other surfaces read follows the avatar's dark stop.
+    color: botAvatarColors(form.avatar.palette).stops[1].toLowerCase(),
   }
 }
 

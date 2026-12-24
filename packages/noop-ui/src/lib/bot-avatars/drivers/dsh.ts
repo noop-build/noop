@@ -5,7 +5,7 @@ import { msk, clip, ER, CP, part, sh, tr, blink, kf } from './kit-b'
 // dsh (DeepSeek whale): the fluke wags along its stem, the eye blinks, the whale swims and spouts bubbles.
 const dsTail = (s: number) => sh(LOGOS.dsh.tail.a, s);
 export const dsh: Driver = {
-  name: 'dsh', palette: 'indigo',
+  name: 'dsh', palette: 'violet',
   svg: (L, u) => `<defs>${clip(`b${u}c0`, L.tail.clip)}${msk(`b${u}m`, `<path d="${L.belly}" fill="#000"/><path class="ds-eye" d="${L.eye}" fill="#000" style="${O(L.ec)}"/><path class="ds-eye" d="${L.pupil}" fill="#000" style="${O(L.ec)}"/>${ER(0, L.tail.erase)}`)}</defs>
     <g class="ds-swim" style="${O(L.C)}"><path d="${L.body}" mask="url(#b${u}m)"/>${CP(u, 0, L.d, L.tail.o)}</g>
     ${[0, 1, 2].map((i) => `<circle class="ds-b" cx="${L.spout[0]}" cy="${L.spout[1]}" r="${[2.2, 1.7, 1.2][i]}" opacity="0" style="${O(L.spout)}"/>`).join('')}`,

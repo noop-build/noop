@@ -5,7 +5,7 @@ import { tr, cp } from './kit-c'
 // 4. Prime Agent: a brush stroke. The tip flicks, the small stroke dabs, and while working the mark is
 //    painted on along its own stroke direction (soft-edged mask wipe), held, then dried off the same way.
 export const primeAgent: Driver = {
-  name: 'Prime Agent', palette: 'indigo',
+  name: 'Prime Agent', palette: 'violet',
   svg: (L, u) => { const [cx, cy] = L.C; return `<defs>${cp('pab' + u, L.body)}${cp('pat' + u, L.tip)}
     <linearGradient id="pag${u}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000"/><stop offset=".07" stop-color="#fff"/><stop offset=".93" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
     <mask id="pam${u}" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100"><g transform="rotate(${L.angle} ${cx} ${cy})"><rect class="pa-wipe" x="${cx - 70}" y="${cy - 100}" width="140" height="200" fill="url(#pag${u})"/></g></mask></defs>

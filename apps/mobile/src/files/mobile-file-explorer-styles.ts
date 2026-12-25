@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native'
-import { colors, radii, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 
 export const fileExplorerStyles = themedStyleSheet(() => ({
   container: {
@@ -64,7 +64,7 @@ export const fileExplorerStyles = themedStyleSheet(() => ({
     fontSize: typography.metaSize
   },
   showMoreText: {
-    color: colors.accentBlue,
+    color: colors.accentText,
     fontSize: typography.bodySize,
     fontWeight: '500'
   },
@@ -73,7 +73,7 @@ export const fileExplorerStyles = themedStyleSheet(() => ({
     fontSize: typography.metaSize
   },
   searchAllText: {
-    color: colors.accentBlue,
+    color: colors.accentText,
     fontSize: typography.metaSize,
     fontWeight: '600'
   },

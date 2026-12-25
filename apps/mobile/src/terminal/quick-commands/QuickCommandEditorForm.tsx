@@ -8,11 +8,11 @@ import {
   spacing,
   typography,
   pressedStyle
-} from '../../theme/mobile-theme'
+} from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import { MobileAgentIcon } from '../../components/MobileAgentIcon'
 import { MessageBox } from '../../components/composer-input/MessageBox'
-import { TextField } from '../../components/composer-input/TextField'
+import { TextField } from '@noop-ui/mobile/text-field/TextField'
 import { getQuickCommandAgentLabel } from '../quick-commands'
 import { getTerminalQuickCommandBodySize } from '../../../vendor/orca/shared/terminal/quick-commands/terminal-quick-command-prompt-limit'
 import {
@@ -25,10 +25,10 @@ import {
   isQuickCommandDraftPromptTooLong,
   isQuickCommandDraftValid
 } from './quick-command-draft'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { getUiIntlLocale } from '../../i18n/ui-intl-locale'
-import { MobileSwitch } from '../../components/MobileSwitch'
+import { Switch } from '@noop-ui/mobile/Switch'
 
 type Props = {
   draft: QuickCommandDraft
@@ -247,7 +247,7 @@ export function QuickCommandEditorForm({
                     )}
                   </Text>
                 </View>
-                <MobileSwitch
+                <Switch
                   accessibilityLabel={t(
                     'session.quickCommandEditorForm.appendEnter',
                     'Append Enter'

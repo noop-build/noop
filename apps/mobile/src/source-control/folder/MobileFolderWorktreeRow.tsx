@@ -1,6 +1,6 @@
 import { memo } from 'react'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
-import { ListRow } from '../../components/list/ListGroup'
+import { ListRow } from '@noop-ui/mobile/list/ListGroup'
 import { useHostClient } from '../../transport/connection/host-client-hooks'
 import { workspaceRouteExecutionHost } from '../../worktree/execution-host-scoped-rpc-client'
 import type { FolderListRow } from './mobile-folder-attached-worktrees'

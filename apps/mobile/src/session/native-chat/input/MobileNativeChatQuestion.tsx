@@ -3,8 +3,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Check, CircleHelp } from 'lucide-react-native'
 import { MobileNativeChatCardHeaderAction } from './MobileNativeChatCardHeaderAction'
 import { MobileNativeChatQuestionText } from '../transcript/MobileNativeChatQuestionText'
-import { colors, concentricRadius, radii, spacing, typography } from '../../../theme/mobile-theme'
-import { themedStyleSheet } from '../../../theme/themed-styles'
+import { colors, concentricRadius, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { MessageBox } from '../../../components/composer-input/MessageBox'
@@ -122,7 +122,7 @@ export function MobileNativeChatQuestion({
       keyboardShouldPersistTaps="handled"
     >
       <View style={styles.header}>
-        <CircleHelp size={15} color={colors.accentBlue} strokeWidth={2.2} />
+        <CircleHelp size={15} color={colors.accentText} strokeWidth={2.2} />
         <MobileNativeChatQuestionText title content={question.question} style={styles.question} />
         <MobileNativeChatCardHeaderAction
           prompt={question.prompt}
@@ -253,7 +253,7 @@ const styles = themedStyleSheet(() => ({
     borderColor: colors.borderSubtle
   },
   optionSelected: {
-    borderColor: colors.accentBlue
+    borderColor: colors.accent
   },
   optionBody: {
     flex: 1,
@@ -278,21 +278,21 @@ const styles = themedStyleSheet(() => ({
     justifyContent: 'center'
   },
   checkboxOn: {
-    backgroundColor: colors.accentBlue,
-    borderColor: colors.accentBlue
+    backgroundColor: colors.accent,
+    borderColor: colors.accent
   },
   submit: {
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radii.control,
-    backgroundColor: colors.accentBlue
+    backgroundColor: colors.textPrimary
   },
   submitDisabled: {
     backgroundColor: colors.bgRaised
   },
   submitText: {
-    color: colors.onMergeGreen,
+    color: colors.bgBase,
     fontSize: typography.bodySize + 1,
     fontWeight: '600'
   },

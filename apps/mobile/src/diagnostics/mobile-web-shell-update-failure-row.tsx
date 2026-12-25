@@ -7,7 +7,7 @@ import { formatUpdateFailure } from './mobile-web-shell-update-failure-copy'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { troubleshootScreenStyles as styles } from './troubleshoot-screen-styles'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { ListGroup, SectionHeader } from '../components/list/ListGroup'
+import { ListGroup, SectionHeader } from '@noop-ui/mobile/list/ListGroup'
 
 type Line = { readonly hostId: string; readonly text: string }
 

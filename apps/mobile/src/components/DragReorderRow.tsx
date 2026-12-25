@@ -14,11 +14,11 @@ import Animated, {
   type DerivedValue,
   type SharedValue
 } from 'react-native-reanimated'
-import { colors, spacing } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors, spacing } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { triggerMediumImpact } from '../platform/haptics'
+import { triggerMediumImpact } from '@noop-ui/mobile/platform/haptics'
 import {
   type DragReorderLayout,
   orderedKeysFromDragReorderPositions,

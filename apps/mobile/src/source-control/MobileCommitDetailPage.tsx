@@ -11,16 +11,16 @@ import { ChevronLeft, Copy, ExternalLink, MoreHorizontal } from 'lucide-react-na
 import { NavBar } from '../components/nav-bar/NavBar'
 import { NavBarButton } from '../components/nav-bar/NavBarButton'
 import { PullDownMenu } from '../components/nav-bar/PullDownMenu'
-import type { ActionSheetAction } from '../components/ActionSheetModal'
-import { ListGroup, ListRow, SectionHeader } from '../components/list/ListGroup'
-import { colors, pressedStyle, radii, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import type { ActionSheetAction } from '@noop-ui/mobile/ActionSheet'
+import { ListGroup, ListRow, SectionHeader } from '@noop-ui/mobile/list/ListGroup'
+import { colors, pressedStyle, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { translate } from '../i18n/mobile-i18n'
 import { useClipboardWriter } from '../platform/clipboard'
 import { openExternalLink } from '../platform/external-link'
-import { triggerSuccess } from '../platform/haptics'
+import { triggerSuccess } from '@noop-ui/mobile/platform/haptics'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import type { ConnectionState } from '../transport/connection/connection-state'
 import { STATUS_LABELS } from '../../vendor/orca/shared/git/status/git-status-labels'
@@ -348,7 +348,7 @@ const styles = themedStyleSheet(() => ({
   },
   facts: { marginTop: spacing.md, marginHorizontal: spacing.lg },
   statusPushed: { color: colors.textSecondary, fontSize: typography.bodySize },
-  statusUnpushed: { color: colors.accentBlue, fontSize: typography.bodySize, fontWeight: '500' },
+  statusUnpushed: { color: colors.accentText, fontSize: typography.bodySize, fontWeight: '500' },
   loading: { paddingVertical: spacing.lg },
   note: {
     color: colors.textMuted,

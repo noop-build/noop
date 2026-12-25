@@ -13,8 +13,8 @@ import type {
   NativeChatSubagentState
 } from '../../../../vendor/orca/shared/native-chat/native-chat-types'
 import { useNow } from '../../../hooks/use-now'
-import { colors, radii, spacing, typography } from '../../../theme/mobile-theme'
-import { themedStyleSheet } from '../../../theme/themed-styles'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 
 function stateDotStyle(state: NativeChatSubagentState): ViewStyle {

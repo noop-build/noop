@@ -1,8 +1,8 @@
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import { ChevronRight } from 'lucide-react-native'
-import { SectionHeader } from '../components/list/ListGroup'
-import { colors, radii, spacing, typography, pressedStyle } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { SectionHeader } from '@noop-ui/mobile/list/ListGroup'
+import { colors, radii, spacing, typography, pressedStyle } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import type { MobileCommitsListItem } from './mobile-git-history'
@@ -211,7 +211,7 @@ const styles = themedStyleSheet(() => ({
     height: DOT,
     borderRadius: radii.pill,
     borderWidth: 2,
-    borderColor: colors.accentBlue
+    borderColor: colors.accent
   },
   dotBase: {
     width: DOT,

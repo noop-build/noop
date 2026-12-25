@@ -1,7 +1,7 @@
 import { useState, type ComponentType } from 'react'
 import { View } from 'react-native'
-import { MobileSearchField } from '../components/MobileSearchField'
-import { MobileSegmentedControl } from '../components/MobileSegmentedControl'
+import { SearchField } from '@noop-ui/mobile/text-field/SearchField'
+import { SegmentedControl } from '@noop-ui/mobile/SegmentedControl'
 import * as viewOptions from '../../vendor/orca/shared/workspace-view/workspace-view-options'
 import type {
   WorkspaceViewChoice,
@@ -23,7 +23,7 @@ import {
   cardPropertyChoices,
   cardDisplayChoices
 } from './workspace-option-controls-copy'
-import { ListGroup, SectionHeader } from '../components/list/ListGroup'
+import { ListGroup, SectionHeader } from '@noop-ui/mobile/list/ListGroup'
 import { CheckRow, ChoiceRows, SwitchRow } from './workspace-option-rows'
 import { choiceLabel, summarizeChecklist } from './workspace-option-values'
 import type { Translate } from '../i18n/mobile-i18n'
@@ -137,7 +137,8 @@ function ProjectsPage({ controller }: WorkspaceOptionProps) {
   return (
     <>
       <View style={styles.optionSearch}>
-        <MobileSearchField
+        <SearchField
+          clearLabel={t('components.searchField.clearSearch', 'Clear search')}
           value={query}
           onChangeText={setQuery}
           placeholder={t(
@@ -251,7 +252,7 @@ function propertiesPage(
                   'Agent activity layout'
                 )}
               />
-              <MobileSegmentedControl
+              <SegmentedControl
                 segments={activityLayoutChoices(t).map(({ id, label }) => ({
                   value: id,
                   label
@@ -302,7 +303,7 @@ export const WORKSPACE_OPTION_CONTROLS: Record<WorkspaceViewOptionKey, Workspace
     Row: function GroupByRow({ controller }) {
       const t = useMobileTranslation()
       return (
-        <MobileSegmentedControl
+        <SegmentedControl
           segments={groupByChoices(t).map(({ id, label }) => ({ value: id, label }))}
           selected={controller.state.view.groupBy}
           onSelect={controller.settings.handleGroupChange}

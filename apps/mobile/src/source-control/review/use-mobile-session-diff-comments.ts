@@ -6,7 +6,7 @@ import { interpretOrThrowRefusalMessage } from '../../transport/rpc/rpc-refusal-
 import type { SendRequestOptions } from '../../transport/rpc/unvalidated-rpc-request-port'
 import { sessionWorktreeRecordRead } from '../../worktree/session-worktree-record-operations'
 import { sessionWorktreeNotesWrite } from './mobile-review-notes-operations'
-import { triggerSelection, triggerSuccess, triggerError } from '../../platform/haptics'
+import { triggerSelection, triggerSuccess, triggerError } from '@noop-ui/mobile/platform/haptics'
 import {
   addMobileDiffComment,
   normalizeMobileDiffComments,

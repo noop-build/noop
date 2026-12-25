@@ -1,8 +1,8 @@
 import { PencilLine } from 'lucide-react-native'
 import { Text, View } from 'react-native'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { colors, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 
 // Under a row's real name: a rename the desktop hasn't taken yet.

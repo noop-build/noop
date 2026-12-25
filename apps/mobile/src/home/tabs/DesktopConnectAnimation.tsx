@@ -12,9 +12,9 @@ import Animated, {
   type SharedValue
 } from 'react-native-reanimated'
 import { NoopLogo } from '../../components/NoopLogo'
-import { useReducedMotionEnabled } from '../../platform/use-reduced-motion'
-import { colors, radii } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { useReducedMotionEnabled } from '@noop-ui/mobile/platform/use-reduced-motion'
+import { colors, radii } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 
 const LOOP_MS = 3600
@@ -222,7 +222,7 @@ const styles = themedStyleSheet(() => ({
     right: 4,
     height: 1.5,
     borderRadius: radii.pill,
-    backgroundColor: colors.accentBlue
+    backgroundColor: colors.accent
   },
   botRow: { position: 'absolute', left: 5, flexDirection: 'row', alignItems: 'center', gap: 3 },
   botAvatar: { width: 6, height: 6, borderRadius: radii.pill },
@@ -241,7 +241,7 @@ const styles = themedStyleSheet(() => ({
     right: 0,
     bottom: 0,
     borderRadius: radii.pill,
-    backgroundColor: colors.accentBlue
+    backgroundColor: colors.accent
   },
   dotLinked: { backgroundColor: colors.statusGreen },
   desktop: { alignItems: 'center' },

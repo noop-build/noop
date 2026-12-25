@@ -13,11 +13,8 @@ import { filePreviewStyles as styles } from './mobile-file-preview-styles'
 import { MobilePanZoomImage } from '../components/MobilePanZoomImage'
 import { MobileHtmlPreview } from '../components/MobileHtmlPreview'
 import { MobileSvgPreview } from '../components/MobileSvgPreview'
-import {
-  MobileLoadErrorState,
-  MobileOfflineState,
-  MobileStateView
-} from '../components/MobileStateView'
+import { StateView } from '@noop-ui/mobile/StateView'
+import { MobileLoadErrorState, MobileOfflineState } from '../components/standard-state-views'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 
 type Props = {
@@ -43,7 +40,7 @@ export function MobileFilePreviewBody({ preview, ...options }: Props) {
   useMobileColorScheme()
   const t = useMobileTranslation()
   if (preview.status === 'loading') {
-    return <MobileStateView loading title={preview.message} />
+    return <StateView loading title={preview.message} />
   }
   if (preview.status === 'waiting') {
     return <MobileOfflineState onReconnect={options.onRetry} />
@@ -55,7 +52,7 @@ export function MobileFilePreviewBody({ preview, ...options }: Props) {
     return options.editable ? (
       <EditablePreviewSource {...options} />
     ) : (
-      <MobileStateView icon={FileText} title={t('files.filePreviewBody.emptyFile', 'Empty file')} />
+      <StateView icon={FileText} title={t('files.filePreviewBody.emptyFile', 'Empty file')} />
     )
   }
   if (preview.kind === 'media') {

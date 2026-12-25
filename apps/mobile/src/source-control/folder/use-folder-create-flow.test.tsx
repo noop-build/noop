@@ -25,20 +25,20 @@ vi.mock('../../components/NewWorktreeModalController', () => ({
     return null
   }
 }))
-vi.mock('../../components/ConfirmModal', () => ({
-  ConfirmModal: (props: { visible: boolean; onConfirm?: () => void; onCancel: () => void }) => {
+vi.mock('@noop-ui/mobile/ConfirmDialog', () => ({
+  ConfirmDialog: (props: { visible: boolean; onConfirm?: () => void; onCancel: () => void }) => {
     seen.confirm = props
     return null
   }
 }))
-vi.mock('../../components/TransientToast', () => ({
-  TransientToast: () => null,
-  useTransientToast: () => ({
+vi.mock('@noop-ui/mobile/Toast', () => ({
+  Toast: () => null,
+  useToast: () => ({
     message: null,
     showToast: (text: string) => seen.toasts.push(text)
   })
 }))
-vi.mock('../../platform/haptics', () => ({
+vi.mock('@noop-ui/mobile/platform/haptics', () => ({
   triggerSuccess: () => (seen.haptics += 1),
   triggerError: () => (seen.haptics += 1)
 }))

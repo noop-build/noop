@@ -2,9 +2,9 @@ import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
-import { MobileSegmentedControl } from '../components/MobileSegmentedControl'
-import { PickerModal, type PickerOption } from '../components/PickerModal'
-import { pressedStyle } from '../theme/mobile-theme'
+import { SegmentedControl } from '@noop-ui/mobile/SegmentedControl'
+import { Picker, type PickerOption } from '@noop-ui/mobile/Picker'
+import { pressedStyle } from '@noop-ui/mobile/theme/theme'
 import { automationStyles as styles } from './automation-styles'
 import { FieldTextInput } from '../components/composer-input/FieldTextInput'
 
@@ -93,14 +93,21 @@ export function AutomationChoice<Value extends string>(props: {
         onPress={() => setOpen(true)}
         disabled={props.disabled}
       />
-      <PickerModal
+      <Picker
         visible={open}
         title={props.label}
         options={props.options}
         selected={props.value}
         onSelect={props.onSelect}
         onClose={() => setOpen(false)}
-        searchable={props.options.length > 6}
+        search={
+          props.options.length > 6
+            ? {
+                placeholder: t('automations.mobile.searchOptions', 'Search options'),
+                clearLabel: t('components.searchField.clearSearch', 'Clear search')
+              }
+            : undefined
+        }
       />
     </View>
   )
@@ -125,7 +132,7 @@ export function AutomationTabs(props: {
   const t = useMobileTranslation()
   useMobileColorScheme()
   return (
-    <MobileSegmentedControl
+    <SegmentedControl
       fill
       tabs
       style={styles.tabs}

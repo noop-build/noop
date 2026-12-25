@@ -6,7 +6,7 @@ import Animated, {
   type AnimatedRef,
   type SharedValue
 } from 'react-native-reanimated'
-import { spacing } from '../../../theme/mobile-theme'
+import { spacing } from '@noop-ui/mobile/theme/theme'
 import { MobileEdgeFade } from '../../../components/MobileEdgeFade'
 import { useMobileNativeChatLowerRegion } from '../mobile-native-chat-lower-region-context'
 

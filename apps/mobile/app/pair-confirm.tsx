@@ -13,8 +13,8 @@ import {
 } from '../src/pairing/pre-profile-pairing-coordinator'
 import type { ConnectionLogEntry } from '../src/diagnostics/connection/connection-log-types'
 import { useRefreshHostClient } from '../src/transport/connection/host-client-hooks'
-import { colors, spacing, radii, typography, pressedStyle } from '../src/theme/mobile-theme'
-import { themedStyleSheet } from '../src/theme/themed-styles'
+import { colors, spacing, radii, typography, pressedStyle } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../src/theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../src/i18n/use-mobile-translation'
 import { ConnectionLog } from '../src/components/ConnectionLog'
@@ -27,7 +27,7 @@ import {
   PairingProgress,
   waitForBeat
 } from '../src/pairing/pairing-visuals'
-import { triggerSuccess } from '../src/platform/haptics'
+import { triggerSuccess } from '@noop-ui/mobile/platform/haptics'
 import { getPairingFailureMessage } from '../src/pairing/pairing-failure-message'
 
 type Status = 'awaiting-confirm' | 'connecting' | 'error'

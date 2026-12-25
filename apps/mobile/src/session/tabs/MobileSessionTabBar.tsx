@@ -10,18 +10,18 @@ import Animated, {
   withSequence,
   withTiming
 } from 'react-native-reanimated'
-import { triggerMediumImpact, triggerSelection } from '../../platform/haptics'
+import { triggerMediumImpact, triggerSelection } from '@noop-ui/mobile/platform/haptics'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { AgentStateDot } from '../../components/AgentStateDot'
 import { ArrivalFade } from '../../components/ArrivalFade'
-import { useDrawerReducedMotion } from '../../components/bottom-drawer/bottom-drawer-constants'
-import { SHEET_CURVE } from '../../components/sheet-motion-values'
-import { useReducedMotionEnabled } from '../../platform/use-reduced-motion'
+import { useSheetReducedMotion } from '@noop-ui/mobile/sheet/sheet-constants'
+import { SHEET_CURVE } from '@noop-ui/mobile/motion/sheet-motion-values'
+import { useReducedMotionEnabled } from '@noop-ui/mobile/platform/use-reduced-motion'
 import { useKeyboardPersistingTaps } from '../../platform/keyboard-persisting-taps'
 import { useNow } from '../../hooks/use-now'
 import { agentStateLabel, type AgentDotState } from '../../worktree/agent-row-display'
-import { colors, feedback, radii, spacing } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { colors, feedback, radii, spacing } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import {
   buildMobileSessionTabRow,
@@ -110,7 +110,7 @@ export function MobileSessionTabBar({
   useMarkBotChatViewed(client, hostId, isBotRoute && connState === 'connected', active?.tab)
   const [sheetOpen, setSheetOpen] = useState(false)
 
-  const reducedMotion = useDrawerReducedMotion()
+  const reducedMotion = useSheetReducedMotion()
   const offset = useSharedValue(0)
   const width = useSharedValue(0)
   // On the web, releasing a mouse drag also clicks the tab.
@@ -384,5 +384,5 @@ const styles = themedStyleSheet(() => ({
     borderColor: colors.bgPanel
   },
   // Another of the bot's chats is unread: blue, as on its All Bots row.
-  unreadAlert: { backgroundColor: colors.accentBlue }
+  unreadAlert: { backgroundColor: colors.accent }
 }))

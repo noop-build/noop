@@ -1,4 +1,4 @@
-import { spacing } from '../theme/mobile-theme'
+import { spacing } from '@noop-ui/mobile/theme/theme'
 
 const ROW_ACCENT_WIDTH = 2
 const INDICATOR_WIDTH = 20

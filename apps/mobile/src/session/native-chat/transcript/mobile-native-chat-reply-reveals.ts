@@ -6,7 +6,7 @@ import {
   trackNativeChatReplyRows,
   type NativeChatReplyReveals
 } from '../../../../vendor/orca/shared/native-chat/transcript/native-chat-reply-reveals'
-import { useReducedMotionEnabled } from '../../../platform/use-reduced-motion'
+import { useReducedMotionEnabled } from '@noop-ui/mobile/platform/use-reduced-motion'
 
 // Retain reveal state above list remounts/view toggles so replies resume instead of replaying.
 export type MobileNativeChatReplyReveals = NativeChatReplyReveals & { reducedMotion: boolean }

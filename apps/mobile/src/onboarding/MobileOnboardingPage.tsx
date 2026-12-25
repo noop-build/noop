@@ -5,7 +5,7 @@ import type { MobileOnboardingStep } from './mobile-onboarding-plan'
 import { mobileOnboardingStyles as styles } from './mobile-onboarding-styles'
 import { NotificationOnboardingPreview } from './NotificationOnboardingPreview'
 import type { MobileSessionView } from '../storage/session-view-preferences'
-import { colors } from '../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 
 export type NotificationOnboardingChoice = 'enable' | 'skip'

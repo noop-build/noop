@@ -21,7 +21,7 @@ import {
   type AnimatedRef,
   type SharedValue
 } from 'react-native-reanimated'
-import { triggerSelection } from '../platform/haptics'
+import { triggerSelection } from '@noop-ui/mobile/platform/haptics'
 import {
   dragReorderTarget,
   dragReorderLayout,

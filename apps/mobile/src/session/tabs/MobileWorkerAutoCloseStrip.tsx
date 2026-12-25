@@ -1,4 +1,4 @@
-import { Presence } from '../../components/AutoHeight'
+import { Presence } from '@noop-ui/mobile/AutoHeight'
 import { HostRouteNoticeBanner } from '../../components/HostRouteNoticeBanner'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { formatWorkerAutoCloseCountdown } from '../../../vendor/orca/shared/orchestration/workers/worker-auto-close'

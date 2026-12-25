@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'expo-router'
-import { PickerModal } from '../components/PickerModal'
+import { Picker } from '@noop-ui/mobile/Picker'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { hostPickerOptions } from '../components/use-connected-host-picker'
 import { selectConnectableHostProfiles } from '../host-catalog/host-catalog-selection'
@@ -28,7 +28,7 @@ export function NewWorkspaceHostPicker({
     }
   }, [nothingToPick, router])
   return (
-    <PickerModal
+    <Picker
       title={t('newWorkspace.hostPicker.title', 'Create Workspace On')}
       visible={hosts !== null && !nothingToPick && open}
       options={hostPickerOptions(hosts ?? [])}

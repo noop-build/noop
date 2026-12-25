@@ -1,6 +1,6 @@
 import { GitBranch } from 'lucide-react-native'
-import type { ActionSheetAction } from '../components/ActionSheetModal'
-import { colors } from '../theme/mobile-theme'
+import type { ActionSheetAction } from '@noop-ui/mobile/ActionSheet'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import type { ExecutionHostId } from '../../vendor/orca/shared/execution-host'
 import { workspaceRouteHref } from '../navigation/workspace-execution-host'
 import { MOBILE_AI_VAULT_CAPABILITY } from './agent-history-capability'

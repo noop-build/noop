@@ -4,8 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CircleAlert, Laptop, Smartphone } from 'lucide-react-native'
 import type { UseMobileDictationResult } from '../hooks/mobile-dictation-session-state'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { colors, radii, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import {
   MobileDictationGrapes,
@@ -23,7 +23,7 @@ import {
   dictationSpokenDuration
 } from './mobile-dictation-controls-copy'
 import { dictationAwayCopy } from './mobile-dictation-away-copy'
-import { composerInputStyles } from '../components/composer-input/composer-input-styles'
+import { composerInputStyles } from '@noop-ui/mobile/text-field/composer-input-styles'
 import { MobileDictationStatusAnnouncement } from './MobileDictationStatusAnnouncement'
 import {
   useMobileDictationHost,
@@ -307,7 +307,7 @@ const styles = themedStyleSheet(() => ({
     fontSize: 13
   },
   toastAction: {
-    color: colors.accentBlue,
+    color: colors.accentText,
     fontSize: 13,
     fontWeight: '600'
   }

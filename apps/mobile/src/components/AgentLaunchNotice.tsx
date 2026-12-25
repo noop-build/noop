@@ -3,8 +3,8 @@ import { Pressable, Text, View, type StyleProp, type TextStyle } from 'react-nat
 import { useClipboardWriter } from '../platform/clipboard'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import type { MobileAgentLaunchAvailability } from '../session/agent-launch/mobile-agent-launch-availability'
-import { colors, spacing, typography, pressedStyle } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors, spacing, typography, pressedStyle } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 
 type Props = {
@@ -97,7 +97,7 @@ const styles = themedStyleSheet(() => ({
     fontSize: typography.metaSize
   },
   copyText: {
-    color: colors.accentBlue,
+    color: colors.accentText,
     fontSize: typography.metaSize,
     fontWeight: '600'
   }

@@ -5,7 +5,7 @@ import { MobileNativeChatComposerField } from './MobileNativeChatComposerField'
 import {
   findAllByHostType,
   findByHostType
-} from '../../../test-support/react-test-renderer-host-nodes'
+} from '@noop-ui/mobile/test-support/react-test-renderer-host-nodes'
 
 vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: unknown) => styles, flatten: (style: unknown) => style },

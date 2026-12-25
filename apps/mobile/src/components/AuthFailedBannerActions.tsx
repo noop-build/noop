@@ -1,6 +1,6 @@
 import { Pressable, Text } from 'react-native'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { colors, pressedStyle } from '../theme/mobile-theme'
+import { colors, pressedStyle } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { authFailedBannerStyles as styles } from './auth-failed-banner-styles'
 

@@ -8,8 +8,8 @@ import {
   SquareTerminal,
   StickyNote
 } from 'lucide-react-native'
-import { colors, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { prStateColor } from '../components/WorktreeMetaGlyphs'
 import { PrStateIcon } from '../components/PrStateIcon'
@@ -19,7 +19,7 @@ import {
   LIST_ROW_PADDING,
   ListGroup,
   ListRow
-} from '../components/list/ListGroup'
+} from '@noop-ui/mobile/list/ListGroup'
 import { TaskProviderLogo } from '../components/TaskProviderLogo'
 import { getWorktreeGitIdentityDisplay } from '../../vendor/orca/shared/worktree/git-identity-display'
 import {

@@ -49,7 +49,7 @@ vi.mock('expo-router', () => {
   const router = { canGoBack: () => false, push: () => {}, dismissTo: () => {} }
   return { useFocusEffect: () => {}, useRouter: () => router, useNavigation: () => undefined }
 })
-vi.mock('../platform/haptics', () => ({
+vi.mock('@noop-ui/mobile/platform/haptics', () => ({
   triggerError: () => {
     seen.errorHaptics += 1
   },

@@ -48,7 +48,7 @@ vi.mock('lucide-react-native', () => ({
   WifiOff: 'Icon'
 }))
 // The pager's slide is Reanimated; render the main list and the open page side by side.
-vi.mock('../components/bottom-drawer/BottomDrawer', async () => {
+vi.mock('@noop-ui/mobile/sheet/Sheet', async () => {
   const { createElement: h, useCallback, useState } = await import('react')
   return {
     useOptionPager: () => {
@@ -73,7 +73,7 @@ vi.mock('../navigation/use-back-claim', () => ({
 vi.mock('../components/nav-bar/NavBar', () => ({ NavBar: () => null }))
 vi.mock('../components/nav-bar/NavBarButton', () => ({ NavBarButton: () => null }))
 vi.mock('../components/nav-bar/PullDownMenu', () => ({ PullDownMenu: () => null }))
-vi.mock('../components/list/ListGroup', async () => {
+vi.mock('@noop-ui/mobile/list/ListGroup', async () => {
   const { createElement: h } = await import('react')
   return {
     ListGroup: ({ children }: { children: ReactElement }) => h('View', null, children),
@@ -83,7 +83,7 @@ vi.mock('../components/list/ListGroup', async () => {
 })
 vi.mock('../platform/clipboard', () => ({ useClipboardWriter: () => ({ writeText: vi.fn() }) }))
 vi.mock('../platform/external-link', () => ({ openExternalLink: vi.fn() }))
-vi.mock('../platform/haptics', () => ({ triggerSuccess: vi.fn() }))
+vi.mock('@noop-ui/mobile/platform/haptics', () => ({ triggerSuccess: vi.fn() }))
 const transport = vi.hoisted(
   (): { forceReconnect: ((hostId: string) => Promise<void>) | null } => ({
     forceReconnect: () => Promise.resolve()

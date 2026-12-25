@@ -8,7 +8,7 @@ import {
   MobileNativeChatMarkdownRowKeyContext,
   useMobileNativeChatDisclosure
 } from '../session/native-chat/transcript/mobile-native-chat-disclosure-store'
-import { colors, pressedStyle } from '../theme/mobile-theme'
+import { colors, pressedStyle } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { MobileSyntaxSegments } from './MobileSyntaxSegments'
 import { MobileSourceCopyButton } from './MobileSourceCopyButton'

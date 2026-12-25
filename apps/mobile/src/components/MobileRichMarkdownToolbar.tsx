@@ -17,10 +17,10 @@ import {
   Quote,
   Strikethrough
 } from 'lucide-react-native'
-import { colors, radii, spacing } from '../theme/mobile-theme'
+import { colors, radii, spacing } from '@noop-ui/mobile/theme/theme'
 import type { Translate } from '../i18n/mobile-i18n'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import type { MobileRichMarkdownCommand } from './mobile-rich-markdown-editor-contract'
 

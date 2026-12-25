@@ -1,5 +1,5 @@
 import { automaticWorktreeDisplayName } from '../../vendor/orca/shared/worktree/display-name-provenance'
-import { TextInputSheetContent } from '../components/TextInputModal'
+import { TextPromptContent } from '@noop-ui/mobile/TextPrompt'
 import { useDraftRenameSheet } from '../components/use-draft-rename-sheet'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import type { HostMutationPhase } from '../query/host-mutation'
@@ -57,7 +57,8 @@ export function WorkspaceRenameSheet({
       : t('hostScreen.workspaceRenameSheet.emptyUsesFolder', 'Leave empty to use the folder name.')
 
   return (
-    <TextInputSheetContent
+    <TextPromptContent
+      cancelLabel={t('common.cancel', 'Cancel')}
       title={t('hostScreen.workspaceRenameSheet.title', 'Rename Workspace')}
       message={hint}
       placeholder={automaticName}

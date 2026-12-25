@@ -4,8 +4,8 @@ import type { DragReorderMove } from '../../../components/drag-reorder-positions
 import { useLayoutEffect, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { ChevronDown, ChevronRight, Pencil, Play, Trash2 } from 'lucide-react-native'
-import { ActionSheetModal } from '../../../components/ActionSheetModal'
-import { colors } from '../../../theme/mobile-theme'
+import { ActionSheet } from '@noop-ui/mobile/ActionSheet'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { useLargeSystemText } from '../../../theme/use-large-system-text'
@@ -247,7 +247,7 @@ export function MobileNativeChatQueuedMessages({
           </MobileQueuedMessageScrollList>
         ) : null}
       </MobileNativeChatQueueFrame>
-      <ActionSheetModal
+      <ActionSheet
         visible={menuCard !== undefined}
         title={menuCard?.line}
         actions={[

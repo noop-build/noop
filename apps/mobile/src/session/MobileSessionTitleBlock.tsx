@@ -4,11 +4,12 @@ import { Platform, Pressable, StyleSheet, Text, View, type HostInstance } from '
 import { BotAvatar } from '../bots/BotAvatar'
 import type { MobileBot } from '../bots/bots-list-query'
 import type { SessionTitleCard } from './tabs/use-session-title-card'
-import { StatusDot } from '../components/StatusDot'
+import { StatusDot } from '@noop-ui/mobile/StatusDot'
+import { connectionStatusTone } from '../transport/connection/connection-status-tone'
 import type { ConnectionState } from '../transport/connection/connection-state'
 import { styles } from './mobile-session-styles'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { pressedStyle } from '../theme/mobile-theme'
+import { pressedStyle } from '@noop-ui/mobile/theme/theme'
 import { useKeyboardPersistingTaps } from '../platform/keyboard-persisting-taps'
 
 /** The session's title and status line. A tap opens a card with the full name, where it lives
@@ -107,7 +108,7 @@ export function MobileSessionTitleBlock({
                 : undefined
             }
           >
-            <StatusDot state={connState} />
+            <StatusDot tone={connectionStatusTone(connState)} />
             <Text style={styles.sessionMetaText} numberOfLines={1}>
               {meta}
             </Text>

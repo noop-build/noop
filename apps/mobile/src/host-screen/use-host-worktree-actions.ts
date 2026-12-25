@@ -226,7 +226,7 @@ export function useHostWorktreeActions(args: {
         setActionError(error.message)
         return
       }
-      // Reopen the confirm after removal failure; ConfirmModal closes on confirm.
+      // Reopen the confirm after removal failure; ConfirmDialog closes on confirm.
       setConfirmRemoveHost(true)
       // React Native Web Alert is a no-op; show a dismissible action error while keeping the list, header and confirm usable.
       setActionError('Could not remove host. Please try again.')

@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode
 import { useMobileDictation } from '../hooks/use-mobile-dictation'
 import type { UseMobileDictationResult } from '../hooks/mobile-dictation-session-state'
 import { useRouteHandoff } from '../navigation/route-handoff'
-import { triggerError } from '../platform/haptics'
+import { triggerError } from '@noop-ui/mobile/platform/haptics'
 import { useClipboardWriter } from '../platform/clipboard'
 import { dictationFailureMessage, isDictationSetupRequiredError } from './mobile-dictation-setup'
 import { useMobileDictationHaptics } from './use-mobile-dictation-haptics'

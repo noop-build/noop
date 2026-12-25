@@ -36,7 +36,7 @@ import { MobileMarkdownDetails } from './MobileMarkdownDetails'
 import { MobileMarkdownMath } from './MobileMarkdownMath'
 import { drawnBlock } from './mobile-markdown-drawn-blocks'
 import { translate } from '../i18n/mobile-i18n'
-import { colors, pressedStyle } from '../theme/mobile-theme'
+import { colors, pressedStyle } from '@noop-ui/mobile/theme/theme'
 
 /** Prose base size — passed to MermaidDiagram fallback mono text. */
 const MERMAID_BASE = 13
@@ -102,7 +102,7 @@ function renderList(node: List, key: number, ctx: MarkdownBlockContext, depth: n
               style={[styles.taskMarker, { height: styles.listText.lineHeight * ctx.textScale }]}
             >
               {item.checked ? (
-                <SquareCheck size={14 * ctx.textScale} color={colors.accentBlue} strokeWidth={2} />
+                <SquareCheck size={14 * ctx.textScale} color={colors.accentText} strokeWidth={2} />
               ) : (
                 <Square size={14 * ctx.textScale} color={colors.textSecondary} strokeWidth={2} />
               )}

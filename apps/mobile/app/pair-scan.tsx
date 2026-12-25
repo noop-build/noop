@@ -22,10 +22,10 @@ import {
 import type { ConnectionLogEntry } from '../src/diagnostics/connection/connection-log-types'
 import type { PairingOffer } from '../vendor/orca/shared/remote-runtime/pairing/mobile-relay-pairing-offer'
 import { useRefreshHostClient } from '../src/transport/connection/host-client-hooks'
-import { colors, spacing, pressedStyle } from '../src/theme/mobile-theme'
+import { colors, spacing, pressedStyle } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../src/theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../src/i18n/use-mobile-translation'
-import { TextInputModal } from '../src/components/TextInputModal'
+import { TextPrompt } from '@noop-ui/mobile/TextPrompt'
 import { ConnectionLog } from '../src/components/ConnectionLog'
 import {
   loadMobileOnboardingSteps,
@@ -40,7 +40,7 @@ import {
   Step,
   waitForBeat
 } from '../src/pairing/pairing-visuals'
-import { triggerSuccess } from '../src/platform/haptics'
+import { triggerSuccess } from '@noop-ui/mobile/platform/haptics'
 import { getPairingFailureMessage } from '../src/pairing/pairing-failure-message'
 
 // Bound initial pairing at ~25s (one connect timeout plus retry) so broken routes show an actionable error/log; live RPC retries indefinitely.
@@ -295,7 +295,9 @@ export default function PairScanScreen() {
             </Text>
           </Pressable>
         </View>
-        <TextInputModal
+        <TextPrompt
+          cancelLabel={t('common.cancel', 'Cancel')}
+          submitLabel={t('common.save', 'Save')}
           visible={pasteVisible}
           title={t('app.pairScan.pasteCodeTitle', 'Paste pairing code')}
           message={t(
@@ -409,7 +411,9 @@ export default function PairScanScreen() {
         </View>
       )}
 
-      <TextInputModal
+      <TextPrompt
+        cancelLabel={t('common.cancel', 'Cancel')}
+        submitLabel={t('common.save', 'Save')}
         visible={pasteVisible}
         title={t('app.pairScan.pasteCodeTitle', 'Paste pairing code')}
         message={t(

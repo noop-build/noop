@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TerminalWebView } from './TerminalWebView'
-import { findByHostType } from '../test-support/react-test-renderer-host-nodes'
+import { findByHostType } from '@noop-ui/mobile/test-support/react-test-renderer-host-nodes'
 
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },

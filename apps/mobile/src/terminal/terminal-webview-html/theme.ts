@@ -1,5 +1,5 @@
 import type { RuntimeMobileTerminalTheme } from '../../../vendor/orca/shared/runtime-mobile-session-tab-contracts'
-import { colors } from '../../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 
 export const DEFAULT_TERMINAL_THEME: RuntimeMobileTerminalTheme['theme'] = {
   background: colors.terminalBg,

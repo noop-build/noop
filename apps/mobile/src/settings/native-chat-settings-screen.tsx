@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
-import { ListRow } from '../components/list/ListGroup'
-import { MobileSwitch } from '../components/MobileSwitch'
+import { ListRow } from '@noop-ui/mobile/list/ListGroup'
+import { Switch } from '@noop-ui/mobile/Switch'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useMobileDefaultSessionViewPreference } from '../session/use-mobile-default-session-view-preference'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
@@ -37,7 +37,7 @@ export default function NativeChatSettingsScreen({ onBack }: { onBack?: () => vo
               : t('settings.nativeChatSettingsScreen.off', 'Off')
           }
           accessory={
-            <MobileSwitch
+            <Switch
               accessibilityLabel={label}
               value={chatDefault}
               onValueChange={(next) => setDefaultView(next ? 'chat' : 'terminal')}

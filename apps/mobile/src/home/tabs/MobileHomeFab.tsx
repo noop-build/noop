@@ -2,9 +2,9 @@ import { Plus } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
-import { useReducedMotionEnabled } from '../../platform/use-reduced-motion'
-import { colors, radii } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { useReducedMotionEnabled } from '@noop-ui/mobile/platform/use-reduced-motion'
+import { colors, radii } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import { HOME_EASE_OUT } from './home-tabs'
 
@@ -68,7 +68,7 @@ export function MobileHomeFab(props: {
               }
             ]}
           >
-            <Plus size={26} strokeWidth={2.4} color={colors.onAccent} />
+            <Plus size={26} strokeWidth={2.4} color={colors.bgBase} />
           </Animated.View>
         </Pressable>
       </Animated.View>
@@ -89,7 +89,7 @@ const styles = themedStyleSheet(() => ({
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.accentBlue,
+    backgroundColor: colors.textPrimary,
     shadowColor: '#000',
     shadowOpacity: 0.3,
     shadowRadius: 10,

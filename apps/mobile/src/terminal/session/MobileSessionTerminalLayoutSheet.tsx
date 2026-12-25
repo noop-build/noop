@@ -1,5 +1,5 @@
 import { Check, Columns2, LayoutGrid, Rows2, SquareTerminal } from 'lucide-react-native'
-import { ActionSheetModal } from '../../components/ActionSheetModal'
+import { ActionSheet } from '@noop-ui/mobile/ActionSheet'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import type { TerminalSplitLayout } from '../../storage/preferences'
 import type { MobileSessionController } from '../../session/use-mobile-session-controller'
@@ -28,7 +28,7 @@ export function MobileSessionTerminalLayoutSheet({
     }
   }
   return (
-    <ActionSheetModal
+    <ActionSheet
       visible={visible}
       title={t('session.terminalLayoutSheet.title', 'Terminal layout')}
       onClose={onClose}

@@ -12,7 +12,7 @@ import { keepHeldPressThroughLongPress } from '../../../platform/held-press-long
 import {
   COMPOSER_CONTROL_HIT_SLOP,
   composerInputStyles as inputStyles
-} from '../../../components/composer-input/composer-input-styles'
+} from '@noop-ui/mobile/text-field/composer-input-styles'
 import { MobileNativeChatControlSwap } from '../input/mobile-native-chat-control-swap'
 
 export type MobileNativeChatMicProps = {

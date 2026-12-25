@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import { composerInputStyles } from '../../../components/composer-input/composer-input-styles'
+import { composerInputStyles } from '@noop-ui/mobile/text-field/composer-input-styles'
 import {
   mobileNativeChatComposerSkillStyles as skillStyles,
   type MobileNativeChatComposerFieldProps

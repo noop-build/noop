@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import type { AgentSessionRewindSurface } from '../../../../vendor/orca/shared/agent-session/lifecycle/agent-session-rewind-request'
 import type { NativeChatMessage } from '../../../../vendor/orca/shared/native-chat/native-chat-types'
-import { triggerMediumImpact } from '../../../platform/haptics'
+import { triggerMediumImpact } from '@noop-ui/mobile/platform/haptics'
 import { MobileNativeChatImageViewer } from '../visual/MobileNativeChatImageViewer'
 import { MobileImageViewerActions } from '../visual/MobileImageViewerActions'
 import { MobileNativeChatMessageActionsSheet } from './MobileNativeChatMessageActionsSheet'

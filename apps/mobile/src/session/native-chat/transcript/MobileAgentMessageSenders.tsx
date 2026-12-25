@@ -7,7 +7,7 @@ import {
 } from '../../../../vendor/orca/shared/agent-session/agent-session-message-source'
 import { agentMessageSenderCanOpen } from '../../../../vendor/orca/shared/agent-session/agent-message-presentation'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
-import { colors, pressedStyle } from '../../../theme/mobile-theme'
+import { colors, pressedStyle } from '@noop-ui/mobile/theme/theme'
 import { styles } from './mobile-agent-message-card-styles'
 import {
   MobileAgentMessageOpenContext,

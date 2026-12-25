@@ -7,11 +7,11 @@ import {
   type ViewStyle
 } from 'react-native'
 import { ImagePlus } from 'lucide-react-native'
-import { colors } from '../../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import {
   COMPOSER_CONTROL_HIT_SLOP,
   composerInputStyles
-} from '../../components/composer-input/composer-input-styles'
+} from '@noop-ui/mobile/text-field/composer-input-styles'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import { keepHeldPressThroughLongPress } from '../../platform/held-press-long-press'

@@ -1,6 +1,6 @@
 import type { GestureResponderEvent } from 'react-native'
 import type { BrowserScreencastFrameMetadata } from './browser-screencast-protocol'
-import { colors } from '../../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import {
   clampBrowserZoomState,
   readLocalTouchPoint,

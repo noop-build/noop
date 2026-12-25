@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native'
-import { colors, radii, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 
 export const hubStyles = themedStyleSheet(() => ({
   // Inset like the Tasks and Agent History switches in their NavBar accessory rows.
@@ -64,7 +64,7 @@ export const hubStyles = themedStyleSheet(() => ({
     minWidth: spacing.sm
   },
   chipCreateText: {
-    color: colors.accentBlue,
+    color: colors.accentText,
     fontSize: typography.bodySize,
     fontWeight: '600'
   },

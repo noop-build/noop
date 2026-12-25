@@ -2784,6 +2784,16 @@
       "updateToVersion": "Noop {{version}} 버전으로 업데이트"
     },
     "appearance": {
+      "accent": {
+        "area": "채도 및 밝기",
+        "blue": "파란색",
+        "coral": "코럴",
+        "custom": "사용자 지정",
+        "customDescription": "라이트 및 다크 모드에서 텍스트가 잘 보이도록 Noop이 명암을 조정할 수 있습니다.",
+        "heading": "강조 색상",
+        "hex": "16진수 색상",
+        "hue": "색조"
+      },
       "language": {
         "description": "시스템을 선택하면 이 기기의 언어를 따릅니다. 권한 요청은 항상 기기 언어로 표시됩니다.",
         "heading": "언어",

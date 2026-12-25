@@ -8,6 +8,9 @@ module.exports = ({ config }) => ({
   // `expo run` installs a dev-client build cached for the current native fingerprint instead of
   // rebuilding; scripts/native-client.mjs populates the cache.
   buildCacheProvider: { plugin: './scripts/native-build-cache.cjs' },
+  // tsconfig.json points react and react-native at their type files so noop-ui's sources typecheck
+  // against this app's copies; Metro must not follow those paths. metro.config.js resolves noop-ui.
+  experiments: { ...config.experiments, tsconfigPaths: false },
   ios: {
     ...config.ios,
     entitlements: { ...config.ios?.entitlements, 'aps-environment': APS_ENVIRONMENT }

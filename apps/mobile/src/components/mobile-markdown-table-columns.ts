@@ -1,4 +1,4 @@
-import { spacing } from '../theme/mobile-theme'
+import { spacing } from '@noop-ui/mobile/theme/theme'
 
 // Measured 12px advances: 6.4 regular, 6.9 bold, up to 8.7 per bold glyph. Estimation affects wrapping, never column alignment.
 const AVERAGE_GLYPH_WIDTH = 7

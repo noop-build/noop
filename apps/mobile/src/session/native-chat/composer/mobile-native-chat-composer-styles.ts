@@ -1,6 +1,6 @@
-import { spacing } from '../../../theme/mobile-theme'
-import { themedStyleSheet } from '../../../theme/themed-styles'
-import { composerInputStyles } from '../../../components/composer-input/composer-input-styles'
+import { spacing } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
+import { composerInputStyles } from '@noop-ui/mobile/text-field/composer-input-styles'
 
 /** Space above the composer box; the queue box above reaches through it. */
 export const COMPOSER_INSET_TOP = 6

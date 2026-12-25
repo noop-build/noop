@@ -1,5 +1,5 @@
-import { ConfirmModal } from '../components/ConfirmModal'
-import { PickerModal } from '../components/PickerModal'
+import { ConfirmDialog } from '@noop-ui/mobile/ConfirmDialog'
+import { Picker } from '@noop-ui/mobile/Picker'
 import { openMobilePrUrl } from '../components/mobile-pr-url'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import type { MobileSourceControlState } from './use-mobile-source-control-state'
@@ -26,7 +26,8 @@ export function MobileSourceControlModals({ state }: Props) {
 
   return (
     <>
-      <ConfirmModal
+      <ConfirmDialog
+        cancelLabel={t('common.cancel', 'Cancel')}
         visible={discardTarget !== null}
         title={t('sourceControl.modals.discardTitle', 'Discard Change')}
         message={
@@ -51,7 +52,7 @@ export function MobileSourceControlModals({ state }: Props) {
         onCancel={() => setDiscardTarget(null)}
       />
 
-      <PickerModal
+      <Picker
         visible={showBranchPicker}
         title={t('sourceControl.modals.switchBranchTitle', 'Switch Branch')}
         options={(localBranches?.branches ?? []).map((b) => ({
@@ -73,7 +74,8 @@ export function MobileSourceControlModals({ state }: Props) {
         onClose={() => setShowBranchPicker(false)}
       />
 
-      <ConfirmModal
+      <ConfirmDialog
+        cancelLabel={t('common.cancel', 'Cancel')}
         visible={createdPrUrl !== null}
         title={t('sourceControl.modals.prCreatedTitle', 'Pull Request Created')}
         message={

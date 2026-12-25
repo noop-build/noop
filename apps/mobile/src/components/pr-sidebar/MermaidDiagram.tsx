@@ -1,9 +1,9 @@
 import { memo, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View, type HostInstance } from 'react-native'
 import { Maximize2 } from 'lucide-react-native'
-import { colors, radii, spacing, typography, pressedStyle } from '../../theme/mobile-theme'
+import { colors, radii, spacing, typography, pressedStyle } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { readableMermaidFlowchartSvg } from '../../../vendor/orca/shared/mermaid-flowchart-contrast'
 import {
   readSvgIntrinsicSize,

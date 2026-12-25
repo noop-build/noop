@@ -20,7 +20,7 @@ vi.mock('expo-router', () => ({
     setParams: () => undefined
   })
 }))
-vi.mock('../platform/haptics', () => ({
+vi.mock('@noop-ui/mobile/platform/haptics', () => ({
   triggerSuccess: () => undefined,
   triggerError: () => undefined,
   triggerSelection: () => undefined,

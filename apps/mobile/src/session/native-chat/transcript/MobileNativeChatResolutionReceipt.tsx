@@ -9,12 +9,12 @@ import {
 import { nativeChatReceiptCopy } from './native-chat-receipt-copy'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { INLINE_TEXT_SELECTION } from '../../../components/inline-text-selection'
-import { colors, spacing, typography } from '../../../theme/mobile-theme'
+import { colors, spacing, typography } from '@noop-ui/mobile/theme/theme'
 import { MobileNativeChatAwaitingInputRow } from './MobileNativeChatAwaitingInputRow'
 import { MobileNativeChatQuestionText } from './MobileNativeChatQuestionText'
 import { scaledType } from './mobile-native-chat-message-styles'
 import { MobileNativeChatMessageTime } from './MobileNativeChatMessageTime'
-import { themedStyleSheet } from '../../../theme/themed-styles'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 
 export function MobileNativeChatResolutionReceipt({

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { ChevronDown, CircleCheck, CircleMinus, LoaderCircle } from 'lucide-react-native'
-import { colors, radii, spacing, typography } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import type { Translate } from '../../i18n/mobile-i18n'
@@ -11,8 +11,8 @@ import type { PRCheckDetail } from '../../../vendor/orca/shared/github/check-typ
 import { isBrokenCheck } from '../../../vendor/orca/shared/source-control/checks/pr-checks-fix-prompt'
 import { sortChecksBySeverity } from '../../../vendor/orca/shared/source-control/checks/pr-check-severity-order'
 import { buildPrFixChecksPrompt } from '../../source-control/review/pr-ai-triage-prompt'
-import { DisclosureChevron } from '../DisclosureChevron'
-import { ListGroup, ListRow, SectionHeader, LIST_LEADING_INSET } from '../list/ListGroup'
+import { Disclosure } from '@noop-ui/mobile/Disclosure'
+import { ListGroup, ListRow, SectionHeader, LIST_LEADING_INSET } from '@noop-ui/mobile/list/ListGroup'
 import { AgentLaunchNotice } from '../AgentLaunchNotice'
 import { checkOutcome, prCheckKey } from './pr-checks-presentation'
 import { NotReady, ScreenFrame, type ScreenProps } from './pr-tab-screen-frame'
@@ -170,9 +170,9 @@ export function PrChecksScreen({ tab, onBack, bottomInset = 0 }: ScreenProps) {
                   subtitle={showPassed ? undefined : foldedNames(passed, t)}
                   leading={<CircleCheck size={20} color={colors.statusGreen} strokeWidth={2} />}
                   accessory={
-                    <DisclosureChevron expanded={showPassed} collapsedDeg={0} expandedDeg={180}>
+                    <Disclosure expanded={showPassed} collapsedDeg={0} expandedDeg={180}>
                       <ChevronDown size={16} color={colors.textMuted} strokeWidth={2.2} />
-                    </DisclosureChevron>
+                    </Disclosure>
                   }
                   onPress={() => setShowPassed((value) => !value)}
                 />

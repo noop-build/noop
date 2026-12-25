@@ -1,16 +1,14 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from 'react-native'
 import { ChevronLeft, GitCommitHorizontal } from 'lucide-react-native'
-import {
-  MobileLoadErrorState,
-  MobileOfflineState,
-  MobileStateView
-} from '../components/MobileStateView'
+import { StateView } from '@noop-ui/mobile/StateView'
+import { MobileLoadErrorState, MobileOfflineState } from '../components/standard-state-views'
 import { NavBar } from '../components/nav-bar/NavBar'
 import { NavBarButton } from '../components/nav-bar/NavBarButton'
-import { colors, spacing, typography, pressedStyle } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors, spacing, typography, pressedStyle } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
+import { useTheme } from '@noop-ui/mobile/theme/use-theme'
 import { translate } from '../i18n/mobile-i18n'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import type { ConnectionState } from '../transport/connection/connection-state'
@@ -77,7 +75,8 @@ export const MobileGitHistoryList = memo(function MobileGitHistoryList({
   onBack,
   onOpenCommit
 }: MobileGitHistoryListProps) {
-  const colorScheme = useMobileColorScheme()
+  useMobileColorScheme()
+  const theme = useTheme()
   const t = useMobileTranslation()
   const forceReconnect = useForceReconnect()
   // Keep fetched pages, not formatted rows, so relative times follow a language switch.
@@ -253,12 +252,12 @@ export const MobileGitHistoryList = memo(function MobileGitHistoryList({
       }
       return renderCommitRow(item, openCommit)
     },
-    // colorScheme: rows read themed styles at render.
+    // theme: rows read themed styles at render.
     [
       baseRef,
       busy,
       busyAction,
-      colorScheme,
+      theme,
       connected,
       onPush,
       onUpdateBranch,
@@ -292,7 +291,7 @@ export const MobileGitHistoryList = memo(function MobileGitHistoryList({
     body = <MobileLoadErrorState error={view.message} onRetry={retry} bottomInset={bottomInset} />
   } else if (view.kind === 'loading') {
     body = (
-      <MobileStateView
+      <StateView
         loading
         title={t('sourceControl.gitHistoryList.loading', 'Loading commits…')}
         bottomInset={bottomInset}
@@ -300,7 +299,7 @@ export const MobileGitHistoryList = memo(function MobileGitHistoryList({
     )
   } else if (view.kind === 'empty') {
     body = (
-      <MobileStateView
+      <StateView
         icon={GitCommitHorizontal}
         title={t('sourceControl.gitHistoryList.noCommits', 'No commits.')}
         bottomInset={bottomInset}
@@ -310,7 +309,7 @@ export const MobileGitHistoryList = memo(function MobileGitHistoryList({
     body = (
       <FlatList
         data={view.rows}
-        extraData={colorScheme}
+        extraData={theme}
         renderItem={renderItem}
         keyExtractor={(row) => row.key}
         onEndReached={() => loadMore()}

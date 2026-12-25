@@ -16,9 +16,9 @@ import type { MobileNativeChatSessionOptionsController } from './use-mobile-nati
 import {
   findAllByHostType,
   findByHostType
-} from '../../../test-support/react-test-renderer-host-nodes'
+} from '@noop-ui/mobile/test-support/react-test-renderer-host-nodes'
 
-vi.mock('../../../components/MobileSwitch', () => ({ MobileSwitch: 'Switch' }))
+vi.mock('@noop-ui/mobile/Switch', () => ({ Switch: 'Switch' }))
 vi.mock('react-native', () => ({
   AccessibilityInfo: { announceForAccessibilityWithOptions: vi.fn() },
   ActivityIndicator: 'ActivityIndicator',
@@ -43,11 +43,11 @@ vi.mock('lucide-react-native', () => ({
   ShieldCheck: 'ShieldCheck',
   X: 'X'
 }))
-vi.mock('../../../components/bottom-drawer/BottomDrawer', async () => {
+vi.mock('@noop-ui/mobile/sheet/Sheet', async () => {
   const React = await import('react')
   return {
-    BottomDrawer: ({ visible, children }: { visible: boolean; children?: ReactNode }) =>
-      visible ? React.createElement('BottomDrawer', { visible }, children) : null
+    Sheet: ({ visible, children }: { visible: boolean; children?: ReactNode }) =>
+      visible ? React.createElement('Sheet', { visible }, children) : null
   }
 })
 
@@ -117,7 +117,7 @@ describe('MobileNativeChatSessionOptionPickers', () => {
     )
 
   const rowByText = (text: string) => {
-    const label = findAllByHostType(findByHostType(renderer!.root, 'BottomDrawer'), 'Text').find(
+    const label = findAllByHostType(findByHostType(renderer!.root, 'Sheet'), 'Text').find(
       (node) => node.props.children === text
     )
     if (!label) {
@@ -159,10 +159,10 @@ describe('MobileNativeChatSessionOptionPickers', () => {
     const update = mount([placeholder], true, 'model')
     expect(pill('Model').props.disabled).toBe(true)
     act(() => pill('Model').props.onPress())
-    expect(findAllByHostType(renderer!.root, 'BottomDrawer')).toHaveLength(0)
+    expect(findAllByHostType(renderer!.root, 'Sheet')).toHaveLength(0)
     update(false, [placeholder, PERMISSION_DESCRIPTOR])
     expect(pill('Model').props.disabled).toBe(false)
-    expect(findAllByHostType(renderer!.root, 'BottomDrawer')).toHaveLength(0)
+    expect(findAllByHostType(renderer!.root, 'Sheet')).toHaveLength(0)
     await act(async () => pill('Model').props.onPress())
     await act(async () => rowByText('Permissions').props.onPress())
     await act(async () => rowByText('Full access').props.onPress())

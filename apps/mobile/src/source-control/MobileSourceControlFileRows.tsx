@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import { SwipeRowActions } from '../components/SwipeRowActions'
 import { Minus, Plus, Undo2 } from 'lucide-react-native'
-import { colors } from '../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { STATUS_LABELS } from '../../vendor/orca/shared/git/status/git-status-labels'
 import type {
   GitConflictKind,

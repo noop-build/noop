@@ -9,13 +9,13 @@ import {
 } from 'lucide-react-native'
 import type { SmartNameSelection } from '../new-workspace/source-selection/mobile-composer-source-types'
 import type { MobileComposerSource } from '../new-workspace/source-selection/use-mobile-composer-source'
-import { colors, spacing, pressedStyle } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors, spacing, pressedStyle } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { TaskProviderLogo } from './TaskProviderLogo'
-import { TextField } from './composer-input/TextField'
-import { LIST_LEADING_INSET, ListGroup, SectionHeader, ListRow } from './list/ListGroup'
+import { TextField } from '@noop-ui/mobile/text-field/TextField'
+import { LIST_LEADING_INSET, ListGroup, SectionHeader, ListRow } from '@noop-ui/mobile/list/ListGroup'
 
 type Props = {
   composer: MobileComposerSource

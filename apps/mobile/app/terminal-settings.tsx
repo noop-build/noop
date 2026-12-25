@@ -8,7 +8,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useRouter } from 'expo-router'
 import { Smartphone, Type } from 'lucide-react-native'
-import { colors, spacing } from '../src/theme/mobile-theme'
+import { colors, spacing } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../src/theme/use-mobile-color-scheme'
 import type { Translate } from '../src/i18n/mobile-i18n'
 import { useMobileTranslation } from '../src/i18n/use-mobile-translation'
@@ -16,8 +16,8 @@ import { loadHosts, peekHosts } from '../src/host-catalog/host-store'
 import type { HostProfile } from '../src/host-catalog/host-profile'
 import { useFocusedSettingsHostClients } from '../src/settings/settings-host-client-connections'
 import type { RpcClient } from '../src/transport/rpc/rpc-client-contract'
-import { LIST_LEADING_INSET, ListRow } from '../src/components/list/ListGroup'
-import { PickerModal, type PickerOption } from '../src/components/PickerModal'
+import { LIST_LEADING_INSET, ListRow } from '@noop-ui/mobile/list/ListGroup'
+import { Picker, type PickerOption } from '@noop-ui/mobile/Picker'
 import { TerminalShortcutSettings } from '../src/components/TerminalShortcutSettings'
 import {
   readTerminalAutoRestoreFitMs,
@@ -170,7 +170,7 @@ export default function TerminalSettingsScreen() {
     [hostClients]
   )
 
-  // Keep host values/picker at screen root: row-nested PickerModal clips drawer backdrop to ScrollView content.
+  // Keep host values/picker at screen root: row-nested Picker clips drawer backdrop to ScrollView content.
   const [hostMs, setHostMs] = useState<Record<string, number | null | undefined>>({})
   const [pickerHostId, setPickerHostId] = useState<string | null>(null)
 
@@ -326,7 +326,7 @@ export default function TerminalSettingsScreen() {
         </Animated.ScrollView>
       </SafeAreaView>
 
-      <PickerModal<RestoreValue>
+      <Picker<RestoreValue>
         visible={pickerHost != null}
         title={
           pickerHost
@@ -343,7 +343,7 @@ export default function TerminalSettingsScreen() {
         onClose={() => setPickerHostId(null)}
       />
 
-      <PickerModal<TextSizeValue>
+      <Picker<TextSizeValue>
         visible={textSizePickerOpen}
         title={t('app.terminalSettings.textSizePickerTitle', 'Terminal text size')}
         options={textSizeOptions(t)}

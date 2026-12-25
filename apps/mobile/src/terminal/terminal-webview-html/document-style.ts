@@ -1,4 +1,4 @@
-import { colors, paletteForScheme } from '../../theme/mobile-theme'
+import { colors, getTheme, paletteFor } from '@noop-ui/mobile/theme/theme'
 
 // Only native WebViews own document roots; injecting these rules on the page would restyle the app beyond terminal unmount.
 export const TERMINAL_DOCUMENT_ROOT_STYLE = `  * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -10,7 +10,7 @@ export const TERMINAL_DOCUMENT_ROOT_STYLE = `  * { margin: 0; padding: 0; box-si
   }`
 
 // The thumb sits on terminal content, themed by the desktop rather than the app scheme.
-const SCROLL_THUMB_COLOR = paletteForScheme('dark').textSecondary
+const SCROLL_THUMB_COLOR = paletteFor({ base: 'dark', accent: getTheme().accent }).textSecondary
 
 // Keep element rules separate from native script strings so pages can inject only host-scoped styles.
 export const TERMINAL_DOCUMENT_ELEMENT_STYLE = `  #terminal-container {

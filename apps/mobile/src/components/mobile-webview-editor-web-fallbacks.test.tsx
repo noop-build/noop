@@ -41,10 +41,10 @@ vi.mock('lucide-react-native', () => ({
   Strikethrough: () => null
 }))
 
-vi.mock('./TextInputModal', async () => {
+vi.mock('@noop-ui/mobile/TextPrompt', async () => {
   const React = await import('react')
   return {
-    TextInputModal: (props: Record<string, unknown>) => React.createElement('TextInputModal', props)
+    TextPrompt: (props: Record<string, unknown>) => React.createElement('TextPrompt', props)
   }
 })
 

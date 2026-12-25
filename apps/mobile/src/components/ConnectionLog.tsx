@@ -1,8 +1,8 @@
 import { useRef } from 'react'
 import { ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native'
 import type { ConnectionLogEntry } from '../diagnostics/connection/connection-log-types'
-import { colors, radii, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 
 type Props = {

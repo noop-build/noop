@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, Linking, Text, View } from 'react-native'
 import { WebView, type WebViewMessageEvent } from 'react-native-webview'
 import { setStringAsync } from 'expo-clipboard'
 import { useRouteBot } from '../bots/use-route-bot'
-import { colors } from '../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import {

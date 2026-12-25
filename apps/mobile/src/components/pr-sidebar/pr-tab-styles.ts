@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native'
-import { colors, radii, spacing, typography } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { TEXT_INPUT_FONT_SIZE } from '../../platform/text-input-font-size'
 
 export const prTabStyles = themedStyleSheet(() => ({
@@ -70,7 +70,7 @@ export const prTabStyles = themedStyleSheet(() => ({
     backgroundColor: colors.translucentFill,
     overflow: 'hidden'
   },
-  progressFill: { height: 3, borderRadius: radii.pill, backgroundColor: colors.accentBlue },
+  progressFill: { height: 3, borderRadius: radii.pill, backgroundColor: colors.accent },
   changesMeta: { color: colors.textSecondary, fontSize: typography.metaSize },
   descriptionHeader: {
     flexDirection: 'row',

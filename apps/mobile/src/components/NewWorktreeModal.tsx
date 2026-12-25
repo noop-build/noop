@@ -21,7 +21,7 @@ import {
 } from '../worktree/use-retired-worktree-names'
 import { durableDraftRowKey } from '../drafts/durable-draft-rows'
 import { useDurableDraftField } from '../drafts/durable-draft-fields'
-import { BottomDrawerModalHost } from './bottom-drawer/bottom-drawer-modal-host'
+import { SheetModalHost } from '@noop-ui/mobile/sheet/sheet-modal-host'
 import {
   getMobileWorkspaceRepoBadgeColor,
   type MobileWorkspaceRepo,
@@ -280,7 +280,7 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
   }
 
   return (
-    <BottomDrawerModalHost visible={visible} onRequestClose={requestClose}>
+    <SheetModalHost visible={visible} onRequestClose={requestClose}>
       <NewWorktreeFormSheet
         visible={navigation.formSheetVisible}
         interactive={navigation.formSheetInteractive}
@@ -360,6 +360,6 @@ function NewWorktreeModalContent(props: NewWorktreeModalProps) {
         onSkipSetupTrust={createSubmit.skipSetupTrust}
         onCloseSetupTrust={createSubmit.closeSetupTrust}
       />
-    </BottomDrawerModalHost>
+    </SheetModalHost>
   )
 }

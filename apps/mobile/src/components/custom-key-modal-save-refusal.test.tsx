@@ -58,14 +58,14 @@ vi.mock('react-native', () => ({
   StyleSheet: { create: <T,>(styles: T) => styles, absoluteFill: {} },
   Platform: { OS: 'ios', select: (options: Record<string, unknown>) => options.ios }
 }))
-vi.mock('./MobileSwitch', () => ({ MobileSwitch: hosts.Switch }))
+vi.mock('@noop-ui/mobile/Switch', () => ({ Switch: hosts.Switch }))
 vi.mock('lucide-react-native', () => ({
   Check: hosts.View,
   ChevronDown: hosts.View,
   ChevronLeft: hosts.View,
   ChevronRight: hosts.View
 }))
-vi.mock('./bottom-drawer/BottomDrawer', () => ({ BottomDrawer: hosts.View }))
+vi.mock('@noop-ui/mobile/sheet/Sheet', () => ({ Sheet: hosts.View }))
 
 import { CustomKeyModal } from './CustomKeyModal'
 import { removeCustomKey, saveCustomKeys } from '../terminal/terminal-custom-keys'

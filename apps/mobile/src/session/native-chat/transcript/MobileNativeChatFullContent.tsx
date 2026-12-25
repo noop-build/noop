@@ -21,7 +21,7 @@ import {
   MobileNativeChatItemSourceContext,
   readMobileNativeChatItem
 } from './mobile-native-chat-item-read'
-import { pressedStyle } from '../../../theme/mobile-theme'
+import { pressedStyle } from '@noop-ui/mobile/theme/theme'
 
 // Keep full-content state per row so live transcript revisions cannot overwrite the reader’s requested expansion.
 

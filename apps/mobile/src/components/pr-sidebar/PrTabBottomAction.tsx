@@ -1,6 +1,6 @@
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import { GitMerge, GitPullRequest, Sparkles, type LucideIcon } from 'lucide-react-native'
-import { colors, feedback, pressedStyle } from '../../theme/mobile-theme'
+import { colors, feedback, pressedStyle } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { resolveGitHubPRMergeMethods } from '../../../vendor/orca/shared/github/pull-request-merge-methods'

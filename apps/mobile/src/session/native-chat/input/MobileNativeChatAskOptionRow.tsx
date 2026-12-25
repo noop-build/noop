@@ -8,8 +8,8 @@ import {
   spacing,
   typography,
   pressedStyle
-} from '../../../theme/mobile-theme'
-import { themedStyleSheet } from '../../../theme/themed-styles'
+} from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 
 export function MobileNativeChatAskOptionRow({

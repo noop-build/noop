@@ -6,11 +6,11 @@ import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import type { Translate } from '../../i18n/mobile-i18n'
 import type { GitHubPRMergeMethod } from '../../../vendor/orca/shared/github/pull-request-types'
 import { resolveGitHubPRMergeMethods } from '../../../vendor/orca/shared/github/pull-request-merge-methods'
-import { KeyedBottomDrawer } from '../bottom-drawer/keyed-bottom-drawer'
+import { KeyedSheet } from '@noop-ui/mobile/sheet/keyed-sheet'
 import { SheetHeader } from '../nav-bar/SheetHeader'
-import { SheetPrimaryButton } from '../SheetPrimaryButton'
-import { ListGroup, ListRow } from '../list/ListGroup'
-import { ConfirmModal } from '../ConfirmModal'
+import { Button } from '@noop-ui/mobile/Button'
+import { ListGroup, ListRow } from '@noop-ui/mobile/list/ListGroup'
+import { ConfirmDialog } from '@noop-ui/mobile/ConfirmDialog'
 import { presentPrMerge } from './pr-actions-state'
 import { PrCreateSheet } from './PrCreateSheet'
 import { PrReviewersSheet } from './PrReviewersSheet'
@@ -32,7 +32,7 @@ export function MobilePrTabSheets({ tab }: { tab: MobilePrTab }) {
   const t = useMobileTranslation()
   return (
     <>
-      <KeyedBottomDrawer
+      <KeyedSheet
         sheet={tab.sheetRequest}
         // Each opened request is its own presentation, so a PR switch never refreshes one sheet into another PR's.
         sheetKey={(request: PrTabSheetRequest) => `${request.kind}\u0000${request.id}`}
@@ -59,7 +59,7 @@ export function MobilePrTabSheets({ tab }: { tab: MobilePrTab }) {
               return <PrCreateSheet tab={tab} />
           }
         }}
-      </KeyedBottomDrawer>
+      </KeyedSheet>
       <PrTabConfirm tab={tab} t={t} />
     </>
   )
@@ -147,8 +147,8 @@ function PrMergeSheet({ tab, request }: { tab: MobilePrTab; request: PrTabSheetR
         ) : !merge.enabled && merge.hint ? (
           <Text style={sheetStyles.note}>{merge.hint}</Text>
         ) : null}
-        <SheetPrimaryButton
-          tone="merge"
+        <Button
+          variant="merge"
           icon={GitMerge}
           label={merge.label}
           busy={busy}
@@ -288,7 +288,8 @@ function PrTabConfirm({ tab, t }: { tab: MobilePrTab; t: Translate }) {
             confirmLabel: t('pullRequest.prActionsSection.reopenButton', 'Reopen')
           }
   return (
-    <ConfirmModal
+    <ConfirmDialog
+      cancelLabel={t('common.cancel', 'Cancel')}
       visible={tab.confirm !== null}
       title={copy.title}
       message={copy.message}

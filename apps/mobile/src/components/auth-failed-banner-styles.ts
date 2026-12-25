@@ -1,5 +1,5 @@
-import { colors, spacing } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors, spacing } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 
 /** Shared with `AuthFailedBannerActions`, a sibling file so that the page can offer Re-pair alone. */
 export const authFailedBannerStyles = themedStyleSheet(() => ({
@@ -23,7 +23,7 @@ export const authFailedBannerStyles = themedStyleSheet(() => ({
     paddingVertical: spacing.xs
   },
   actionText: {
-    color: colors.accentBlue,
+    color: colors.accentText,
     fontSize: 13,
     fontWeight: '600'
   },

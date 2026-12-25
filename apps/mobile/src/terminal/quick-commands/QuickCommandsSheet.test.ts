@@ -9,7 +9,7 @@ import { FakeSession } from '../../transport/connection/mobile-endpoint-supervis
 import {
   findAllByHostType,
   findByHostType
-} from '../../test-support/react-test-renderer-host-nodes'
+} from '@noop-ui/mobile/test-support/react-test-renderer-host-nodes'
 
 const mocks = vi.hoisted(() => ({
   alert: vi.fn(),
@@ -37,8 +37,8 @@ vi.mock('react-native', () => ({
 
 vi.mock('lucide-react-native', () => ({ ChevronLeft: 'ChevronLeft' }))
 
-vi.mock('../../components/bottom-drawer/BottomDrawer', () => ({
-  BottomDrawer: ({ children }: { children: ReactNode }) => children
+vi.mock('@noop-ui/mobile/sheet/Sheet', () => ({
+  Sheet: ({ children }: { children: ReactNode }) => children
 }))
 
 vi.mock('./QuickCommandEditorForm', () => ({

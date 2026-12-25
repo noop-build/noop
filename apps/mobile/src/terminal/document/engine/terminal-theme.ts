@@ -1,5 +1,5 @@
 import { paintBottomRowBackdrop } from '../viewport/bottom-row-backdrop'
-import { colors } from '../../../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import type { TerminalDocumentScope } from '../document-scope'
 import type { TerminalDocumentTheme } from '../document-terminal-shape'
 import { resolveTerminalMinimumContrastRatio } from '../../../../vendor/orca/shared/terminal-themes/terminal-contrast-correction'

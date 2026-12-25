@@ -9,7 +9,19 @@ export default defineConfig({
   oxc: vitestOxcConfig,
   resolve: {
     // Shared journal schemas use the mobile Zod 4 API, including when imported from outside mobile/.
-    dedupe: ['zod'],
+    // Noop UI for mobile lives outside mobile/ too and must share mobile's single React and React Native.
+    dedupe: [
+      'zod',
+      'react',
+      'react-native',
+      'react-native-reanimated',
+      'react-native-gesture-handler',
+      'react-native-safe-area-context',
+      'react-native-svg',
+      'lucide-react-native',
+      'react-test-renderer',
+      'vitest'
+    ],
     // A faithful Node stand-in for the native module, rather than a mock in every test that reaches it.
     alias: [
       {
@@ -42,6 +54,10 @@ export default defineConfig({
           new URL('./src/test-support/expo-haptics-node.ts', import.meta.url)
         )
       },
+      {
+        find: /^@noop-ui\/mobile\//,
+        replacement: fileURLToPath(new URL('../../packages/noop-ui/mobile/src/', import.meta.url))
+      },
       // Phone/host contract tests import original sources at runtime; only their Node type check reads declarations.
       { find: '@orca/test-mobile', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
       { find: '@orca/test-host', replacement: fileURLToPath(new URL('./vendor/orca', import.meta.url)) }
@@ -60,6 +76,12 @@ export default defineConfig({
     setupFiles: ['./vitest.setup.ts'],
     onConsoleLog: (log) => !log.includes('react-test-renderer is deprecated'),
     // Collect component and script tests too so render regressions and CI tooling are covered.
-    include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'scripts/**/*.test.ts']
+    include: [
+      'src/**/*.test.ts',
+      'src/**/*.test.tsx',
+      'scripts/**/*.test.ts',
+      '../../packages/noop-ui/mobile/src/**/*.test.ts',
+      '../../packages/noop-ui/mobile/src/**/*.test.tsx'
+    ]
   }
 })

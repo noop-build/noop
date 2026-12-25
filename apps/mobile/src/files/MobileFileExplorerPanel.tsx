@@ -28,7 +28,7 @@ import { connectionRetryAction } from '../transport/connection/connection-retry-
 import type { ConnectionState } from '../transport/connection/connection-state'
 import { getWorktreeLabel } from '../worktree/worktree-label'
 import type { DirectoryCache, DirectoryState, FileExplorerRow } from './file-tree'
-import { spacing } from '../theme/mobile-theme'
+import { spacing } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { fileDirectoryQuery, type DirectoryRead } from './mobile-file-explorer-operations'
 import { fileExplorerStyles as styles } from './mobile-file-explorer-styles'
@@ -38,12 +38,8 @@ import { useMobileFileExplorerRowActions } from './mobile-file-explorer-row-acti
 import { useMobileFileExplorerPaging } from './use-mobile-file-explorer-paging'
 import { useRefreshHint } from '../query/refresh-hint'
 import { navigateToMobileFilePreview } from './mobile-file-preview-navigation'
-import {
-  MobileLoadErrorState,
-  MobileNoMatchState,
-  MobileOfflineState,
-  MobileStateView
-} from '../components/MobileStateView'
+import { StateView } from '@noop-ui/mobile/StateView'
+import { MobileLoadErrorState, MobileNoMatchState, MobileOfflineState } from '../components/standard-state-views'
 import { BottomSearchBar } from '../components/nav-bar/BottomSearchBar'
 import { NavBar } from '../components/nav-bar/NavBar'
 import { NavBarButton } from '../components/nav-bar/NavBarButton'
@@ -336,7 +332,7 @@ export function MobileFileExplorerPanel(props: {
         onRetry={rootRetry}
       />
     ) : rootScreen !== 'data' ? (
-      <MobileStateView loading title={t('files.fileExplorerPanel.loading', 'Loading files…')} />
+      <StateView loading title={t('files.fileExplorerPanel.loading', 'Loading files…')} />
     ) : rows.length === 0 && filtering ? (
       <MobileNoMatchState
         message={t(
@@ -348,7 +344,7 @@ export function MobileFileExplorerPanel(props: {
         bottomInset={filterBarHeight}
       />
     ) : rows.length === 0 ? (
-      <MobileStateView
+      <StateView
         icon={FolderOpen}
         title={t('files.fileExplorerPanel.emptyState', 'No files found')}
       />

@@ -1,8 +1,9 @@
 import { Text, View } from 'react-native'
 import { CircleAlert, FolderTree, WifiOff } from 'lucide-react-native'
-import { MobileNoMatchState, MobileStateView } from '../components/MobileStateView'
-import { colors, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { StateView } from '@noop-ui/mobile/StateView'
+import { MobileNoMatchState, stateDetails } from '../components/standard-state-views'
+import { colors, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { isConnectionOutage, verdictDisplayLabel } from '../transport/connection/connection-health'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
@@ -25,7 +26,7 @@ export function HostWorkspaceListStates(
   const state = selectHostWorkspaceListState(props)
   if (state === 'loading') {
     return (
-      <MobileStateView
+      <StateView
         loading
         title={t('worktree.hostWorkspaceListStates.loading', 'Loading workspaces…')}
         bottomInset={bottomInset}
@@ -35,7 +36,7 @@ export function HostWorkspaceListStates(
   if (state === 'unreachable') {
     const { connectionVerdict } = props
     return (
-      <MobileStateView
+      <StateView
         icon={WifiOff}
         title={verdictDisplayLabel(connectionVerdict)}
         message={
@@ -56,7 +57,7 @@ export function HostWorkspaceListStates(
   }
   if (state === 'catalog-error') {
     return (
-      <MobileStateView
+      <StateView
         icon={CircleAlert}
         title={t(
           'worktree.hostWorkspaceListStates.loadFailed',
@@ -66,7 +67,7 @@ export function HostWorkspaceListStates(
           'worktree.hostWorkspaceListStates.retryingAutomatically',
           'Retrying automatically.'
         )}
-        details={props.catalogError}
+        details={stateDetails(props.catalogError, t)}
         bottomInset={bottomInset}
       />
     )
@@ -79,7 +80,7 @@ export function HostWorkspaceListStates(
         bottomInset={bottomInset}
       />
     ) : (
-      <MobileStateView
+      <StateView
         icon={FolderTree}
         title={
           props.activeFilterCount > 0

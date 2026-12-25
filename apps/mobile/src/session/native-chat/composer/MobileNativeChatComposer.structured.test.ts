@@ -12,7 +12,7 @@ import '../mobile-native-chat-scope-key'
 import '../agent-session/use-mobile-structured-agent-session'
 import '../agent-session/use-mobile-structured-agent-session-queued.test-fixture'
 import '../../structured-agent-send-result.test-fixture'
-import { findByHostType } from '../../../test-support/react-test-renderer-host-nodes'
+import { findByHostType } from '@noop-ui/mobile/test-support/react-test-renderer-host-nodes'
 
 import '../agent-session/mobile-structured-agent-session-host-support'
 import '../../../../vendor/orca/shared/agent-session/agent-session-runtime-capabilities'
@@ -25,7 +25,7 @@ import { act, type ReactTestRenderer } from 'react-test-renderer'
 import { createWithQueryClient } from '../../../test-support/query-client-test-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MobileNativeChatComposer as NativeChatComposer } from './MobileNativeChatComposer'
-vi.mock('../../../components/MobileSwitch', () => ({ MobileSwitch: 'Switch' }))
+vi.mock('@noop-ui/mobile/Switch', () => ({ Switch: 'Switch' }))
 vi.mock('./MobileNativeChatContextUsageRing', () => ({
   useMobileNativeChatContextRing: () => ({ barProps: {}, ring: null })
 }))
@@ -49,7 +49,7 @@ function MobileNativeChatComposer({
 
 // BottomDrawer also carries the option pager, which loads Reanimated at import.
 vi.mock('react-native-reanimated', async () =>
-  (await import('../../../test-support/reanimated-pager-stub')).reanimatedPagerStub()
+  (await import('@noop-ui/mobile/test-support/reanimated-pager-stub')).reanimatedPagerStub()
 )
 vi.mock('react-native', async () => {
   const React = await import('react')
@@ -95,11 +95,11 @@ vi.mock('lucide-react-native', () => ({
   X: 'X'
 }))
 
-vi.mock('../../../components/bottom-drawer/mounted-bottom-drawer', () => ({
-  MountedBottomDrawer: 'BottomDrawer'
+vi.mock('@noop-ui/mobile/sheet/mounted-sheet', () => ({
+  MountedSheet: 'BottomDrawer'
 }))
-vi.mock('../../../components/bottom-drawer/bottom-drawer-modal-host-scope', () => ({
-  useBottomDrawerModalHost: () => null
+vi.mock('@noop-ui/mobile/sheet/sheet-modal-host-scope', () => ({
+  useSheetModalHost: () => null
 }))
 
 describe('MobileNativeChatComposer on a structured chat', () => {

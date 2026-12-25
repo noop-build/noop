@@ -49,7 +49,7 @@ vi.mock('lucide-react-native', () => ({
   X: 'X'
 }))
 
-vi.mock('../../../components/ActionSheetModal', () => ({ ActionSheetModal: 'ActionSheetModal' }))
+vi.mock('@noop-ui/mobile/ActionSheet', () => ({ ActionSheet: 'ActionSheet' }))
 vi.mock('./MobileNativeChatBackgroundTasks', () => ({
   MobileNativeChatBackgroundTasks: 'BackgroundTasks'
 }))
@@ -105,7 +105,7 @@ describe('MobileNativeChatQueuedMessages', () => {
   }
 
   function sheet(mounted: ReactTestRenderer) {
-    return mounted.root.find((node) => String(node.type) === 'ActionSheetModal')
+    return mounted.root.find((node) => String(node.type) === 'ActionSheet')
   }
 
   it("closes a card's menu for good once the card leaves, even if it comes back", async () => {

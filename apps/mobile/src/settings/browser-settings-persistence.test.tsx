@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import BrowserSettingsScreen from './browser-settings-screen'
-import { PickerModal } from '../components/PickerModal'
+import { Picker } from '@noop-ui/mobile/Picker'
 import {
   loadTerminalLinkOpenMode,
   saveTerminalLinkOpenMode,
@@ -14,7 +14,7 @@ vi.mock(
   async () => (await import('../test-support/settings-chrome-test-double')).settingsFrameDouble
 )
 vi.mock(
-  '../components/list/ListGroup',
+  '@noop-ui/mobile/list/ListGroup',
   async () => (await import('../test-support/settings-chrome-test-double')).listGroupDouble
 )
 vi.mock('react-native', () => ({
@@ -29,7 +29,7 @@ vi.mock('react-native-safe-area-context', () => ({
 }))
 vi.mock('expo-router', () => ({ useRouter: () => ({ back() {} }) }))
 vi.mock('lucide-react-native', () => ({ ChevronLeft: 'Icon', ChevronRight: 'Icon', Globe: 'Icon' }))
-vi.mock('../components/PickerModal', () => ({ PickerModal: () => null }))
+vi.mock('@noop-ui/mobile/Picker', () => ({ Picker: () => null }))
 vi.mock('../storage/preferences', () => ({
   loadTerminalLinkOpenMode: vi.fn(),
   saveTerminalLinkOpenMode: vi.fn()
@@ -55,12 +55,12 @@ describe('browser settings persistence', () => {
       renderer = create(createElement(BrowserSettingsScreen))
     })
     await act(async () => {
-      renderer.root.findByType(PickerModal).props.onSelect('phone-browser')
+      renderer.root.findByType(Picker).props.onSelect('phone-browser')
     })
     await act(async () => {
       resolveLoad('orca-browser')
     })
-    expect(renderer.root.findByType(PickerModal).props.selected).toBe('phone-browser')
+    expect(renderer.root.findByType(Picker).props.selected).toBe('phone-browser')
     expect(JSON.stringify(renderer.toJSON())).toContain('Phone browser')
   })
 
@@ -71,9 +71,9 @@ describe('browser settings persistence', () => {
       renderer = create(createElement(BrowserSettingsScreen))
     })
     await act(async () => {
-      renderer.root.findByType(PickerModal).props.onSelect('phone-browser')
+      renderer.root.findByType(Picker).props.onSelect('phone-browser')
     })
-    expect(renderer.root.findByType(PickerModal).props.selected).toBe('orca-browser')
+    expect(renderer.root.findByType(Picker).props.selected).toBe('orca-browser')
     expect(JSON.stringify(renderer.toJSON())).toContain('Could not save browser preferences')
   })
 
@@ -90,10 +90,10 @@ describe('browser settings persistence', () => {
       renderer = create(createElement(BrowserSettingsScreen))
     })
     await act(async () => {
-      renderer.root.findByType(PickerModal).props.onSelect('orca-browser')
+      renderer.root.findByType(Picker).props.onSelect('orca-browser')
     })
     await act(async () => resolveLoad('phone-browser'))
-    expect(renderer.root.findByType(PickerModal).props.selected).toBe('phone-browser')
+    expect(renderer.root.findByType(Picker).props.selected).toBe('phone-browser')
     expect(JSON.stringify(renderer.toJSON())).toContain('Could not save browser preferences')
   })
 })

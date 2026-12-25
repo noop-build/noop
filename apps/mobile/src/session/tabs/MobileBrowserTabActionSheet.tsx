@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react-native'
 import type { MobileSessionTab } from './mobile-session-tabs'
-import { ActionSheetModal, type ActionSheetAction } from '../../components/ActionSheetModal'
+import { ActionSheet, type ActionSheetAction } from '@noop-ui/mobile/ActionSheet'
 import { getMobileSessionTabTitle } from '../../terminal/session/mobile-terminal-tab-agent'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 
@@ -19,7 +19,7 @@ export function MobileBrowserTabActionSheet(props: {
   const t = useMobileTranslation()
   const { target, onClose, onNavigate, onCloseTab, bulkCloseActions } = props
   return (
-    <ActionSheetModal
+    <ActionSheet
       visible={target != null}
       title={
         target

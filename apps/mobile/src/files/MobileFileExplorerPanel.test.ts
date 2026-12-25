@@ -25,7 +25,7 @@ const mockTransport = vi.hoisted(
   })
 )
 
-vi.mock('../platform/use-reduced-motion', () => ({ useReducedMotionEnabled: () => true }))
+vi.mock('@noop-ui/mobile/platform/use-reduced-motion', () => ({ useReducedMotionEnabled: () => true }))
 vi.mock('react-native-reanimated', () => ({
   Easing: { bezier: () => (t: number) => t },
   default: { View: 'AnimatedView' },
@@ -110,7 +110,7 @@ vi.mock('lucide-react-native', () => ({
   X: 'X'
 }))
 
-vi.mock('../platform/haptics', () => ({
+vi.mock('@noop-ui/mobile/platform/haptics', () => ({
   triggerSelection: vi.fn()
 }))
 

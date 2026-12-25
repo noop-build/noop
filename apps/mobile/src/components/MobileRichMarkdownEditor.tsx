@@ -12,12 +12,13 @@ import {
 } from 'react'
 import { View, type HostInstance } from 'react-native'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { colors } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
+import { useTheme } from '@noop-ui/mobile/theme/use-theme'
 import { openExternalLink } from '../platform/external-link'
 import { MobileRichMarkdownToolbar } from './MobileRichMarkdownToolbar'
-import { TextInputModal } from './TextInputModal'
+import { TextPrompt } from '@noop-ui/mobile/TextPrompt'
 import {
   ensureDocumentStyle,
   mountRichMarkdownWebDocument,
@@ -48,7 +49,7 @@ export type MobileRichMarkdownEditorHandle = {
 }
 
 // Mount rich-markdown document directly with shared controller/toolbar; call handleMessage, never shell’s window.ReactNativeWebView bridge.
-// Link/Image ask TextInputModal because both native shells’ window.prompt returns null (no dialog delegate).
+// Link/Image ask TextPrompt because both native shells’ window.prompt returns null (no dialog delegate).
 // Accept but never call onKeyboardInsetChange: page visualViewport and keyboard-occlusion already measure same cover, so callback would double-lift toolbar.
 function MobileRichMarkdownEditorWebInner(
   {
@@ -61,7 +62,8 @@ function MobileRichMarkdownEditorWebInner(
   ref: ForwardedRef<MobileRichMarkdownEditorHandle>
 ) {
   const t = useMobileTranslation()
-  const colorScheme = useMobileColorScheme()
+  useMobileColorScheme()
+  const theme = useTheme()
   const hostRef = useRef<HostInstance>(null)
   const documentRef = useRef<RichMarkdownWebDocument | null>(null)
   // Document reports ready synchronously during mount before documentRef exists; queue controller content/editable calls until handle arrives or editor stays empty.
@@ -201,13 +203,14 @@ function MobileRichMarkdownEditorWebInner(
     if (documentRef.current && host instanceof HTMLElement) {
       ensureDocumentStyle(host)
     }
-  }, [colorScheme])
+  }, [theme])
 
   return (
     <View style={styles.container}>
       <MobileRichMarkdownToolbar editable={editable} onCommand={runCommand} />
       <View ref={hostRef} style={styles.host} />
-      <TextInputModal
+      <TextPrompt
+        cancelLabel={t('common.cancel', 'Cancel')}
         visible={urlPromptKind !== null}
         title={
           urlPromptKind === null

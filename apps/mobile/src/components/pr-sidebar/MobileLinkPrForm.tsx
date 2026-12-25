@@ -1,16 +1,16 @@
 import { useCallback, useState } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
-import { colors, radii, spacing, typography, pressedStyle } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { colors, radii, spacing, typography, pressedStyle } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
-import { triggerError, triggerSuccess } from '../../platform/haptics'
+import { triggerError, triggerSuccess } from '@noop-ui/mobile/platform/haptics'
 import {
   parseGitHubIssueOrPRLink,
   parseGitHubIssueOrPRNumber
 } from '../../../vendor/orca/shared/github/links'
 import { linkMobilePr } from '../../source-control/mobile-pr-link'
-import { TextField } from '../composer-input/TextField'
+import { TextField } from '@noop-ui/mobile/text-field/TextField'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 
 type Props = {

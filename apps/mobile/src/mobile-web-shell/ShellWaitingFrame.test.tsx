@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { act, create as createRenderer, type ReactTestRenderer } from 'react-test-renderer'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { colors } from '../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 
 const renderers = new Set<ReturnType<typeof createRenderer>>()
 function create(...args: Parameters<typeof createRenderer>): ReturnType<typeof createRenderer> {

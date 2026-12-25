@@ -29,18 +29,18 @@ import {
 } from '../new-workspace/source-selection/smart-source-paste-intent'
 import { useSmartWorkspaceSource } from '../new-workspace/source-selection/use-smart-workspace-source'
 import type { MobileComposerSource } from '../new-workspace/source-selection/use-mobile-composer-source'
-import { colors, pressedStyle } from '../theme/mobile-theme'
+import { colors, pressedStyle } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { BottomDrawer } from './bottom-drawer/BottomDrawer'
+import { Sheet } from '@noop-ui/mobile/sheet/Sheet'
 import { smartWorkspaceSourceDrawerStyles as styles } from './smart-workspace-source-drawer-styles'
-import { TextField } from './composer-input/TextField'
+import { TextField } from '@noop-ui/mobile/text-field/TextField'
 import { SmartSourceModeIcon } from './SmartSourceModeIcon'
 import { SmartWorkspaceSourceRow } from './SmartWorkspaceSourceRow'
 import { SheetHeader } from './nav-bar/SheetHeader'
-import { runAfterInteractions } from '../platform/after-interactions'
+import { runAfterInteractions } from '@noop-ui/mobile/platform/after-interactions'
 
-// Delay focus like MobileSearchField: native autoFocus may not raise keyboard during drawer animation.
+// Delay focus like SearchField: native autoFocus may not raise keyboard during drawer animation.
 const SOURCE_INPUT_FOCUS_DELAY_MS = 120
 
 type Props = {
@@ -200,7 +200,7 @@ export function SmartWorkspaceSourceDrawer({
   )
 
   return (
-    <BottomDrawer
+    <Sheet
       visible={visible}
       onClose={onClose}
       dragContentToDismiss={false}
@@ -381,7 +381,7 @@ export function SmartWorkspaceSourceDrawer({
           />
         </View>
       </View>
-    </BottomDrawer>
+    </Sheet>
   )
 }
 

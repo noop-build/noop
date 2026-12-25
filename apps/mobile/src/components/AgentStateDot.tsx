@@ -2,11 +2,11 @@ import { Activity } from 'lucide-react-native'
 import { Animated, View, type ViewStyle } from 'react-native'
 import type { AgentDotState } from '../worktree/agent-row-display'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { colors, radii } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors, radii } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
-import { useReducedMotionEnabled } from '../platform/use-reduced-motion'
-import { useWorkingRingRotation } from './use-working-motion'
+import { useReducedMotionEnabled } from '@noop-ui/mobile/platform/use-reduced-motion'
+import { useWorkingRingRotation } from '@noop-ui/mobile/motion/use-working-motion'
 
 // Match desktop per-agent vocabulary: working yellow spinner, done emerald, attention red, interrupted muted, unconfirmed amber, idle neutral.
 // Separate from AgentSpinner’s five-state worktree rollup.
@@ -29,7 +29,7 @@ export const AGENT_STATE_DOT_SIZE = 10
 
 /** Spins only while mounted, so idle rows hold no loop; Reduce Motion closes the gap, as desktop does. */
 export function WorkingRing({ color, style }: { color: string; style: ViewStyle }) {
-  // Unknown counts as reduced, the same as LoadingSpinner.
+  // Unknown counts as reduced, the same as Spinner.
   const still = useReducedMotionEnabled() !== false
   const ring = useWorkingRingRotation(!still)
   return (

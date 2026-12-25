@@ -1,10 +1,10 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Alert, View, Text, Pressable } from 'react-native'
 import { ChevronLeft } from 'lucide-react-native'
-import { colors, radii, spacing } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { colors, radii, spacing } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
-import { BottomDrawer } from '../../components/bottom-drawer/BottomDrawer'
+import { Sheet } from '@noop-ui/mobile/sheet/Sheet'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { TerminalQuickCommand } from '../../../vendor/orca/shared/terminal/quick-commands/terminal-quick-command-types'
 import { getQuickCommandPreview } from '../quick-commands'
@@ -177,7 +177,7 @@ export function QuickCommandsSheet({
         : t('session.quickCommandsSheet.title', 'Quick Commands')
 
   return (
-    <BottomDrawer visible={visible} onClose={onClose}>
+    <Sheet visible={visible} onClose={onClose}>
       <View style={styles.header}>
         {view === 'list' ? (
           <View style={styles.backSpacer} />
@@ -262,7 +262,7 @@ export function QuickCommandsSheet({
           }}
         />
       ) : null}
-    </BottomDrawer>
+    </Sheet>
   )
 }
 

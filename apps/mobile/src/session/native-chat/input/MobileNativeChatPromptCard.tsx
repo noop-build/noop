@@ -9,10 +9,10 @@ import {
   View,
   type LayoutChangeEvent
 } from 'react-native'
-import { SHEET_CURVE, SHEET_HEIGHT_DURATION_MS } from '../../../components/sheet-motion-values'
-import { useReducedMotionEnabled } from '../../../platform/use-reduced-motion'
-import { colors, pressedStyle, radii, spacing, typography } from '../../../theme/mobile-theme'
-import { themedStyleSheet } from '../../../theme/themed-styles'
+import { SHEET_CURVE, SHEET_HEIGHT_DURATION_MS } from '@noop-ui/mobile/motion/sheet-motion-values'
+import { useReducedMotionEnabled } from '@noop-ui/mobile/platform/use-reduced-motion'
+import { colors, pressedStyle, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import type {

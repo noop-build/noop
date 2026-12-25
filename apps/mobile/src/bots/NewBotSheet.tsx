@@ -1,11 +1,11 @@
 import { Check } from 'lucide-react-native'
 import { useState } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
-import { BottomDrawer } from '../components/bottom-drawer/BottomDrawer'
-import { TextField } from '../components/composer-input/TextField'
+import { Sheet } from '@noop-ui/mobile/sheet/Sheet'
+import { TextField } from '@noop-ui/mobile/text-field/TextField'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { colors, radii, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { BotAvatar } from './BotAvatar'
 import type { MobileBotHarness } from './bots-list-query'
@@ -29,9 +29,9 @@ export function NewBotSheet(props: {
     }
   }
   return (
-    <BottomDrawer visible={props.visible} onClose={props.onClose}>
+    <Sheet visible={props.visible} onClose={props.onClose}>
       <NewBotForm key={opening} harnesses={props.harnesses} onCreate={props.onCreate} />
-    </BottomDrawer>
+    </Sheet>
   )
 }
 
@@ -118,7 +118,7 @@ function NewBotForm(props: {
                 <Text style={styles.harnessLabel} numberOfLines={1}>
                   {choice.label}
                 </Text>
-                {selected ? <Check size={18} color={colors.accentBlue} strokeWidth={2.4} /> : null}
+                {selected ? <Check size={18} color={colors.accentText} strokeWidth={2.4} /> : null}
               </Pressable>
             )
           })}

@@ -1,14 +1,14 @@
 import { useCallback, useRef, useState } from 'react'
 import { Text } from 'react-native'
 import type { VoiceSettingsOperations } from './voice-settings-operations'
-import { MobileStateView } from '../components/MobileStateView'
+import { StateView } from '@noop-ui/mobile/StateView'
 import { voiceSettingsStyles as styles } from './voice-settings-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import type { Translate } from '../i18n/mobile-i18n'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { BottomDrawer } from '../components/bottom-drawer/BottomDrawer'
-import { ListRow } from '../components/list/ListGroup'
-import { MobileSegmentedControl } from '../components/MobileSegmentedControl'
+import { Sheet } from '@noop-ui/mobile/sheet/Sheet'
+import { ListRow } from '@noop-ui/mobile/list/ListGroup'
+import { SegmentedControl } from '@noop-ui/mobile/SegmentedControl'
 import { VoiceModelList } from '../components/VoiceModelList'
 import { useDictationSetupPoller } from '../dictation/use-dictation-setup-poller'
 import {
@@ -16,7 +16,7 @@ import {
   type MobileSpeechModel,
   type MobileSpeechSetup
 } from '../dictation/mobile-dictation-setup'
-import { MobileSwitch } from '../components/MobileSwitch'
+import { Switch } from '@noop-ui/mobile/Switch'
 import {
   dictationShortcutMode,
   dictationShortcutModeSettings
@@ -269,7 +269,7 @@ export default function VoiceSettingsScreen({
       onBack={onBack}
       fillContent={showLoading}
       overlays={
-        <BottomDrawer visible={modelDrawerOpen} onClose={() => setModelDrawerOpen(false)}>
+        <Sheet visible={modelDrawerOpen} onClose={() => setModelDrawerOpen(false)}>
           <Text style={styles.drawerTitle}>
             {t('settings.voiceSettingsScreen.speechModel', 'Speech Model')}
           </Text>
@@ -283,12 +283,12 @@ export default function VoiceSettingsScreen({
               onDelete={(m) => void handleDelete(m)}
             />
           ) : null}
-        </BottomDrawer>
+        </Sheet>
       }
     >
       <VoiceTranscribeOnSection />
       {showLoading ? (
-        <MobileStateView
+        <StateView
           loading
           title={t('settings.voiceSettingsScreen.loading', 'Loading voice settings…')}
         />
@@ -330,7 +330,7 @@ export default function VoiceSettingsScreen({
                 'Dictate text into any focused pane on your desktop.'
               )}
               accessory={
-                <MobileSwitch
+                <Switch
                   testID="voice-enabled"
                   accessibilityLabel={t(
                     'settings.voiceSettingsScreen.enableDictation',
@@ -346,7 +346,7 @@ export default function VoiceSettingsScreen({
               title={t('settings.voiceSettingsScreen.dictationMode', 'Dictation Mode')}
               disabled={!enabled}
               accessory={
-                <MobileSegmentedControl
+                <SegmentedControl
                   segments={dictationModes(t, offersAuto)}
                   selected={offersAuto ? dictationShortcutMode(setup) : setup.dictationMode}
                   onSelect={(mode) => void configure(dictationShortcutModeSettings(mode))}

@@ -1,10 +1,10 @@
 import { Text, View } from 'react-native'
-import { colors, radii } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { colors, radii } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 
 const AVATAR_TONES = [
-  'accentBlue',
+  'statusBlue',
   'statusPurple',
   'statusAmber',
   'statusGreen',

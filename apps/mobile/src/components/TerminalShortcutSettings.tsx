@@ -6,12 +6,12 @@ import type Animated from 'react-native-reanimated'
 import type { AnimatedRef, SharedValue } from 'react-native-reanimated'
 import { useDirectionPadAvailable } from '../layout/use-shell-side-rail'
 import { CustomKeyModal } from './CustomKeyModal'
-import { ListRow } from './list/ListGroup'
+import { ListRow } from '@noop-ui/mobile/list/ListGroup'
 import { SettingsEmptyRow, SettingsSection } from '../settings/settings-screen-frame'
 import { loadCustomKeys, saveCustomKeys, type CustomKey } from '../terminal/terminal-custom-keys'
 import { DragReorderList } from './DragReorderList'
 import { useSerializedStoredState } from '../storage/use-serialized-stored-state'
-import { colors } from '../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { styles } from './terminal-shortcut-settings-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
@@ -26,7 +26,7 @@ import {
   saveTerminalAccessoryLayout,
   setTerminalAccessoryBuiltInVisible
 } from '../terminal/terminal-accessory-layout'
-import { MobileSwitch } from './MobileSwitch'
+import { Switch } from '@noop-ui/mobile/Switch'
 import { SmartRailRow } from './SmartRailRow'
 
 // Absolutely positioned DragReorderList rows require one fixed height per section.
@@ -51,7 +51,7 @@ function ShortcutBarRow({
       <View style={styles.rowContent}>
         <Text style={styles.rowLabel}>{shortcutKey.accessibilityLabel ?? shortcutKey.label}</Text>
       </View>
-      <MobileSwitch
+      <Switch
         accessibilityLabel={t(
           'components.terminalShortcutSettings.showShortcut',
           'Show {{label}} shortcut',
@@ -210,7 +210,7 @@ export function TerminalShortcutSettings({
               'Pin the arrow pad in the side rail. Without it, the rail lists the arrow keys.'
             )}
             accessory={
-              <MobileSwitch
+              <Switch
                 accessibilityLabel={t(
                   'components.terminalShortcutSettings.showDirectionPad',
                   'Show D-pad'
@@ -293,7 +293,7 @@ export function TerminalShortcutSettings({
                     {key.bytes.replace(/\r/g, ' ↵')}
                   </Text>
                 </View>
-                <MobileSwitch
+                <Switch
                   accessibilityLabel={t(
                     'components.terminalShortcutSettings.showShortcut',
                     'Show {{label}} shortcut',

@@ -1,7 +1,7 @@
 import type { RootContent } from 'mdast'
 import type { ReactNode } from 'react'
 import { getMobileUiRevision } from '../i18n/mobile-i18n'
-import { getMobileColorScheme } from '../theme/mobile-theme'
+import { getTheme } from '@noop-ui/mobile/theme/theme'
 import type { MarkdownBlockContext, ParagraphText } from './mobile-markdown-blocks'
 
 type DrawnBlock = {
@@ -72,7 +72,7 @@ export function drawnBlock(
     return render()
   }
   const drawn = drawnBlocks.get(node)
-  const look = `${getMobileColorScheme()}:${getMobileUiRevision()}`
+  const look = `${getTheme().revision}:${getMobileUiRevision()}`
   if (
     drawn?.look === look &&
     drawn.text.selectable === text.selectable &&

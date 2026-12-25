@@ -1,6 +1,6 @@
-import { colors, radii, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
-import { LIST_ROW_PADDING } from './list/ListGroup'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
+import { LIST_ROW_PADDING } from '@noop-ui/mobile/list/ListGroup'
 
 export const newWorktreeFormStyles = themedStyleSheet(() => ({
   header: {

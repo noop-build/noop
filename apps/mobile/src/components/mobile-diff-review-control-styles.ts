@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native'
-import { colors, feedback, radii, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors, feedback, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 
 export const mobileDiffReviewControlStyles = themedStyleSheet(() => ({
   footer: {
@@ -20,7 +20,7 @@ export const mobileDiffReviewControlStyles = themedStyleSheet(() => ({
     alignItems: 'center',
     gap: spacing.sm
   },
-  // Sized like SheetPrimaryButton so the bar matches every other bottom action.
+  // Sized like the noop-ui Button so the bar matches every other bottom action.
   navButton: {
     width: 48,
     height: 48,

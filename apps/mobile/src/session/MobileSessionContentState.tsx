@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CircleAlert, SquareTerminal } from 'lucide-react-native'
-import { MobileOfflineState, MobileStateView } from '../components/MobileStateView'
+import { StateView } from '@noop-ui/mobile/StateView'
+import { MobileOfflineState, stateDetails } from '../components/standard-state-views'
 import { describeLoadError } from '../components/load-error-description'
 import { formatOfflineAsOfTime } from '../components/offline-as-of-time'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
@@ -54,7 +55,7 @@ export function MobileSessionContentState({
   }
   if (connState !== 'connected') {
     return (
-      <MobileStateView
+      <StateView
         loading
         title={
           hostName
@@ -66,7 +67,7 @@ export function MobileSessionContentState({
   }
   if (loading && stalled) {
     return (
-      <MobileStateView
+      <StateView
         icon={CircleAlert}
         title={t('session.contentState.tabsStalled', 'Tabs are taking longer than expected')}
         action={{
@@ -80,18 +81,18 @@ export function MobileSessionContentState({
     )
   }
   if (loading) {
-    return <MobileStateView loading title={t('session.presentation.loadingTabs', 'Loading tabs')} />
+    return <StateView loading title={t('session.presentation.loadingTabs', 'Loading tabs')} />
   }
   if (creating) {
-    return <MobileStateView loading title={t('session.activeContent.creatingTab', 'Creating...')} />
+    return <StateView loading title={t('session.activeContent.creatingTab', 'Creating...')} />
   }
   const createFailure = createError ? describeLoadError(createError, t) : null
   return (
-    <MobileStateView
+    <StateView
       icon={SquareTerminal}
       title={t('session.activeContent.noTabs', 'No tabs in this session')}
       message={createFailure?.message}
-      details={createFailure?.details}
+      details={stateDetails(createFailure?.details, t)}
       action={{ label: t('session.activeContent.createTab', 'Create Tab'), onPress: onCreateTab }}
     />
   )

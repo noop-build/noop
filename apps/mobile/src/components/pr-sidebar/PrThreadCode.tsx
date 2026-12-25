@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native'
 import type { DiffHunkLine } from '../../../vendor/orca/shared/github/pr-comment-diff-hunk'
-import { colors, radii, spacing, typography } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 
 // The lines a thread is about, as GitHub anchored them, tinted like the diff they came from.

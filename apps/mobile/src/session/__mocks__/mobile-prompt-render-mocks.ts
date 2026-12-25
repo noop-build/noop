@@ -67,7 +67,7 @@ vi.mock('../native-chat/transcript/MobileNativeChatRowOverlaysHost', () => ({
 vi.mock('../native-chat/visual/MobileNativeChatVisual', () => ({
   useMobileNativeChatVisualRenderer: () => null
 }))
-vi.mock('../../platform/use-reduced-motion', () => ({ useReducedMotionEnabled: () => null }))
+vi.mock('@noop-ui/mobile/platform/use-reduced-motion', () => ({ useReducedMotionEnabled: () => null }))
 vi.mock('../native-chat/transcript/MobileNativeChatLiveLine', () => ({
   MobileNativeChatLiveLine: 'LiveStatus'
 }))
@@ -78,7 +78,7 @@ vi.mock('../native-chat/input/MobileNativeChatSessionOptionPickers', () => ({
 vi.mock('../native-chat/composer/MobileNativeChatComposerMenu', () => ({
   MobileNativeChatComposerSuggestions: 'Suggestions'
 }))
-vi.mock('../../components/ActionSheetModal', () => ({ ActionSheetModal: 'ActionSheetModal' }))
+vi.mock('@noop-ui/mobile/ActionSheet', () => ({ ActionSheet: 'ActionSheet' }))
 vi.mock('../../components/DragReorderList', () => ({ DragReorderList: 'DragReorderList' }))
 vi.mock('react-native-reanimated', async () => {
   const { useRef } = await import('react')

@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
 import { Pressable, ScrollView, Text, View, type HostInstance } from 'react-native'
 import { Bot, ListFilter } from 'lucide-react-native'
-import { colors, pressedStyle, spacing, typography } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { colors, pressedStyle, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import {
@@ -22,9 +22,10 @@ import { useKeyboardOcclusion } from '../../platform/keyboard-occlusion'
 import { useBackClaim } from '../../navigation/use-back-claim'
 import { NavBarButton } from '../nav-bar/NavBarButton'
 import { PullDownMenu } from '../nav-bar/PullDownMenu'
-import { MobileSegmentedControl } from '../MobileSegmentedControl'
-import { SectionHeader } from '../list/ListGroup'
-import { MobileLoadErrorState, MobileStateView } from '../MobileStateView'
+import { SegmentedControl } from '@noop-ui/mobile/SegmentedControl'
+import { SectionHeader } from '@noop-ui/mobile/list/ListGroup'
+import { StateView } from '@noop-ui/mobile/StateView'
+import { MobileLoadErrorState } from '../standard-state-views'
 import { PrThreadRow, type PrAskToFix, type PrThreadActions } from './PrThreadRow'
 import { PrThreadScreen } from './PrThreadScreen'
 import { PRCommentComposer } from './PRCommentComposer'
@@ -207,7 +208,7 @@ export function PrCommentsScreen({ tab, onBack, bottomInset = 0, onOpenFile }: S
           {!data ? (
             <NotReady tab={tab} />
           ) : data.details === null ? (
-            <MobileStateView
+            <StateView
               loading
               title={t('components.prSidebar.loading', 'Loading pull request…')}
             />
@@ -225,7 +226,7 @@ export function PrCommentsScreen({ tab, onBack, bottomInset = 0, onOpenFile }: S
               keyboardShouldPersistTaps="handled"
               automaticallyAdjustKeyboardInsets
             >
-              <MobileSegmentedControl
+              <SegmentedControl
                 tabs
                 fill
                 style={styles.segments}

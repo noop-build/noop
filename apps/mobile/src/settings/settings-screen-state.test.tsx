@@ -13,7 +13,7 @@ vi.mock(
   async () => (await import('../test-support/settings-chrome-test-double')).settingsFrameDouble
 )
 vi.mock(
-  '../components/list/ListGroup',
+  '@noop-ui/mobile/list/ListGroup',
   async () => (await import('../test-support/settings-chrome-test-double')).listGroupDouble
 )
 vi.mock('react-native', () => ({
@@ -25,7 +25,7 @@ vi.mock('react-native', () => ({
   StyleSheet: { create: (value: unknown) => value, hairlineWidth: 1 },
   AppState: { addEventListener: () => ({ remove() {} }) }
 }))
-vi.mock('../components/MobileSwitch', () => ({ MobileSwitch: 'Switch' }))
+vi.mock('@noop-ui/mobile/Switch', () => ({ Switch: 'Switch' }))
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0 })
 }))
@@ -33,8 +33,8 @@ vi.mock('expo-router', () => ({
   useFocusEffect: (callback: () => void) => useEffect(callback, [callback])
 }))
 vi.mock('lucide-react-native', () => ({ ChevronLeft: 'Icon', ChevronRight: 'Icon' }))
-vi.mock('../components/bottom-drawer/BottomDrawer', () => ({
-  BottomDrawer: ({ children }: { children: ReactNode }) => children
+vi.mock('@noop-ui/mobile/sheet/Sheet', () => ({
+  Sheet: ({ children }: { children: ReactNode }) => children
 }))
 vi.mock('../components/VoiceModelList', () => ({ VoiceModelList: () => null }))
 vi.mock('./voice-transcribe-on-section', () => ({

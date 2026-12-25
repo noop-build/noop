@@ -2,8 +2,8 @@ import { Text, View } from 'react-native'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import type { SetupDecision as WorkspaceCreateSetupDecision } from '../../vendor/orca/shared/worktree/create-types'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
-import { MobileSwitch } from './MobileSwitch'
-import { ListGroup, ListRow } from './list/ListGroup'
+import { Switch } from '@noop-ui/mobile/Switch'
+import { ListGroup, ListRow } from '@noop-ui/mobile/list/ListGroup'
 import { newWorktreeFormStyles as styles } from './new-worktree-form-styles'
 import type { SetupRunPolicy } from './new-worktree-modal-types'
 
@@ -67,7 +67,7 @@ export function NewWorkspaceSetupScriptField({
             key="runSetup"
             title={runSetupLabel}
             accessory={
-              <MobileSwitch
+              <Switch
                 value={runSetup}
                 onValueChange={onRunSetupChange}
                 accessibilityLabel={runSetupLabel}

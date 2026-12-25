@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native'
-import { colors, radii, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
-import { COMPOSER_CONTROL_SIZE } from '../components/composer-input/composer-input-styles'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
+import { COMPOSER_CONTROL_SIZE } from '@noop-ui/mobile/text-field/composer-input-styles'
 
 export const listStyles = themedStyleSheet(() => ({
   listContent: {

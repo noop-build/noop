@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { View } from 'react-native'
-import { MobileSegmentedControl } from '../components/MobileSegmentedControl'
+import { SegmentedControl } from '@noop-ui/mobile/SegmentedControl'
 import { MobileSourceCopyButton } from '../components/MobileSourceCopyButton'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
@@ -41,7 +41,7 @@ export function MobileMarkdownPreviewModeBar({
   const t = useMobileTranslation()
   return (
     <View style={styles.modeBar}>
-      <MobileSegmentedControl
+      <SegmentedControl
         segments={[
           {
             value: 'preview',

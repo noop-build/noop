@@ -5,8 +5,8 @@ import {
   getNativeChatMessageTimeFormatter
 } from '../../../../vendor/orca/shared/native-chat/transcript/native-chat-message-time'
 import { useSharedNowSnapshot } from '../../../hooks/use-now'
-import { colors, typography } from '../../../theme/mobile-theme'
-import { themedStyleSheet } from '../../../theme/themed-styles'
+import { colors, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 import { scaledType } from './mobile-native-chat-message-styles'
 

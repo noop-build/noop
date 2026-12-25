@@ -9,7 +9,8 @@ import { MobileSessionHeader } from './MobileSessionHeader'
 import { MobileSessionSheets } from './MobileSessionSheets'
 import { MobileWorkerAutoCloseStrip } from './tabs/MobileWorkerAutoCloseStrip'
 import { AnchoredDetailCardLayer } from '../components/AnchoredDetailCard'
-import { StatusDot } from '../components/StatusDot'
+import { StatusDot } from '@noop-ui/mobile/StatusDot'
+import { connectionStatusTone } from '../transport/connection/connection-status-tone'
 import { useResponsiveLayout } from '../layout/responsive-layout'
 import { WorkspaceServerContext } from '../worktree/workspace-server-context'
 import { useSessionTitleCard } from './tabs/use-session-title-card'
@@ -69,7 +70,7 @@ export function MobileSessionSurface({ controller }: { controller: MobileSession
         footer={
           hostName ? (
             <>
-              <StatusDot state={controller.connState} />
+              <StatusDot tone={connectionStatusTone(controller.connState)} />
               <Text style={styles.sessionMetaText}>{hostName}</Text>
             </>
           ) : null

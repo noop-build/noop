@@ -1,13 +1,13 @@
 import { Platform, StyleSheet, Text, View } from 'react-native'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
-import { colors } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { colors } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
-import { TextField } from '../../components/composer-input/TextField'
+import { TextField } from '@noop-ui/mobile/text-field/TextField'
 import {
   COMPOSER_TEXT_SIZE,
   composerInputStyles
-} from '../../components/composer-input/composer-input-styles'
+} from '@noop-ui/mobile/text-field/composer-input-styles'
 import { compactMobileBrowserFileAddress } from './browser-url'
 import { MobileBrowserLoadProgress } from './MobileBrowserLoadProgress'
 

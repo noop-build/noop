@@ -1,44 +1,10 @@
 import * as React from "react"
 import { createFrameThrottle } from "../../frame-throttle"
+import { hexToHsv, hsvToHex, type Hsv } from "../../lib/color/color"
 import { cn } from "../../lib/utils"
-
-type Hsv = { h: number; s: number; v: number }
-
-const HEX_PATTERN = /^[0-9a-f]{6}$/i
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value))
-}
-
-/** `#rrggbb` (any case, `#` optional) to HSV with h in [0, 360], s and v in [0, 100]; null if invalid. */
-function hexToHsv(hex: string): Hsv | null {
-  const raw = hex.trim().replace(/^#/, "")
-  if (!HEX_PATTERN.test(raw)) return null
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(raw.slice(i, i + 2), 16) / 255) as [number, number, number]
-  const max = Math.max(r, g, b)
-  const d = max - Math.min(r, g, b)
-  let h = 0
-  if (d) {
-    if (max === r) h = ((g - b) / d) % 6
-    else if (max === g) h = (b - r) / d + 2
-    else h = (r - g) / d + 4
-    h = (h * 60 + 360) % 360
-  }
-  return { h, s: max ? (d / max) * 100 : 0, v: max * 100 }
-}
-
-/** HSV to lowercase `#rrggbb`. */
-function hsvToHex({ h, s, v }: Hsv) {
-  const sv = s / 100
-  const vv = v / 100
-  const f = (n: number) => {
-    const k = (n + h / 60) % 6
-    const c = vv - vv * sv * Math.max(0, Math.min(k, 4 - k, 1))
-    return Math.round(c * 255)
-      .toString(16)
-      .padStart(2, "0")
-  }
-  return `#${f(5)}${f(3)}${f(1)}`
 }
 
 /** Arrow key deltas for a slider: 1, or 10 with Shift; null for other keys. */

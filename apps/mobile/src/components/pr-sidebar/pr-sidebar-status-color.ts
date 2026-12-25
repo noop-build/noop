@@ -1,4 +1,4 @@
-import { colors } from '../../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import type { MobileStatusToken } from './pr-checks-presentation'
 
 // Centralize token→theme color mapping while keeping presentation logic style-free.

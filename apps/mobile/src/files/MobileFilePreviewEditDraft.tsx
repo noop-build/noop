@@ -5,9 +5,9 @@ import {
   type DocumentEditDraftOffer
 } from '../drafts/use-document-edit-draft'
 import { useClipboardWriter } from '../platform/clipboard'
-import { triggerError, triggerSuccess } from '../platform/haptics'
+import { triggerError, triggerSuccess } from '@noop-ui/mobile/platform/haptics'
 import { useKeyboardOcclusion } from '../platform/keyboard-occlusion'
-import { spacing } from '../theme/mobile-theme'
+import { spacing } from '@noop-ui/mobile/theme/theme'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { MobileFilePreviewSource } from './mobile-file-preview-request'
 import { resolveMarkdownFloatingActionsBottom } from './session-documents/markdown-floating-actions-layout'

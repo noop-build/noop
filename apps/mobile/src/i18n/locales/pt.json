@@ -3274,6 +3274,16 @@
       "updateToVersion": "Atualizar para o Noop {{version}}"
     },
     "appearance": {
+      "accent": {
+        "area": "Saturação e brilho",
+        "blue": "Azul",
+        "coral": "Coral",
+        "custom": "Personalizado",
+        "customDescription": "O Noop pode ajustar o tom para manter o texto legível no claro e no escuro.",
+        "heading": "COR DE DESTAQUE",
+        "hex": "Cor hexadecimal",
+        "hue": "Matiz"
+      },
       "language": {
         "description": "A opção Sistema segue o idioma deste dispositivo. As solicitações de permissão sempre usam o idioma do dispositivo.",
         "heading": "IDIOMA",

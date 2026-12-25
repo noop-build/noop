@@ -1,5 +1,5 @@
 import Svg, { Path } from 'react-native-svg'
-import { colors } from '../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 
 // Use desktop status-bar SVG paths to keep Claude/Codex branding identical.

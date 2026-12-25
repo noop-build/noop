@@ -1,6 +1,6 @@
 import { Play } from 'lucide-react-native'
-import { spacing } from '../../../theme/mobile-theme'
-import { themedStyleSheet } from '../../../theme/themed-styles'
+import { spacing } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { MobileNativeChatNoticePill } from './MobileNativeChatNoticePill'
 

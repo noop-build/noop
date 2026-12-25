@@ -8,6 +8,16 @@
         "heading": "THEME",
         "description": "System follows this device’s light or dark setting."
       },
+      "accent": {
+        "heading": "ACCENT",
+        "blue": "Blue",
+        "coral": "Coral",
+        "custom": "Custom",
+        "customDescription": "Noop may adjust the shade so text stays readable in light and dark.",
+        "area": "Saturation and brightness",
+        "hue": "Hue",
+        "hex": "Hex color"
+      },
       "title": "Appearance",
       "language": {
         "systemWithCurrent": "System ({{language}})",

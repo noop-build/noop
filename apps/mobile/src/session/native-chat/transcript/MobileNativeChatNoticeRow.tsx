@@ -3,7 +3,7 @@ import {
   claudeModelFallbackLabels
 } from '../../../../vendor/orca/shared/native-chat/claude-model-fallback'
 import { useContext, useId, useState } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import { AlertCircle, AlertTriangle, Info } from 'lucide-react-native'
 import { MobileNativeChatInterruptedContinueButton } from './MobileNativeChatInterruptedContinueButton'
 import {
@@ -30,8 +30,8 @@ import {
 } from './mobile-native-chat-notice-context'
 import { MobileNativeChatMarkdown } from './MobileNativeChatMarkdown'
 import { INLINE_TEXT_SELECTION } from '../../../components/inline-text-selection'
-import { colors, radii, spacing, typography } from '../../../theme/mobile-theme'
-import { themedStyleSheet } from '../../../theme/themed-styles'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 import { nativeChatHostStatusCopy, nativeChatNoticeCopy } from './native-chat-notice-copy'
 import { nativeChatOrcaStopSay } from './native-chat-orca-stop-copy'
@@ -45,7 +45,7 @@ import { MobileNativeChatOwnedScrollView } from './MobileNativeChatOwnedScrollVi
 import { toolStyles } from './mobile-native-chat-tool-styles'
 import { MobileNativeChatUsageLimitStatus } from './MobileNativeChatUsageLimitStatus'
 import { MobileNativeChatNoticeDisclosure } from './MobileNativeChatNoticeDisclosure'
-import { sheetPrimaryButtonStyles } from '../../../components/SheetPrimaryButton'
+import { Button } from '@noop-ui/mobile/Button'
 
 function toneColor(tone: NativeChatNoticeTone): string {
   return { warning: colors.statusAmber, error: colors.statusRed, notice: colors.textMuted }[tone]
@@ -294,23 +294,16 @@ export function MobileNativeChatNoticeRow({
           {continueOffered ? (
             <MobileNativeChatInterruptedContinueButton onPress={continuation.continueNow} />
           ) : signInCommand && runInTerminal ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityHint={t(
-                'chat.notice.signInHint',
-                'Opens a terminal on the computer running this chat'
-              )}
-              onPress={() => runInTerminal(signInCommand)}
-              style={({ pressed }) => [
-                sheetPrimaryButtonStyles.button,
-                styles.action,
-                pressed && sheetPrimaryButtonStyles.pressed
-              ]}
-            >
-              <Text style={sheetPrimaryButtonStyles.label}>
-                {t('chat.notice.signIn', 'Sign in')}
-              </Text>
-            </Pressable>
+            <View style={styles.action}>
+              <Button
+                label={t('chat.notice.signIn', 'Sign in')}
+                accessibilityHint={t(
+                  'chat.notice.signInHint',
+                  'Opens a terminal on the computer running this chat'
+                )}
+                onPress={() => runInTerminal(signInCommand)}
+              />
+            </View>
           ) : null}
           <MobileNativeChatUsageLimitStatus notice={notice} fontScale={fontScale} />
           {detail || payload ? (

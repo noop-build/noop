@@ -1,5 +1,5 @@
 import { Eraser, Monitor, Smartphone } from 'lucide-react-native'
-import type { ActionSheetAction } from '../../components/ActionSheetModal'
+import type { ActionSheetAction } from '@noop-ui/mobile/ActionSheet'
 import { translate } from '../../i18n/mobile-i18n'
 import type { MobileNativeChatTab } from '../../session/native-chat/mobile-native-chat-eligibility'
 import { getMobileNativeChatToggleActions } from '../../session/native-chat/mobile-native-chat-toggle-action'

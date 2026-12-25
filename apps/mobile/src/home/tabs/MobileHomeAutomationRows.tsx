@@ -14,11 +14,11 @@ import {
 } from '../../automations/automation-run-presentation'
 import { formatAutomationSchedule } from '../../automations/automation-schedule-label'
 import { AgentSpinner } from '../../components/AgentSpinner'
-import { MobileSwitch } from '../../components/MobileSwitch'
+import { Switch } from '@noop-ui/mobile/Switch'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { mobileTuiAgentLabel } from '../../agents/mobile-tui-agents'
-import { colors } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { colors } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import { formatTimeAgo } from '../../worktree/agent-row-display'
 import { homeListStyles as list } from '../home-list-styles'
@@ -76,7 +76,7 @@ export function MobileHomeAutomationRow(props: {
         ) : null}
       </Pressable>
       <View style={list.trailing}>
-        <MobileSwitch
+        <Switch
           value={props.enabled}
           onValueChange={props.onToggle}
           disabled={props.disabled}

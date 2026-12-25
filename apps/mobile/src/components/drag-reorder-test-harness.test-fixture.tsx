@@ -233,15 +233,15 @@ vi.mock(
   async () => (await import('../test-support/settings-chrome-test-double')).settingsFrameDouble
 )
 vi.mock(
-  './list/ListGroup',
+  '@noop-ui/mobile/list/ListGroup',
   async () => (await import('../test-support/settings-chrome-test-double')).listGroupDouble
 )
-vi.mock('./MobileSwitch', () => ({ MobileSwitch: 'Switch' }))
+vi.mock('@noop-ui/mobile/Switch', () => ({ Switch: 'Switch' }))
 vi.mock('../layout/use-shell-side-rail', () => ({ useDirectionPadAvailable: () => false }))
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: { getItem: async () => null, setItem: async () => {} }
 }))
-vi.mock('../platform/haptics', () => ({ triggerMediumImpact: vi.fn(), triggerSelection: vi.fn() }))
+vi.mock('@noop-ui/mobile/platform/haptics', () => ({ triggerMediumImpact: vi.fn(), triggerSelection: vi.fn() }))
 
 import { DragReorderList } from './DragReorderList'
 

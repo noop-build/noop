@@ -2,19 +2,19 @@ import { useRef } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { FileText, Globe, SquareTerminal } from 'lucide-react-native'
 import type { TuiAgent } from '../../../vendor/orca/shared/agent-launch/catalog/tui-agent'
-import { ActionSheetContent, type ActionSheetAction } from '../../components/ActionSheetModal'
-import { BottomDrawer } from '../../components/bottom-drawer/BottomDrawer'
+import { ActionSheetContent, type ActionSheetAction } from '@noop-ui/mobile/ActionSheet'
+import { Sheet } from '@noop-ui/mobile/sheet/Sheet'
 import {
   LIST_LEADING_INSET,
   ListGroup,
   ListRow,
   SectionHeader
-} from '../../components/list/ListGroup'
+} from '@noop-ui/mobile/list/ListGroup'
 import { MobileAgentIcon } from '../../components/MobileAgentIcon'
 import { SheetHeader } from '../../components/nav-bar/SheetHeader'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
-import { colors, radii, spacing } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { colors, radii, spacing } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import type { MobileNewTabAgentOption } from '../agent-launch/mobile-new-tab-agent-options'
 
@@ -74,7 +74,7 @@ export function MobileNewTabSheet({
   }
   const iconColor = colors.textSecondary
   return (
-    <BottomDrawer
+    <Sheet
       visible={visible}
       onClose={onClose}
       onAfterClose={() => {
@@ -148,7 +148,7 @@ export function MobileNewTabSheet({
           />
         ) : null}
       </ListGroup>
-    </BottomDrawer>
+    </Sheet>
   )
 }
 

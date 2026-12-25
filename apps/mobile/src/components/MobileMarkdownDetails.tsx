@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { Pressable, Text, View, type StyleProp, type TextStyle } from 'react-native'
 import { ChevronRight } from 'lucide-react-native'
-import { DisclosureChevron } from './DisclosureChevron'
+import { Disclosure } from '@noop-ui/mobile/Disclosure'
 import { styles } from './mobile-markdown-styles'
-import { colors, pressedStyle } from '../theme/mobile-theme'
+import { colors, pressedStyle } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 
 /** A `<details>` section: closed unless authored `open`, like desktop and GitHub. */
@@ -28,9 +28,9 @@ export function MobileMarkdownDetails({
         accessibilityRole="button"
         accessibilityState={{ expanded }}
       >
-        <DisclosureChevron expanded={expanded} collapsedDeg={0} expandedDeg={90}>
+        <Disclosure expanded={expanded} collapsedDeg={0} expandedDeg={90}>
           <ChevronRight size={14} color={colors.textSecondary} strokeWidth={2.2} />
-        </DisclosureChevron>
+        </Disclosure>
         <Text style={[summaryStyle, styles.detailsSummaryText]}>{summary}</Text>
       </Pressable>
       {expanded ? <View style={styles.detailsBody}>{children}</View> : null}

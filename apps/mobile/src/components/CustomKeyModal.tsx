@@ -1,10 +1,10 @@
 import { useCallback, useMemo, useState } from 'react'
 import { View, Text, Pressable } from 'react-native'
 import { ChevronLeft } from 'lucide-react-native'
-import { colors, pressedStyle } from '../theme/mobile-theme'
+import { colors, pressedStyle } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
-import { BottomDrawer } from './bottom-drawer/BottomDrawer'
-import { TextField } from './composer-input/TextField'
+import { Sheet } from '@noop-ui/mobile/sheet/Sheet'
+import { TextField } from '@noop-ui/mobile/text-field/TextField'
 import {
   buildTerminalShortcutKey,
   normalizeShortcutKeyInput,
@@ -16,8 +16,8 @@ import { customKeyModalStyles as styles } from './CustomKeyModal.styles'
 import { updateStoredCustomKeys, type CustomKey } from '../terminal/terminal-custom-keys'
 import type { Translate } from '../i18n/mobile-i18n'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { MobileSwitch } from './MobileSwitch'
-import { ListGroup, ListRow } from './list/ListGroup'
+import { Switch } from '@noop-ui/mobile/Switch'
+import { ListGroup, ListRow } from '@noop-ui/mobile/list/ListGroup'
 import { FieldTextInput } from './composer-input/FieldTextInput'
 import { SmartRailRow } from './SmartRailRow'
 
@@ -181,7 +181,7 @@ export function CustomKeyModal(props: Props) {
   }, [step])
 
   return (
-    <BottomDrawer visible={visible} onClose={onClose}>
+    <Sheet visible={visible} onClose={onClose}>
       <View style={styles.header}>
         {showBack ? (
           <Pressable
@@ -399,7 +399,7 @@ export function CustomKeyModal(props: Props) {
               <Text style={styles.switchLabel}>
                 {t('components.customKeyModal.pressEnter', 'Press Enter')}
               </Text>
-              <MobileSwitch
+              <Switch
                 accessibilityLabel={t('components.customKeyModal.pressEnter', 'Press Enter')}
                 value={macroEnter}
                 onValueChange={setMacroEnter}
@@ -423,6 +423,6 @@ export function CustomKeyModal(props: Props) {
           </View>
         </View>
       )}
-    </BottomDrawer>
+    </Sheet>
   )
 }

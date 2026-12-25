@@ -6,7 +6,7 @@ import {
 } from './mobile-native-chat-composer-field-skill'
 import { MobileNativeChatComposerFieldCopy } from './MobileNativeChatComposerFieldCopy'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
-import { composerInputStyles } from '../../../components/composer-input/composer-input-styles'
+import { composerInputStyles } from '@noop-ui/mobile/text-field/composer-input-styles'
 
 export function MobileNativeChatComposerField({
   value,

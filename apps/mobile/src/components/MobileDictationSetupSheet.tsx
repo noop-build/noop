@@ -1,16 +1,16 @@
 import { useCallback, useState } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import { Check, Download } from 'lucide-react-native'
-import { BottomDrawer } from './bottom-drawer/BottomDrawer'
-import { MobileSwitch } from './MobileSwitch'
-import { colors, radii, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { Sheet } from '@noop-ui/mobile/sheet/Sheet'
+import { Switch } from '@noop-ui/mobile/Switch'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import type { Translate } from '../i18n/mobile-i18n'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { getUiIntlLocale } from '../i18n/ui-intl-locale'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
-import { triggerError, triggerSuccess } from '../platform/haptics'
+import { triggerError, triggerSuccess } from '@noop-ui/mobile/platform/haptics'
 import { useDictationSetupPoller } from '../dictation/use-dictation-setup-poller'
 import {
   cloudModelNeedsKey,
@@ -169,8 +169,8 @@ export function MobileDictationSetupSheet({ visible, client, onClose, onReady }:
   )
 
   return (
-    <BottomDrawer visible={visible} onClose={onClose}>
-      {/* BottomDrawer already scrolls above keyboard; nested capped ScrollView clipped lower controls. */}
+    <Sheet visible={visible} onClose={onClose}>
+      {/* Sheet already scrolls above keyboard; nested capped ScrollView clipped lower controls. */}
       <View>
         <Text style={styles.heading}>
           {t('components.dictationSetupSheet.title', 'Set up voice dictation')}
@@ -192,7 +192,7 @@ export function MobileDictationSetupSheet({ visible, client, onClose, onReady }:
               <Text style={styles.enableLabel}>
                 {t('components.dictationSetupSheet.enabled', 'Dictation enabled')}
               </Text>
-              <MobileSwitch
+              <Switch
                 accessibilityLabel={t(
                   'components.dictationSetupSheet.enabled',
                   'Dictation enabled'
@@ -284,7 +284,7 @@ export function MobileDictationSetupSheet({ visible, client, onClose, onReady }:
         )}
         {error ? <Text style={styles.error}>{setupErrorMessage(error, t)}</Text> : null}
       </View>
-    </BottomDrawer>
+    </Sheet>
   )
 }
 

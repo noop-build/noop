@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import { Search, X } from 'lucide-react-native'
-import { colors, pressedStyle } from '../../theme/mobile-theme'
+import { colors, pressedStyle } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import type { Translate } from '../../i18n/mobile-i18n'
@@ -14,8 +14,8 @@ import {
 } from '../../transport/connection/connection-health'
 import { useReviewerPeople } from './use-reviewer-people'
 import { SheetHeader } from '../nav-bar/SheetHeader'
-import { ListGroup, ListRow } from '../list/ListGroup'
-import { TextField } from '../composer-input/TextField'
+import { ListGroup, ListRow } from '@noop-ui/mobile/list/ListGroup'
+import { TextField } from '@noop-ui/mobile/text-field/TextField'
 import {
   livePrDetails,
   readyPrData,

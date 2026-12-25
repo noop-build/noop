@@ -4,7 +4,7 @@ import type { WorkspaceSshGate } from '../new-workspace/creation/workspace-ssh-g
 import { workspaceSshStatusLabel } from '../new-workspace/creation/workspace-ssh-gate'
 import { newWorktreeFormStyles as styles } from './new-worktree-form-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
-import { pressedStyle } from '../theme/mobile-theme'
+import { pressedStyle } from '@noop-ui/mobile/theme/theme'
 
 export function NewWorkspaceSshConnectionField({
   repoName,

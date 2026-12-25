@@ -19,14 +19,15 @@ import {
   RotateCw,
   type LucideIcon
 } from 'lucide-react-native'
-import { MobileLoadErrorState, MobileStateView } from './MobileStateView'
+import { StateView } from '@noop-ui/mobile/StateView'
+import { MobileLoadErrorState } from './standard-state-views'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
-import { colors } from '../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import type { PrSidebarData } from '../source-control/review/mobile-pr-sidebar-state'
 import { isPrSidebarDetailsPlaceholder } from '../source-control/review/mobile-pr-sidebar-state'
 import { prSidebarRenderBranch } from './mobile-pr-sidebar-presentation'
-import { ListGroup, ListRow, LIST_LEADING_INSET } from './list/ListGroup'
+import { ListGroup, ListRow, LIST_LEADING_INSET } from '@noop-ui/mobile/list/ListGroup'
 import { useNow } from '../hooks/use-now'
 import { commentRelativeTime } from './pr-sidebar/pr-comment-relative-time'
 import { prStateBadge } from './pr-sidebar/pr-checks-presentation'
@@ -81,7 +82,7 @@ export function MobilePrTabBody({
 
   if (branch === 'loading') {
     return (
-      <MobileStateView loading title={t('components.prSidebar.loading', 'Loading pull request…')} />
+      <StateView loading title={t('components.prSidebar.loading', 'Loading pull request…')} />
     )
   }
   if (branch === 'error') {

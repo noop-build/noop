@@ -7,7 +7,7 @@ import {
   type ViewStyle,
   type TextInputInstance
 } from 'react-native'
-import { colors } from '../../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import { useTextInputContentHeight } from '../../platform/text-input-content-height'
 import { ComposerSendButton } from './ComposerSendButton'
@@ -16,8 +16,8 @@ import {
   FORM_MESSAGE_MIN_HEIGHT,
   MESSAGE_MAX_HEIGHT,
   MESSAGE_MIN_HEIGHT
-} from './composer-input-styles'
-import { useInputFocus } from './use-input-focus'
+} from '@noop-ui/mobile/text-field/composer-input-styles'
+import { useInputFocus } from '@noop-ui/mobile/text-field/use-input-focus'
 
 type MessageBoxProps = Omit<
   TextInputProps,
@@ -88,7 +88,7 @@ export function MessageBox({
           multiline={multiline}
           textAlignVertical="top"
           placeholderTextColor={colors.textMuted}
-          selectionColor={colors.accentBlue}
+          selectionColor={colors.accent}
           style={[
             styles.messageText,
             !hasActions && styles.formText,

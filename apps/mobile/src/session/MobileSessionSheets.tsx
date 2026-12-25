@@ -5,11 +5,11 @@ import { useClipboardWriter } from '../platform/clipboard'
 import { Copy, FileText, RefreshCw } from 'lucide-react-native'
 import { MobileSessionTerminalLayoutSheet } from '../terminal/session/MobileSessionTerminalLayoutSheet'
 import { QuickCommandsSheet } from '../terminal/quick-commands/QuickCommandsSheet'
-import { triggerSuccess, triggerError } from '../platform/haptics'
-import { ActionSheetModal } from '../components/ActionSheetModal'
-import { TextInputModal } from '../components/TextInputModal'
+import { triggerSuccess, triggerError } from '@noop-ui/mobile/platform/haptics'
+import { ActionSheet } from '@noop-ui/mobile/ActionSheet'
+import { TextPrompt } from '@noop-ui/mobile/TextPrompt'
 import { MobileTerminalRenameModal } from '../terminal/session/MobileTerminalRenameModal'
-import { ConfirmModal } from '../components/ConfirmModal'
+import { ConfirmDialog } from '@noop-ui/mobile/ConfirmDialog'
 import { CustomKeyModal } from '../components/CustomKeyModal'
 import { MobileDictationSetupSheet } from '../components/MobileDictationSetupSheet'
 import { useWorkspaceOnPairedHost } from '../navigation/workspace-execution-host'
@@ -145,7 +145,7 @@ export function MobileSessionSheets({ controller }: { controller: MobileSessionC
         }}
         onCreateMarkdownNote={() => void handleCreateMarkdownNote()}
       />
-      <ActionSheetModal
+      <ActionSheet
         visible={pendingDiffNotesDelivery !== null}
         title={t('session.sheets.sendReviewNotes', 'Send Review Notes')}
         message={t('session.sheets.notesHint', 'Choose an agent session for the current notes.')}
@@ -176,7 +176,7 @@ export function MobileSessionSheets({ controller }: { controller: MobileSessionC
         ]}
         onClose={() => setPendingDiffNotesDelivery(null)}
       />
-      <ActionSheetModal
+      <ActionSheet
         visible={actionTarget != null}
         title={actionTarget?.title || t('session.sheets.terminal', 'Terminal')}
         actions={getMobileTerminalActionSheetActions({
@@ -197,7 +197,7 @@ export function MobileSessionSheets({ controller }: { controller: MobileSessionC
         })}
         onClose={() => setActionTarget(null)}
       />
-      <ActionSheetModal
+      <ActionSheet
         visible={markdownActionTarget != null}
         title={markdownActionTarget?.title || t('session.sheets.markdown', 'Markdown')}
         actions={[
@@ -205,7 +205,7 @@ export function MobileSessionSheets({ controller }: { controller: MobileSessionC
             id: 'refresh',
             label: t('common.refresh', 'Refresh'),
             icon: RefreshCw,
-            // Why: dirty refresh opens ConfirmModal; wait for this sheet's native
+            // Why: dirty refresh opens ConfirmDialog; wait for this sheet's native
             // Modal to unmount first (same dual-Modal race as tab Rename, #10331).
             closeBeforePress: true,
             onPress: () => {
@@ -231,7 +231,7 @@ export function MobileSessionSheets({ controller }: { controller: MobileSessionC
         ]}
         onClose={() => setMarkdownActionTarget(null)}
       />
-      <ActionSheetModal
+      <ActionSheet
         visible={fileActionTarget != null}
         title={fileActionTarget?.title || t('session.sheets.file', 'File')}
         actions={[
@@ -262,7 +262,7 @@ export function MobileSessionSheets({ controller }: { controller: MobileSessionC
         controller={controller}
         workspaceOnPairedHost={onPairedHost}
       />
-      <ActionSheetModal
+      <ActionSheet
         visible={leaveDrafts != null}
         title={t('session.sheets.unsavedMarkdown', 'Unsaved markdown changes')}
         message={t('session.sheets.draftsHint', 'Copy or discard phone drafts before leaving.')}
@@ -300,7 +300,8 @@ export function MobileSessionSheets({ controller }: { controller: MobileSessionC
         ]}
         onClose={() => setLeaveDrafts(null)}
       />
-      <ConfirmModal
+      <ConfirmDialog
+        cancelLabel={t('common.cancel', 'Cancel')}
         visible={discardMarkdownTarget != null}
         title={t('session.sheets.discardChanges', 'Discard Changes')}
         message={t(
@@ -312,9 +313,10 @@ export function MobileSessionSheets({ controller }: { controller: MobileSessionC
         onConfirm={confirmDiscardMarkdown}
         onCancel={() => setDiscardMarkdownTarget(null)}
       />
-      <ConfirmModal {...bulkCloseConfirm} />
+      <ConfirmDialog cancelLabel={t('common.cancel', 'Cancel')} {...bulkCloseConfirm} />
       <MobileTerminalRenameModal controller={controller} />
-      <TextInputModal
+      <TextPrompt
+        cancelLabel={t('common.cancel', 'Cancel')}
         visible={showCreateBrowserModal}
         title={t('session.sheets.newBrowser', 'New Browser')}
         message={t('session.sheets.urlPrompt', 'Enter a URL, or leave blank for a new tab.')}
@@ -347,7 +349,7 @@ export function MobileSessionSheets({ controller }: { controller: MobileSessionC
         onClose={closeDictationSetup}
         onReady={closeDictationSetup}
       />
-      <ActionSheetModal
+      <ActionSheet
         visible={deleteKeyTarget != null}
         title={deleteKeyTarget?.label ?? t('session.sheets.shortcut', 'Shortcut')}
         message={t('session.sheets.removeShortcutMessage', 'Remove this custom shortcut?')}

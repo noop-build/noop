@@ -1,6 +1,6 @@
 import { Monitor, Server } from 'lucide-react-native'
 import { isRemoteExecutionHostId } from '../../vendor/orca/shared/execution-host'
-import { colors } from '../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 
 /** The desktop's own machine is a monitor, any other host a server, as on the desktop's run targets. */

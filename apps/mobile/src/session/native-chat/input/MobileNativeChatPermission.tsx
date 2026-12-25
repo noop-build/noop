@@ -5,8 +5,8 @@ import { approvalDetailPreview } from '../../../../vendor/orca/shared/agent-sess
 import { approvalBlockedPathToShow } from '../../../../vendor/orca/shared/agent-session/agent-session-approval-blocked-path'
 import { MobileNativeChatCardHeaderAction } from './MobileNativeChatCardHeaderAction'
 import { MobileNativeChatMarkdown } from '../transcript/MobileNativeChatMarkdown'
-import { colors, radii, spacing, typography } from '../../../theme/mobile-theme'
-import { themedStyleSheet } from '../../../theme/themed-styles'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import {
@@ -51,7 +51,7 @@ function MobileNativeChatPermissionImpl({
   return (
     <View testID="native-chat-approval-card" style={styles.card}>
       <View style={styles.header}>
-        <ShieldQuestion size={16} color={colors.accentBlue} strokeWidth={2} />
+        <ShieldQuestion size={16} color={colors.accentText} strokeWidth={2} />
         <Text
           testID="native-chat-approval-title"
           style={styles.title}
@@ -267,7 +267,7 @@ const styles = themedStyleSheet(() => ({
     borderRadius: radii.control
   },
   optionPrimary: {
-    backgroundColor: colors.accentBlue
+    backgroundColor: colors.textPrimary
   },
   optionSecondary: {
     backgroundColor: colors.bgRaised,
@@ -286,6 +286,6 @@ const styles = themedStyleSheet(() => ({
     fontWeight: '600'
   },
   optionTextPrimary: {
-    color: colors.onAccent
+    color: colors.bgBase
   }
 }))

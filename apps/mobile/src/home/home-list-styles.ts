@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native'
-import { colors, radii, spacing } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors, radii, spacing } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 
 // Text starts after the status column, so separators inset to it.
 const STATUS_COLUMN_WIDTH = 24
@@ -27,7 +27,7 @@ export const homeListStyles = themedStyleSheet(() => ({
   sectionCount: { fontWeight: '500', color: colors.textMuted, fontVariant: ['tabular-nums'] },
   sectionAside: { fontSize: 14, color: colors.textMuted, fontVariant: ['tabular-nums'] },
   sectionAsideRow: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  sectionLink: { color: colors.accentBlue, fontWeight: '500' },
+  sectionLink: { color: colors.accentText, fontWeight: '500' },
   linkPressed: { opacity: 0.5 },
   firstSectionHeading: { marginTop: spacing.xs },
   // Matches a heading's top gap for a group that has none.
@@ -91,5 +91,5 @@ export const homeListStyles = themedStyleSheet(() => ({
     minHeight: 44,
     paddingHorizontal: ROW_LEADING_PADDING
   },
-  actionLabel: { fontSize: 16, color: colors.accentBlue }
+  actionLabel: { fontSize: 16, color: colors.accentText }
 }))

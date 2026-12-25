@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { ActivityIndicator, Pressable, Text } from 'react-native'
-import { colors, feedback, pressedStyle } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { colors, feedback, pressedStyle } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 
 // A quiet text action under a comment, e.g. Reply, Resolve or Ask Claude to fix.
@@ -44,6 +44,6 @@ export function PrTextLink({
 const styles = themedStyleSheet(() => ({
   link: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   linkText: { color: colors.textSecondary, fontSize: 14, fontWeight: '600' },
-  linkAccent: { color: colors.accentBlue },
+  linkAccent: { color: colors.accentText },
   linkDisabled: { opacity: feedback.disabledOpacity }
 }))

@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react'
 import { Pressable } from 'react-native'
 import { X } from 'lucide-react-native'
-import { colors } from '../../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { isSubmittableCommentBody } from '../../source-control/review/pr-comment-actions'
 import { MessageBox } from '../composer-input/MessageBox'
-import { composerInputStyles } from '../composer-input/composer-input-styles'
+import { composerInputStyles } from '@noop-ui/mobile/text-field/composer-input-styles'
 import { useDurableDraftField } from '../../drafts/durable-draft-fields'
 
 type Props = {

@@ -8,9 +8,9 @@ import {
   COMPOSER_CONTROL_HIT_SLOP,
   COMPOSER_CONTROL_SIZE,
   composerInputStyles
-} from '../components/composer-input/composer-input-styles'
-import { colors, radii, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+} from '@noop-ui/mobile/text-field/composer-input-styles'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import {
   MobileDictationGrapes,

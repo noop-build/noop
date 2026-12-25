@@ -1,5 +1,5 @@
 import { translate } from '../i18n/mobile-i18n'
-import { colors } from '../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import type { GitFileStatus, GitStagingArea } from '../../vendor/orca/shared/git/status/git-status-types'
 import {
   buildSourceControlDisplaySections,
@@ -145,7 +145,7 @@ export function statusColor(status: MobileGitFileStatus): string {
     case 'deleted':
       return colors.statusRed
     case 'renamed':
-      return colors.accentBlue
+      return colors.statusBlue
     case 'untracked':
       return colors.statusAmber
     case 'modified':

@@ -2,12 +2,12 @@ import { useRef, useState } from 'react'
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Copy, TextSelect, X } from 'lucide-react-native'
 import type { NativeChatMessage } from '../../../../vendor/orca/shared/native-chat/native-chat-types'
-import { ActionSheetContent } from '../../../components/ActionSheetModal'
-import { BottomDrawer } from '../../../components/bottom-drawer/BottomDrawer'
+import { ActionSheetContent } from '@noop-ui/mobile/ActionSheet'
+import { Sheet } from '@noop-ui/mobile/sheet/Sheet'
 import { useClipboardWriter } from '../../../platform/clipboard'
 import { useWindowSafeAreaInsets } from '../../../layout/side-safe-area'
-import { colors, spacing, typography, pressedStyle } from '../../../theme/mobile-theme'
-import { themedStyleSheet } from '../../../theme/themed-styles'
+import { colors, spacing, typography, pressedStyle } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 import { translate } from '../../../i18n/mobile-i18n'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
@@ -34,7 +34,7 @@ export function MobileNativeChatMessageActionsSheet({
 
   return (
     <>
-      <BottomDrawer
+      <Sheet
         visible={sheetVisible}
         onClose={closeSheet}
         onAfterClose={() => (selectRequested.current ? setSelecting(true) : onClose())}
@@ -73,7 +73,7 @@ export function MobileNativeChatMessageActionsSheet({
             }
           ]}
         />
-      </BottomDrawer>
+      </Sheet>
       {selecting ? <SelectTextScreen text={text} onClose={onClose} /> : null}
     </>
   )

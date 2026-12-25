@@ -1,4 +1,4 @@
-import { ConfirmModal } from '../components/ConfirmModal'
+import { ConfirmDialog } from '@noop-ui/mobile/ConfirmDialog'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 
 export function MobileFilePreviewDiscardModal(props: {
@@ -9,7 +9,7 @@ export function MobileFilePreviewDiscardModal(props: {
 }) {
   const t = useMobileTranslation()
   return (
-    <ConfirmModal
+    <ConfirmDialog
       visible={props.visible}
       title={t('files.filePreviewScreen.discardTitle', 'Discard changes?')}
       message={

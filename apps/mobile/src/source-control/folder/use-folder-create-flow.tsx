@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Repo } from '../../../vendor/orca/shared/repo-types'
 import { getRepoExecutionHostId } from '../../../vendor/orca/shared/execution-host'
-import { ConfirmModal } from '../../components/ConfirmModal'
+import { ConfirmDialog } from '@noop-ui/mobile/ConfirmDialog'
 import { NewWorktreeModalController } from '../../components/NewWorktreeModalController'
 import type { MobileWorkspaceRepo } from '../../components/new-worktree-modal-types'
-import { TransientToast, useTransientToast } from '../../components/TransientToast'
+import { Toast, useToast } from '@noop-ui/mobile/Toast'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { openExternalLink } from '../../platform/external-link'
-import { triggerError, triggerSuccess } from '../../platform/haptics'
+import { triggerError, triggerSuccess } from '@noop-ui/mobile/platform/haptics'
 import { useHostClient } from '../../transport/connection/host-client-hooks'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { FolderListRow } from './mobile-folder-attached-worktrees'
@@ -61,7 +61,7 @@ export function useFolderCreateFlow(args: {
   const { hostId, folderWorktreeId, executionHost, members, observing, refetch } = args
   const t = useMobileTranslation()
   const { client: desktopClient } = useHostClient(hostId)
-  const { message, showToast } = useTransientToast()
+  const { message, showToast } = useToast()
   const [composer, setComposer] = useState<ComposerLaunch | null>(null)
   const [setupChoice, setSetupChoice] = useState<SetupChoice | null>(null)
   // The one form on screen, composer or setup choice. Set as forms open and close, not after render, so
@@ -250,7 +250,8 @@ export function useFolderCreateFlow(args: {
     }
   }, [choice, closeChoice, createsVersion])
   const setupChoiceElement = (
-    <ConfirmModal
+    <ConfirmDialog
+      cancelLabel={t('common.cancel', 'Cancel')}
       visible={setupChoice !== null}
       title={t('sourceControl.folder.setupChoiceTitle', 'Retry without setup?')}
       message={t(
@@ -268,7 +269,7 @@ export function useFolderCreateFlow(args: {
       onCancel={() => closeChoice(choice)}
     />
   )
-  const toastElement = <TransientToast message={message} bottomInset={args.bottomInset} />
+  const toastElement = <Toast message={message} bottomInset={args.bottomInset} />
   return {
     onCreate,
     /** A form covers the screen: the list under it waits. */

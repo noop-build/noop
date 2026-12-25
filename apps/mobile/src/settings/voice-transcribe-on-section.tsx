@@ -7,7 +7,7 @@ import {
   speechDownload,
   type SpeechAvailabilityStatus
 } from '@orca/expo-two-way-audio'
-import { ListRow } from '../components/list/ListGroup'
+import { ListRow } from '@noop-ui/mobile/list/ListGroup'
 import type { Translate } from '../i18n/mobile-i18n'
 import { getUiIntlLocale } from '../i18n/ui-intl-locale'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'

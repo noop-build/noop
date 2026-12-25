@@ -1,5 +1,5 @@
 import { translate } from '../i18n/mobile-i18n'
-import { triggerError } from '../platform/haptics'
+import { triggerError } from '@noop-ui/mobile/platform/haptics'
 import { TUI_AGENT_DISPLAY_NAMES } from '../../vendor/orca/shared/agent-launch/catalog/tui-agent-display-names'
 import type { TuiAgent } from '../../vendor/orca/shared/agent-launch/catalog/tui-agent'
 import type {

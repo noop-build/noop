@@ -9,17 +9,18 @@ import {
   SquareTerminal,
   UserCircle
 } from 'lucide-react-native'
-import type { ActionSheetAction } from '../components/ActionSheetModal'
+import type { ActionSheetAction } from '@noop-ui/mobile/ActionSheet'
 import { hostDiagnosticsAction, hostEditAction } from '../host-list-action-sheet-actions'
 import { NavBar, NavBarSubtitleText } from '../components/nav-bar/NavBar'
 import type { CollapsingTitle } from '../components/nav-bar/PageTitle'
 import { NavBarButton } from '../components/nav-bar/NavBarButton'
 import { PullDownMenu } from '../components/nav-bar/PullDownMenu'
-import { StatusDot } from '../components/StatusDot'
+import { StatusDot } from '@noop-ui/mobile/StatusDot'
+import { connectionStatusTone } from '../transport/connection/connection-status-tone'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useRefreshHint } from '../query/refresh-hint'
-import { colors, pressedStyle } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors, pressedStyle } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { useCalmConnectionState } from '../transport/connection/calm-connection-state'
 import {
@@ -52,9 +53,9 @@ export function HostConnectionStatus({ controller }: { controller: HostScreenCon
   return (
     <>
       {calmed ? (
-        <StatusDot state={presentedConnState} />
+        <StatusDot tone={connectionStatusTone(presentedConnState)} />
       ) : (
-        <StatusDot state={connState} verdict={connectionVerdict} />
+        <StatusDot tone={connectionStatusTone(connState, connectionVerdict)} />
       )}
       <NavBarSubtitleText>{statusText}</NavBarSubtitleText>
       {/* auth-failed has its own banner; the page cannot re-dial the connection the shell owns. */}

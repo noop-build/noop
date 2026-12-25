@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { View, Text, Pressable, StyleSheet } from 'react-native'
 import { useClipboardWriter } from '../../platform/clipboard'
-import { triggerError } from '../../platform/haptics'
+import { triggerError } from '@noop-ui/mobile/platform/haptics'
 import { Check, Copy, Pencil, Play, Trash2 } from 'lucide-react-native'
-import { colors, radii, spacing, typography } from '../../theme/mobile-theme'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import { MobileAgentIcon } from '../../components/MobileAgentIcon'
 import type { TerminalQuickCommand } from '../../../vendor/orca/shared/terminal/quick-commands/terminal-quick-command-types'
@@ -12,7 +12,7 @@ import {
   getTerminalQuickCommandBody,
   isTerminalAgentQuickCommand as isAgentQuickCommand
 } from '../../../vendor/orca/shared/terminal/quick-commands/terminal-quick-commands'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 
 type QuickCommandRowProps = {

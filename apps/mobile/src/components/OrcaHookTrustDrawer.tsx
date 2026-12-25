@@ -1,11 +1,11 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Check } from 'lucide-react-native'
-import { colors, radii, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import type { Translate } from '../i18n/mobile-i18n'
-import { BottomDrawer } from './bottom-drawer/BottomDrawer'
+import { Sheet } from '@noop-ui/mobile/sheet/Sheet'
 
 export type OrcaHookTrustPrompt = {
   kind: 'setup' | 'archive'
@@ -42,7 +42,7 @@ export function OrcaHookTrustDrawer({
   const t = useMobileTranslation()
   const copy = prompt ? hookTrustCopy(t, prompt) : null
   return (
-    <BottomDrawer visible={visible && prompt != null} onClose={onClose}>
+    <Sheet visible={visible && prompt != null} onClose={onClose}>
       {prompt && copy ? (
         <View>
           <View style={styles.trustHeader}>
@@ -103,7 +103,7 @@ export function OrcaHookTrustDrawer({
           </View>
         </View>
       ) : null}
-    </BottomDrawer>
+    </Sheet>
   )
 }
 

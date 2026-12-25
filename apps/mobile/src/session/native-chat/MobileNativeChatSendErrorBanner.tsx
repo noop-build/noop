@@ -1,6 +1,6 @@
 import { Pressable, Text, View } from 'react-native'
 import { X } from 'lucide-react-native'
-import { colors, pressedStyle } from '../../theme/mobile-theme'
+import { colors, pressedStyle } from '@noop-ui/mobile/theme/theme'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { styles } from './mobile-native-chat-view-styles'
 

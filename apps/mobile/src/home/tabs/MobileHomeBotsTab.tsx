@@ -18,7 +18,7 @@ import { mobileTuiAgentLabel } from '../../agents/mobile-tui-agents'
 import { BotAvatar } from '../../bots/BotAvatar'
 import { createBot, startBotChat, type MobileBot } from '../../bots/bots-list-query'
 import { NewBotSheet } from '../../bots/NewBotSheet'
-import { MobileSearchField } from '../../components/MobileSearchField'
+import { SearchField } from '@noop-ui/mobile/text-field/SearchField'
 import { useNow } from '../../hooks/use-now'
 import { getUiIntlLocale } from '../../i18n/ui-intl-locale'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
@@ -28,8 +28,8 @@ import { useOpenHostStackRoute } from '../../navigation/use-open-host-stack-rout
 import { mobileSessionRouteTarget } from '../../session/mobile-session-route'
 import type { HostProfile } from '../../host-catalog/host-profile'
 import { useHostDisplay } from '../../host-descriptors/use-host-display'
-import { colors, radii, spacing } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { colors, radii, spacing } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import type { MobileHomeBotRow, useMobileHomeBots } from '../use-mobile-home-bots'
 import type { MobileHomeData } from '../use-mobile-home-data'
@@ -180,7 +180,8 @@ export function MobileHomeBotsTab(props: {
         }
       />
       {listed && searching ? (
-        <MobileSearchField
+        <SearchField
+          clearLabel={t('components.searchField.clearSearch', 'Clear search')}
           value={query}
           onChangeText={setQuery}
           placeholder={t('home.bots.searchPlaceholder', 'Search bots')}
@@ -448,7 +449,7 @@ const styles = themedStyleSheet(() => ({
   statusLine: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 5 },
   secondary: { flexShrink: 1, fontSize: 13, lineHeight: 18, color: colors.textSecondary },
   statusNeedsYou: { fontWeight: '700', color: colors.textPrimary },
-  statusWorking: { fontWeight: '700', color: colors.accentBlue },
+  statusWorking: { fontWeight: '700', color: colors.accentText },
   statusDone: { fontWeight: '700', color: colors.statusGreen },
   muted: { color: colors.textMuted },
   amberDot: { width: 6, height: 6, borderRadius: radii.pill, backgroundColor: colors.statusAmber },
@@ -456,7 +457,7 @@ const styles = themedStyleSheet(() => ({
     width: 10,
     height: 10,
     borderRadius: radii.pill,
-    backgroundColor: colors.accentBlue
+    backgroundColor: colors.accent
   },
   empty: {
     flexGrow: 1,
@@ -489,9 +490,9 @@ const styles = themedStyleSheet(() => ({
     marginTop: 20,
     paddingHorizontal: 24,
     borderRadius: radii.pill,
-    backgroundColor: colors.accentBlue
+    backgroundColor: colors.textPrimary
   },
   ctaPressed: { opacity: 0.85 },
-  ctaLabel: { fontSize: 16, fontWeight: '600', color: colors.onAccent },
+  ctaLabel: { fontSize: 16, fontWeight: '600', color: colors.bgBase },
   linkPressed: { opacity: 0.5 }
 }))

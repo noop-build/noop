@@ -1,11 +1,11 @@
 import type { NativeChatVisualTheme } from '../../../../vendor/orca/shared/native-chat/native-chat-visual-shell'
-import { colors, getMobileColorScheme, radii } from '../../../theme/mobile-theme'
+import { colors, getTheme, radii } from '@noop-ui/mobile/theme/theme'
 
 // Match desktop’s chart tokens; initialize visual styles before author content runs.
 // Getters so each document build reads the current scheme.
 export const MOBILE_NATIVE_CHAT_VISUAL_THEME: NativeChatVisualTheme = {
   get colorScheme() {
-    return getMobileColorScheme()
+    return getTheme().base
   },
   get tokens() {
     return {

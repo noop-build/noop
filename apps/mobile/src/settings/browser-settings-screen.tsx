@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'expo-router'
 import { Globe } from 'lucide-react-native'
-import { ListRow } from '../components/list/ListGroup'
-import { PickerModal, type PickerOption } from '../components/PickerModal'
+import { ListRow } from '@noop-ui/mobile/list/ListGroup'
+import { Picker, type PickerOption } from '@noop-ui/mobile/Picker'
 import type { Translate } from '../i18n/mobile-i18n'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import {
@@ -10,7 +10,7 @@ import {
   saveTerminalLinkOpenMode,
   type MobileTerminalLinkOpenMode
 } from '../storage/preferences'
-import { colors } from '../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { SettingsNote, SettingsScreen, SettingsSection } from './settings-screen-frame'
 
@@ -123,7 +123,7 @@ export default function BrowserSettingsScreen({
       title={t('settings.browserSettingsScreen.title', 'Browser')}
       onBack={onBack ?? (() => router.back())}
       overlays={
-        <PickerModal<MobileTerminalLinkOpenMode>
+        <Picker<MobileTerminalLinkOpenMode>
           visible={pickerOpen}
           title={t('settings.browserSettingsScreen.openTerminalLinks', 'Open terminal links')}
           options={options}

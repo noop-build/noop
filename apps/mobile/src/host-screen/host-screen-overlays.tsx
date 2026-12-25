@@ -5,10 +5,10 @@ import { Edit3, Moon, Pin, PinOff } from 'lucide-react-native'
 import { buildWorktreeNavigationActions } from '../agent-history/worktree-navigation-actions'
 import { workspaceRouteHref } from '../navigation/workspace-execution-host'
 import { useWorkspaceServer } from '../worktree/workspace-server'
-import { ActionSheetContent } from '../components/ActionSheetModal'
-import { BottomDrawer } from '../components/bottom-drawer/BottomDrawer'
-import { BottomDrawerModalHost } from '../components/bottom-drawer/bottom-drawer-modal-host'
-import { ConfirmModal } from '../components/ConfirmModal'
+import { ActionSheetContent } from '@noop-ui/mobile/ActionSheet'
+import { Sheet } from '@noop-ui/mobile/sheet/Sheet'
+import { SheetModalHost } from '@noop-ui/mobile/sheet/sheet-modal-host'
+import { ConfirmDialog } from '@noop-ui/mobile/ConfirmDialog'
 import { OrcaHookTrustDrawer } from '../components/OrcaHookTrustDrawer'
 import { NewWorktreeModalController } from '../components/NewWorktreeModalController'
 import { hostNewWorktreeSessionRoute } from '../host-new-worktree-session-route'
@@ -56,8 +56,8 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
       <WorkspaceOptionsSheet controller={controller} />
 
       {/* iOS cannot present over a closing sibling Modal; delete's confirm, trust prompt and failure share one. */}
-      <BottomDrawerModalHost>
-        <BottomDrawer visible={actionTarget != null} onClose={closeActionSheet}>
+      <SheetModalHost>
+        <Sheet visible={actionTarget != null} onClose={closeActionSheet}>
           {state.confirmDelete ? (
             <View>
               <View style={styles.confirmContent}>
@@ -207,7 +207,7 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
               ) : null}
             </ActionSheetContent>
           )}
-        </BottomDrawer>
+        </Sheet>
 
         <OrcaHookTrustDrawer
           visible={actions.archiveTrustRequest != null}
@@ -218,7 +218,8 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
           onClose={actions.cancelArchiveTrust}
         />
 
-        <ConfirmModal
+        <ConfirmDialog
+          cancelLabel={t('common.cancel', 'Cancel')}
           visible={actions.archiveHookFailure != null}
           title={t('hostScreen.hostScreenOverlays.deleteFailed', 'Failed to delete "{{name}}"', {
             name:
@@ -230,9 +231,10 @@ export function HostScreenOverlays({ controller }: { controller: HostScreenContr
           onConfirm={actions.deleteDespiteArchiveHookFailure}
           onCancel={actions.dismissArchiveHookFailure}
         />
-      </BottomDrawerModalHost>
+      </SheetModalHost>
 
-      <ConfirmModal
+      <ConfirmDialog
+        cancelLabel={t('common.cancel', 'Cancel')}
         visible={state.confirmRemoveHost}
         title={t('hostScreen.hostScreenOverlays.removeHost', 'Remove Host')}
         message={t(

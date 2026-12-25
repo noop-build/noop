@@ -8,9 +8,9 @@ import {
   Folder,
   Image as ImageIcon
 } from 'lucide-react-native'
-import { triggerMediumImpact, triggerSelection } from '../platform/haptics'
+import { triggerMediumImpact, triggerSelection } from '@noop-ui/mobile/platform/haptics'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { colors, spacing } from '../theme/mobile-theme'
+import { colors, spacing } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import {
   DIRECTORY_PAGE_SIZE,

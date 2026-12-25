@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react'
 import { View, type StyleProp, type ViewStyle } from 'react-native'
 import { styles as markdownStyles } from '../../../components/mobile-markdown-styles'
-import { typography } from '../../../theme/mobile-theme'
+import { typography } from '@noop-ui/mobile/theme/theme'
 import { MobileNativeChatMarkdown } from './MobileNativeChatMarkdown'
 
 type Props = Pick<

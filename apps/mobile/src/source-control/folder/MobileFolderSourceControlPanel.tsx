@@ -3,21 +3,18 @@ import { useFocusEffect } from 'expo-router'
 import { ScrollView, View } from 'react-native'
 import { GitBranch } from 'lucide-react-native'
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
-import {
-  MobileLoadErrorState,
-  MobileOfflineState,
-  MobileStateView
-} from '../../components/MobileStateView'
+import { StateView } from '@noop-ui/mobile/StateView'
+import { MobileLoadErrorState, MobileOfflineState } from '../../components/standard-state-views'
 import { connectionRetryAction } from '../../transport/connection/connection-retry-action'
 import { useForceReconnect } from '../../transport/connection/host-client-hooks'
-import { OptionPager, useOptionPager } from '../../components/bottom-drawer/BottomDrawer'
-import { ListGroup } from '../../components/list/ListGroup'
+import { OptionPager, useOptionPager } from '@noop-ui/mobile/sheet/Sheet'
+import { ListGroup } from '@noop-ui/mobile/list/ListGroup'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useBackClaim } from '../../navigation/use-back-claim'
 import { useWorkspaceRouteHandoff } from '../../navigation/workspace-route-handoff'
 import { WorkspaceExecutionScope } from '../../navigation/workspace-route'
-import { colors, spacing } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { colors, spacing } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import type { FolderListRow } from './mobile-folder-attached-worktrees'
 import { getWorktreeRowIdentity } from '../../worktree/worktree-host-row-identity'
@@ -130,9 +127,9 @@ export function MobileFolderSourceControlPanel({
     ) : folder === undefined && loadError ? (
       <MobileLoadErrorState error={loadError} onRetry={retry} />
     ) : folder === undefined ? (
-      <MobileStateView loading title={t('sourceControl.panel.loading', 'Loading changes…')} />
+      <StateView loading title={t('sourceControl.panel.loading', 'Loading changes…')} />
     ) : folder === null ? (
-      <MobileStateView
+      <StateView
         icon={GitBranch}
         title={t('sourceControl.panel.unavailableTitle', 'Source Control Unavailable')}
       />

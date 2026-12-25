@@ -1,9 +1,9 @@
 import { useContext, type RefObject } from 'react'
 import { Text, View, type HostInstance } from 'react-native'
-import { colors, radii, spacing, typography } from '../../theme/mobile-theme'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { TailClippedText } from '../../components/TailClippedText'
 import {
   mobileDictationStatusTitle,

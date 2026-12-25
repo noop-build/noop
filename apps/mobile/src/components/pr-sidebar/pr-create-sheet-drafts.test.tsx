@@ -13,7 +13,7 @@ const hosts = vi.hoisted(() => {
     Text: make('Text'),
     Pressable: make('Pressable'),
     Field: make('FieldTextInput'),
-    Button: make('SheetPrimaryButton')
+    Button: make('Button')
   }
 })
 vi.mock('react-native', () => ({
@@ -27,9 +27,9 @@ vi.mock('react-native', () => ({
 vi.mock('lucide-react-native', () => ({ ChevronsUpDown: hosts.View, Sparkles: hosts.View }))
 vi.mock('../../theme/use-mobile-color-scheme', () => ({ useMobileColorScheme: () => 'light' }))
 vi.mock('../nav-bar/SheetHeader', () => ({ SheetHeader: hosts.View }))
-vi.mock('../SheetPrimaryButton', () => ({ SheetPrimaryButton: hosts.Button }))
-vi.mock('../list/ListGroup', () => ({ ListGroup: hosts.View, ListRow: hosts.View }))
-vi.mock('../MobileSwitch', () => ({ MobileSwitch: hosts.View }))
+vi.mock('@noop-ui/mobile/Button', () => ({ Button: hosts.Button }))
+vi.mock('@noop-ui/mobile/list/ListGroup', () => ({ ListGroup: hosts.View, ListRow: hosts.View }))
+vi.mock('@noop-ui/mobile/Switch', () => ({ Switch: hosts.View }))
 vi.mock('./PrBasePicker', () => ({ PrBasePicker: hosts.View }))
 vi.mock('../composer-input/FieldTextInput', () => ({ FieldTextInput: hosts.Field }))
 vi.mock('../../source-control/MobileCommitFailurePanel', () => ({

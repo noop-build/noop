@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Copy } from 'lucide-react-native'
-import { ActionSheetModal, type ActionSheetAction } from '../components/ActionSheetModal'
+import { ActionSheet, type ActionSheetAction } from '@noop-ui/mobile/ActionSheet'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useClipboardWriter } from '../platform/clipboard'
-import { triggerError, triggerSuccess } from '../platform/haptics'
+import { triggerError, triggerSuccess } from '@noop-ui/mobile/platform/haptics'
 import type { TreeNode } from './file-tree'
 
 /** Which row's actions are open, and the sheet that shows them. */
@@ -33,7 +33,7 @@ function MobileFileExplorerRowActionsSheet({
   })
 
   return (
-    <ActionSheetModal
+    <ActionSheet
       visible={node != null}
       title={node?.name}
       actions={

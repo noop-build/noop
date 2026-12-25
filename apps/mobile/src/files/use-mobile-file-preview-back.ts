@@ -9,7 +9,7 @@ export type MobileFilePreviewBack = {
   discard: () => void
 }
 
-// Use ConfirmModal: React Native Web’s Alert.alert is a no-op, leaving Back with an unsaved draft unanswered.
+// Use ConfirmDialog: React Native Web’s Alert.alert is a no-op, leaving Back with an unsaved draft unanswered.
 // Claim Back through the platform seam; route handoff back asks the shell to pop the page’s native screen.
 export function useMobileFilePreviewBack(options: {
   hasUnsavedDraft: boolean

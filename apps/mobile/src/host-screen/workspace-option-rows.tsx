@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { View } from 'react-native'
-import { MobileSwitch } from '../components/MobileSwitch'
-import { ListGroup, ListRow } from '../components/list/ListGroup'
+import { Switch } from '@noop-ui/mobile/Switch'
+import { ListGroup, ListRow } from '@noop-ui/mobile/list/ListGroup'
 import type { WorkspaceViewChoice } from '../../vendor/orca/shared/workspace-view/workspace-view-options'
 
 export function CheckRow(props: {
@@ -60,7 +60,7 @@ export function SwitchRow(props: {
       // An empty leading slot indents the row under the option it qualifies.
       leading={props.indent ? <View /> : undefined}
       accessory={
-        <MobileSwitch
+        <Switch
           value={props.value}
           onValueChange={props.onChange}
           accessibilityLabel={props.label}

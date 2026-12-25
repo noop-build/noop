@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import { ActivityIndicator, Animated, Easing, Platform, Pressable, Text, View } from 'react-native'
-import { colors } from '../../../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { styles } from '../mobile-native-chat-view-styles'
 import type { OlderPagePhase } from './use-mobile-older-page-loader'
 

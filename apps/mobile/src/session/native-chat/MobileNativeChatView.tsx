@@ -1,5 +1,5 @@
 import type { NativeChatSkillDiscoverySnapshot } from '../../../vendor/orca/shared/native-chat/input/native-chat-picker-items'
-import { MobileStateView } from '../../components/MobileStateView'
+import { StateView } from '@noop-ui/mobile/StateView'
 import { useCallback, useMemo, type ComponentProps } from 'react'
 import { nativeChatTaskListPredecessors } from '../../../vendor/orca/shared/native-chat/input/native-chat-task-list-history'
 import {
@@ -401,7 +401,7 @@ export function MobileNativeChatView({
     <MobileNativeChatOpenFileContext value={onOpenFile}>
       <View testID="native-chat-view" style={[styles.root, { paddingBottom: bottomPad }]}>
         {status === 'loading' && messages.length === 0 ? (
-          <MobileStateView
+          <StateView
             loading
             title={t('session.nativeChatView.loading', 'Loading conversation…')}
           />

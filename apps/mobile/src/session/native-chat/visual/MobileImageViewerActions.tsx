@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Pressable } from 'react-native'
 import { Copy, Download, Share, type LucideIcon } from 'lucide-react-native'
-import { ActionSheetModal } from '../../../components/ActionSheetModal'
-import { TransientToast, useTransientToast } from '../../../components/TransientToast'
+import { ActionSheet } from '@noop-ui/mobile/ActionSheet'
+import { Toast, useToast } from '@noop-ui/mobile/Toast'
 import type { Translate } from '../../../i18n/mobile-i18n'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import {
@@ -11,7 +11,7 @@ import {
 } from '../../../mobile-web-shell/bridge/bridge-image-verbs'
 import { useImageActions } from '../../../platform/image-actions'
 import { ImageActionRefusedError } from '../../../platform/image-actions-contract'
-import { colors, feedback } from '../../../theme/mobile-theme'
+import { colors, feedback } from '@noop-ui/mobile/theme/theme'
 import type { ImageViewerActionsProps } from './MobileNativeChatImageViewer'
 
 type OperationCopy = {
@@ -65,7 +65,7 @@ export function MobileImageViewerActions({
   const actionsFor = useImageActions()
   const act = useMemo(() => actionsFor?.(uri) ?? null, [actionsFor, uri])
   const [menuOpen, setMenuOpen] = useState(false)
-  const { message, showToast } = useTransientToast()
+  const { message, showToast } = useToast()
   if (!act) {
     return null
   }
@@ -88,7 +88,7 @@ export function MobileImageViewerActions({
       >
         <Share size={20} color={colors.textPrimary} strokeWidth={2} />
       </Pressable>
-      <ActionSheetModal
+      <ActionSheet
         visible={menuOpen}
         onClose={() => setMenuOpen(false)}
         actions={BRIDGE_IMAGE_OPERATIONS.map((operation) => ({
@@ -99,7 +99,7 @@ export function MobileImageViewerActions({
           onPress: () => run(operation)
         }))}
       />
-      <TransientToast message={message} bottomInset={toastInset} />
+      <Toast message={message} bottomInset={toastInset} />
     </>
   )
 }

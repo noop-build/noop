@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native'
-import { colors, radii, spacing, typography } from '../theme/mobile-theme'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
 import { WORKTREE_ROW_LAYOUT } from '../components/worktree-list-row-layout'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 
 export const hostScreenSecondaryStyles = themedStyleSheet(() => ({
   errorText: {

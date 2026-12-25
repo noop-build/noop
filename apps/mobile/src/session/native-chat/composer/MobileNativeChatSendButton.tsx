@@ -6,15 +6,15 @@ import type {
   NativeChatSendFollowUp
 } from '../../../../vendor/orca/shared/native-chat/input/native-chat-follow-up-behavior'
 import type { NativeChatSteerChordPreview } from '../../../../vendor/orca/shared/native-chat/input/use-native-chat-steer-chord-preview'
-import { ActionSheetModal } from '../../../components/ActionSheetModal'
+import { ActionSheet } from '@noop-ui/mobile/ActionSheet'
 import { ComposerSendButton } from '../../../components/composer-input/ComposerSendButton'
 import {
   COMPOSER_CONTROL_HIT_SLOP,
   composerInputStyles as inputStyles
-} from '../../../components/composer-input/composer-input-styles'
+} from '@noop-ui/mobile/text-field/composer-input-styles'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { useKeyboardPersistingTaps } from '../../../platform/keyboard-persisting-taps'
-import { colors } from '../../../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 import type { MobileNativeChatSendIntent } from './mobile-native-chat-send'
 
@@ -51,7 +51,7 @@ export function MobileNativeChatSendButton({
         canSend={canSend}
         label={t('chat.composer.sendMessage', 'Send message')}
       />
-      <ActionSheetModal
+      <ActionSheet
         visible={open}
         onClose={() => setOpen(false)}
         actions={choices.map((choice) => ({

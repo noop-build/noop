@@ -12,7 +12,7 @@ import type { NativeChatMessage } from '../../../../vendor/orca/shared/native-ch
 import { deriveNativeChatRowContent } from '../../../../vendor/orca/shared/native-chat/transcript/native-chat-row-content'
 import { useMobileNativeChatFullMessage } from './MobileNativeChatFullContent'
 import { MobileNativeChatMarkdown } from './MobileNativeChatMarkdown'
-import { colors } from '../../../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 import { MobileNativeChatLongPressContent } from './MobileNativeChatLongPressContent'
 import { CHAT_PROSE_SCALE, styles } from './mobile-native-chat-message-styles'

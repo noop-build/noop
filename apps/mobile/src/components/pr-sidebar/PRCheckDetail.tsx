@@ -1,5 +1,5 @@
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native'
-import { colors } from '../../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import type { PRCheckRunDetails } from '../../../vendor/orca/shared/github/check-types'
 import { presentCheckDetail, type CheckDetailJob } from './pr-check-detail-content'

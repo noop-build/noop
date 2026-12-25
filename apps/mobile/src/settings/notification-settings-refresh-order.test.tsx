@@ -8,7 +8,7 @@ vi.mock(
   async () => (await import('../test-support/settings-chrome-test-double')).settingsFrameDouble
 )
 vi.mock(
-  '../components/list/ListGroup',
+  '@noop-ui/mobile/list/ListGroup',
   async () => (await import('../test-support/settings-chrome-test-double')).listGroupDouble
 )
 vi.mock('react-native', () => ({
@@ -19,7 +19,7 @@ vi.mock('react-native', () => ({
   StyleSheet: { create: (value: unknown) => value },
   AppState: { addEventListener: () => ({ remove() {} }) }
 }))
-vi.mock('../components/MobileSwitch', () => ({ MobileSwitch: 'Switch' }))
+vi.mock('@noop-ui/mobile/Switch', () => ({ Switch: 'Switch' }))
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0 })
 }))

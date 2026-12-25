@@ -11,12 +11,12 @@ import { useKeyboardOcclusion } from '../../../platform/keyboard-occlusion'
 import { primaryModifierKey } from '../../../platform/primary-modifier-key'
 import { useTextInputContentHeight } from '../../../platform/text-input-content-height'
 import { useTextInputSelectionReveal } from '../../../platform/text-input-selection-reveal.web'
-import { colors } from '../../../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 import {
   composerInputStyles,
   MESSAGE_MIN_HEIGHT
-} from '../../../components/composer-input/composer-input-styles'
+} from '@noop-ui/mobile/text-field/composer-input-styles'
 import type { MobileNativeChatComposerFieldProps } from './mobile-native-chat-composer-field-skill'
 import { MobileNativeChatComposerFieldCopy } from './MobileNativeChatComposerFieldCopy'
 

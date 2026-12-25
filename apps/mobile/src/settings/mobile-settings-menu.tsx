@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react-native'
-import { LIST_LEADING_INSET, ListRow } from '../components/list/ListGroup'
-import { colors } from '../theme/mobile-theme'
+import { LIST_LEADING_INSET, ListRow } from '@noop-ui/mobile/list/ListGroup'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { SettingsSection } from './settings-screen-frame'
 

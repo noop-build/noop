@@ -2790,6 +2790,16 @@
       "updateToVersion": "更新至 Noop {{version}}"
     },
     "appearance": {
+      "accent": {
+        "area": "饱和度和亮度",
+        "blue": "蓝色",
+        "coral": "珊瑚色",
+        "custom": "自定义",
+        "customDescription": "Noop 可能会微调明暗，确保文字在浅色和深色下都清晰可读",
+        "heading": "强调色",
+        "hex": "十六进制颜色",
+        "hue": "色相"
+      },
       "language": {
         "description": "选择“系统”时，将跟随此设备的语言。权限提示始终使用设备语言",
         "heading": "语言",

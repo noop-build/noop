@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native'
-import { colors } from '../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 
 export const TERMINAL_WEBVIEW_FRAME_STYLES = StyleSheet.create({
   container: {

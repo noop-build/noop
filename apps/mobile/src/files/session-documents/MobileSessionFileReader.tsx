@@ -21,7 +21,7 @@ import {
 import { MobileHtmlPreview } from '../../components/MobileHtmlPreview'
 import { MobilePanZoomImage } from '../../components/MobilePanZoomImage'
 import { MobileSvgPreview } from '../../components/MobileSvgPreview'
-import { colors, pressedStyle } from '../../theme/mobile-theme'
+import { colors, pressedStyle } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { styles } from '../../session/mobile-session-styles'
@@ -34,7 +34,8 @@ import type {
 import type { FileDocState, FileSyntaxState } from './session-document-state'
 import { DiffLineRow } from '../../source-control/review/MobileSessionDiffLineRow'
 import { sendableMobileDiffComments } from '../../source-control/review/mobile-diff-comments'
-import { MobileLoadErrorState, MobileStateView } from '../../components/MobileStateView'
+import { StateView } from '@noop-ui/mobile/StateView'
+import { MobileLoadErrorState } from '../../components/standard-state-views'
 import { useDurableDraftField } from '../../drafts/durable-draft-fields'
 
 type FileReaderProps = {
@@ -187,7 +188,7 @@ function FileReaderDocument({
   }, [doc, syntaxLanguage])
 
   if (!doc || doc.status === 'loading') {
-    return <MobileStateView loading title={t('session.fileReader.loading', 'Loading file…')} />
+    return <StateView loading title={t('session.fileReader.loading', 'Loading file…')} />
   }
   if (doc.status === 'error') {
     return <MobileLoadErrorState error={doc.message} />

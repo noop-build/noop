@@ -1,12 +1,12 @@
 import type { ReactElement, ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { ShieldAlert, type LucideIcon } from 'lucide-react-native'
-import { colors, radii, spacing, typography } from '../../../theme/mobile-theme'
-import { themedStyleSheet } from '../../../theme/themed-styles'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import type { Translate } from '../../../i18n/mobile-i18n'
-import { LIST_ROW_PADDING, ListRow } from '../../../components/list/ListGroup'
+import { LIST_ROW_PADDING, ListRow } from '@noop-ui/mobile/list/ListGroup'
 import {
   sessionOptionValueMarker,
   type SessionOptionDescriptor,
@@ -22,7 +22,7 @@ import {
   speedButtonTiers
 } from '../../../../vendor/orca/shared/native-chat/input/native-chat-session-speed-tiers'
 import { sayMobileNativeChatSessionOption as say } from './native-chat-session-option-copy'
-import { MobileSwitch } from '../../../components/MobileSwitch'
+import { Switch } from '@noop-ui/mobile/Switch'
 
 export function SessionOptionCaption({ children }: { children: string }): React.JSX.Element {
   useMobileColorScheme()
@@ -191,7 +191,7 @@ export function descriptorRowElements(
               : t('chat.sessionOptionRows.notReportedMarker', 'Not reported')
         }
         accessory={
-          <MobileSwitch
+          <Switch
             accessibilityLabel={label}
             value={
               kind.type === 'boolean'

@@ -1,4 +1,4 @@
-import { typography } from '../theme/mobile-theme'
+import { typography } from '@noop-ui/mobile/theme/theme'
 
 // iOS zooms focused inputs below 16px; share this floor with the route-closure census.
 export const TEXT_INPUT_FONT_SIZE_FLOOR = 16

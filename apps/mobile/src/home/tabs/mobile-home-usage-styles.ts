@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native'
-import { colors, radii, spacing } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { colors, radii, spacing } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 
 const TILE_SIZE = 28
 const METER_LABEL_WIDTH = 26
@@ -29,9 +29,9 @@ export const mobileHomeUsageStyles = themedStyleSheet(() => ({
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
     borderRadius: radii.pill,
-    backgroundColor: colors.skillTokenSurface
+    backgroundColor: colors.accentSoft
   },
-  badgeText: { fontSize: 12, color: colors.accentBlue },
+  badgeText: { fontSize: 12, color: colors.accentText },
   meter: { flexDirection: 'row', alignItems: 'center', gap: METER_GAP, marginTop: 6 },
   meterLabel: { width: METER_LABEL_WIDTH, fontSize: 13, color: colors.textSecondary },
   track: {

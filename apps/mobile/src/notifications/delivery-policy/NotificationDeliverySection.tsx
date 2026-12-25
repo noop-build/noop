@@ -1,5 +1,5 @@
-import { ListRow } from '../../components/list/ListGroup'
-import { MobileSwitch } from '../../components/MobileSwitch'
+import { ListRow } from '@noop-ui/mobile/list/ListGroup'
+import { Switch } from '@noop-ui/mobile/Switch'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { SettingsSection } from '../../settings/settings-screen-frame'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
@@ -21,7 +21,7 @@ export function NotificationDeliverySection({ value, disabled, onChange }: Props
       subtitle={hint}
       disabled={disabled}
       accessory={
-        <MobileSwitch
+        <Switch
           accessibilityLabel={label}
           testID={`notification-${key}`}
           value={value[key]}

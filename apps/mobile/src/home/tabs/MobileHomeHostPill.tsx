@@ -2,12 +2,13 @@ import { ChevronDown } from 'lucide-react-native'
 import { useState, type ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import Animated from 'react-native-reanimated'
-import { PickerModal } from '../../components/PickerModal'
-import { statusDotColor } from '../../components/StatusDot'
+import { Picker } from '@noop-ui/mobile/Picker'
+import { statusToneColor } from '@noop-ui/mobile/StatusDot'
+import { connectionStatusTone } from '../../transport/connection/connection-status-tone'
 import { hostPickerOptions } from '../../components/use-connected-host-picker'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
-import { colors, radii, spacing } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { colors, radii, spacing } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import type { ConnectionState } from '../../transport/connection/connection-state'
 import type { HostProfile } from '../../host-catalog/host-profile'
@@ -37,7 +38,7 @@ export function MobileHomeHostPill(props: {
   const [open, setOpen] = useState(false)
   const title = useHostDisplay(props.host).title
   const choosable = props.hosts.length > 1
-  const dot = statusDotColor(props.state ?? 'disconnected')
+  const dot = statusToneColor(connectionStatusTone(props.state ?? 'disconnected'))
   return (
     <>
       <MobileHomePill
@@ -53,7 +54,7 @@ export function MobileHomeHostPill(props: {
         onPress={choosable ? () => setOpen(true) : undefined}
       />
       {choosable ? (
-        <PickerModal
+        <Picker
           visible={open}
           title={props.pickerTitle}
           options={hostPickerOptions([...props.hosts])}

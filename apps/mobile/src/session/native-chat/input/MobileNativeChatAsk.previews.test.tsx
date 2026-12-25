@@ -21,8 +21,8 @@ vi.mock('../transcript/MobileNativeChatQuestionText', () => ({
 vi.mock('./MobileNativeChatCardHeaderAction', () => ({
   MobileNativeChatCardHeaderAction: () => null
 }))
-vi.mock('../../../components/bottom-drawer/keyed-bottom-drawer', () => ({
-  KeyedBottomDrawer: ({
+vi.mock('@noop-ui/mobile/sheet/keyed-sheet', () => ({
+  KeyedSheet: ({
     sheet,
     children
   }: {

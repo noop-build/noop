@@ -1,8 +1,8 @@
 import { Fragment, useRef, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { Plus, X } from 'lucide-react-native'
-import { BottomDrawer } from '../../components/bottom-drawer/BottomDrawer'
-import { ListGroup, SectionHeader } from '../../components/list/ListGroup'
+import { Sheet } from '@noop-ui/mobile/sheet/Sheet'
+import { ListGroup, SectionHeader } from '@noop-ui/mobile/list/ListGroup'
 import { NavBarButton } from '../../components/nav-bar/NavBarButton'
 import { SheetHeader } from '../../components/nav-bar/SheetHeader'
 import { SwipeRowActions } from '../../components/SwipeRowActions'
@@ -10,8 +10,8 @@ import { AgentStateDot } from '../../components/AgentStateDot'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useNow } from '../../hooks/use-now'
 import { formatTimeAgo } from '../../worktree/agent-row-display'
-import { colors, radii, spacing } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { colors, radii, spacing } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import {
   isUnreadRow,
@@ -152,7 +152,7 @@ export function MobileSessionTabsSheet({
   }
 
   return (
-    <BottomDrawer
+    <Sheet
       visible={visible}
       onClose={onClose}
       onAfterClose={() => {
@@ -189,7 +189,7 @@ export function MobileSessionTabsSheet({
           </Fragment>
         ))}
       </View>
-    </BottomDrawer>
+    </Sheet>
   )
 }
 
@@ -237,7 +237,7 @@ const styles = themedStyleSheet(() => ({
   title: { fontSize: 15, fontWeight: '600', color: colors.textPrimary },
   detail: { fontSize: 13, color: colors.textSecondary },
   time: { fontSize: 12, color: colors.textMuted, fontVariant: ['tabular-nums'] },
-  timeCurrent: { fontWeight: '600', color: colors.accentBlue },
+  timeCurrent: { fontWeight: '600', color: colors.accentText },
   // The All Bots row's unread dot, at row size.
-  unreadDot: { width: 8, height: 8, borderRadius: radii.pill, backgroundColor: colors.accentBlue }
+  unreadDot: { width: 8, height: 8, borderRadius: radii.pill, backgroundColor: colors.accent }
 }))

@@ -1,6 +1,6 @@
 import { View } from 'react-native'
-import { MobileSegmentedControl } from '../../../components/MobileSegmentedControl'
-import { SectionHeader } from '../../../components/list/ListGroup'
+import { SegmentedControl } from '@noop-ui/mobile/SegmentedControl'
+import { SectionHeader } from '@noop-ui/mobile/list/ListGroup'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import {
   sessionOptionDispatchUnconfirmed,
@@ -40,7 +40,7 @@ export function SessionOptionSegments({
   return (
     <View>
       <SectionHeader title={nativeChatSessionOptionLabel(descriptor, say)} />
-      <MobileSegmentedControl
+      <SegmentedControl
         segments={choices.map((choice) => ({
           value: choice.value,
           label: nativeChatSessionChoiceShortLabel(choice, say, descriptor.id)

@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import type { TextInputProps, TextInputInstance } from 'react-native'
-import { colors } from '../../../theme/mobile-theme'
-import { themedStyleSheet } from '../../../theme/themed-styles'
+import { colors } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 
 export type MobileNativeChatComposerFieldProps = Omit<
   TextInputProps,

@@ -1,5 +1,5 @@
-import { colors, getMobileColorScheme, radii, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors, getTheme, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 
 export const customKeyModalStyles = themedStyleSheet(() => ({
   header: {
@@ -141,7 +141,7 @@ export const customKeyModalStyles = themedStyleSheet(() => ({
     fontFamily: typography.monoFamily
   },
   chipGlyphSelected: {
-    color: getMobileColorScheme() === 'dark' ? 'rgba(10,10,10,0.5)' : 'rgba(255,255,255,0.5)'
+    color: getTheme().base === 'dark' ? 'rgba(10,10,10,0.5)' : 'rgba(255,255,255,0.5)'
   },
   moreLink: {
     paddingVertical: spacing.sm,

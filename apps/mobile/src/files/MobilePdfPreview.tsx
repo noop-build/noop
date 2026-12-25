@@ -1,13 +1,14 @@
 import { useCallback, useRef, useState } from 'react'
 import { useFocusEffect } from 'expo-router'
 import { ActivityIndicator, Text, View } from 'react-native'
-import { colors } from '../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { usePdfOpener } from '../platform/pdf-opener'
 import { PdfOpenRefusedError } from '../platform/pdf-opener-contract'
 import type { MobileFileMedia } from './mobile-file-media'
 import { filePreviewStyles as styles } from './mobile-file-preview-styles'
-import { MobileLoadErrorState, MobileStateButton } from '../components/MobileStateView'
+import { MobileLoadErrorState } from '../components/standard-state-views'
+import { Button } from '@noop-ui/mobile/Button'
 import { translate } from '../i18n/mobile-i18n'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 
@@ -80,7 +81,7 @@ export function MobilePdfPreview({ media }: { media: MobileFileMedia }) {
   }
   return (
     <View style={styles.state}>
-      <MobileStateButton label={t('files.pdfPreview.open', 'Open PDF')} onPress={open} />
+      <Button variant="outlined" size="small" label={t('files.pdfPreview.open', 'Open PDF')} onPress={open} />
     </View>
   )
 }

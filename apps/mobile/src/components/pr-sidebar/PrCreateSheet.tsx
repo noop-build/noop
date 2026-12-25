@@ -1,15 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import { ChevronsUpDown, Sparkles } from 'lucide-react-native'
-import { colors, pressedStyle, spacing } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { colors, pressedStyle, spacing } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
-import { triggerError, triggerSuccess } from '../../platform/haptics'
+import { triggerError, triggerSuccess } from '@noop-ui/mobile/platform/haptics'
 import { SheetHeader } from '../nav-bar/SheetHeader'
-import { SheetPrimaryButton } from '../SheetPrimaryButton'
-import { ListGroup, ListRow } from '../list/ListGroup'
-import { MobileSwitch } from '../MobileSwitch'
+import { Button } from '@noop-ui/mobile/Button'
+import { ListGroup, ListRow } from '@noop-ui/mobile/list/ListGroup'
+import { Switch } from '@noop-ui/mobile/Switch'
 import { normalizeHostedReviewHeadRef } from '../../../vendor/orca/shared/source-control/hosted-review/hosted-review-refs'
 import { hostedReviewCopy } from '../../source-control/hosted-review-copy'
 import {
@@ -371,7 +371,7 @@ export function PrCreateSheet({ tab }: { tab: MobilePrTab }) {
               key="draft"
               title={t('pullRequest.createSheet.draft', 'Create as draft')}
               accessory={
-                <MobileSwitch
+                <Switch
                   value={fields.draft}
                   onValueChange={(value) => update({ draft: value })}
                   disabled={creating}
@@ -385,7 +385,7 @@ export function PrCreateSheet({ tab }: { tab: MobilePrTab }) {
           ) : message ? (
             <Text style={message.error ? sheetStyles.error : sheetStyles.note}>{message.text}</Text>
           ) : null}
-          <SheetPrimaryButton
+          <Button
             label={title}
             busy={creating}
             disabled={fields.title.trim().length === 0 || !fields.base.trim() || generating}

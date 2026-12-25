@@ -1,13 +1,13 @@
 import { Text, View } from 'react-native'
 import { GitBranch, Sparkles } from 'lucide-react-native'
 import type { SmartWorkspaceSourceRow as SourceRow } from '../../vendor/orca/shared/new-workspace/smart-workspace-source-results'
-import { colors, radii, spacing } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors, radii, spacing } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import type { Translate } from '../i18n/mobile-i18n'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { TaskProviderLogo } from './TaskProviderLogo'
-import { ListRow } from './list/ListGroup'
+import { ListRow } from '@noop-ui/mobile/list/ListGroup'
 
 type Props = {
   row: SourceRow
@@ -33,7 +33,7 @@ function resolveRowContent(row: SourceRow, t: Translate): RowContent {
       }
     case 'create-branch':
       return {
-        icon: <GitBranch size={18} color={colors.accentBlue} />,
+        icon: <GitBranch size={18} color={colors.accentText} />,
         title: t('components.smartWorkspaceSourceRow.createBranch', 'Create branch "{{name}}"', {
           name: row.name
         }),

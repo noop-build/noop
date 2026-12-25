@@ -9,7 +9,7 @@ import {
 import { useFocusEffect, useNavigation } from 'expo-router'
 import { HOST_SESSION_ROUTE } from '../navigation/host-stack-navigation'
 import { useMobileSessionDictationSetup } from './use-mobile-session-dictation-setup'
-import { triggerError } from '../platform/haptics'
+import { triggerError } from '@noop-ui/mobile/platform/haptics'
 import { useClipboardWriter } from '../platform/clipboard'
 import {
   useMobileDictationDestination,

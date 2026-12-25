@@ -3,9 +3,9 @@ import { Animated, ScrollView, StyleSheet, Text, View, type HostInstance } from 
 import { DetailCardFocusBoundary, DetailCardLayer } from './detail-card-host'
 import type { AnchoredDetailCardState } from './use-anchored-detail-card'
 import { useDetailCardMotion } from './use-detail-card-motion'
-import { useReducedMotionEnabled } from '../platform/use-reduced-motion'
-import { colors, radii, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { useReducedMotionEnabled } from '@noop-ui/mobile/platform/use-reduced-motion'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 
 /** Below a trigger by the card's leading/top edges, or above it by its trailing/bottom edges. */

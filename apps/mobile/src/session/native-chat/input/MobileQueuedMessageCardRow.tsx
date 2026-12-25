@@ -10,7 +10,7 @@ import {
   Send,
   Trash2
 } from 'lucide-react-native'
-import { colors, pressedStyle } from '../../../theme/mobile-theme'
+import { colors, pressedStyle } from '@noop-ui/mobile/theme/theme'
 import { queuedMessageCardSteers } from '../../../../vendor/orca/shared/agent-session/view/structured-agent-session-queued-cards'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 import type { MobileQueuedMessageCard } from './mobile-structured-queued-message-cards'

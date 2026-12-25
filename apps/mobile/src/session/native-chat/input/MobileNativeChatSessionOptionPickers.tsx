@@ -10,11 +10,11 @@ import {
   ShieldCheck,
   type LucideIcon
 } from 'lucide-react-native'
-import { BottomDrawer } from '../../../components/bottom-drawer/BottomDrawer'
-import { ListGroup, LIST_LEADING_INSET, SectionHeader } from '../../../components/list/ListGroup'
+import { Sheet } from '@noop-ui/mobile/sheet/Sheet'
+import { ListGroup, LIST_LEADING_INSET, SectionHeader } from '@noop-ui/mobile/list/ListGroup'
 import { NavBarButton } from '../../../components/nav-bar/NavBarButton'
 import { SheetHeader } from '../../../components/nav-bar/SheetHeader'
-import { colors } from '../../../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 import { translate } from '../../../i18n/mobile-i18n'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
@@ -250,7 +250,7 @@ export function MobileNativeChatSessionOptionPickers({
           Keyboard.dismiss()
         }}
       />
-      <BottomDrawer
+      <Sheet
         visible={activeDescriptor !== undefined}
         onClose={closePicker}
         onAfterClose={() => {
@@ -350,7 +350,7 @@ export function MobileNativeChatSessionOptionPickers({
             ) : null}
           </View>
         ) : null}
-      </BottomDrawer>
+      </Sheet>
     </View>
   )
 }

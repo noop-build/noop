@@ -1,14 +1,14 @@
 import { ScrollView, Text, View } from 'react-native'
 import type { PRCommentGroup } from '../../../vendor/orca/shared/source-control/review-comments/pr-comment-groups'
 import { threadDiffLines } from '../../../vendor/orca/shared/github/pr-comment-diff-hunk'
-import { colors, spacing, typography } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { colors, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { openExternalLink } from '../../platform/external-link'
 import { useKeyboardOcclusion } from '../../platform/keyboard-occlusion'
 import { isResolvableComment } from '../../source-control/review/pr-comment-actions'
-import { MobileStateView } from '../MobileStateView'
+import { StateView } from '@noop-ui/mobile/StateView'
 import { PrMarkdown } from './PrMarkdown'
 import { PRCommentComposer } from './PRCommentComposer'
 import { PrCommentAvatar } from './PrCommentAvatar'
@@ -57,7 +57,7 @@ export function PrThreadScreen({
         onBack={onBack}
         backLabel={t('pullRequest.screens.backToComments', 'Back to comments')}
       >
-        <MobileStateView
+        <StateView
           title={t(
             'pullRequest.screens.threadGone',
             'This thread is no longer on the pull request.'

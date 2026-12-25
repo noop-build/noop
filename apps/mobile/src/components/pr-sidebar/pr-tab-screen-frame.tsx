@@ -2,13 +2,14 @@ import type { ReactNode } from 'react'
 import { View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ChevronLeft } from 'lucide-react-native'
-import { colors } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { colors } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { NavBar } from '../nav-bar/NavBar'
 import { NavBarButton } from '../nav-bar/NavBarButton'
-import { MobileLoadErrorState, MobileStateView } from '../MobileStateView'
+import { StateView } from '@noop-ui/mobile/StateView'
+import { MobileLoadErrorState } from '../standard-state-views'
 import type { MobilePrTab } from './use-mobile-pr-tab'
 
 export type ScreenProps = {
@@ -77,13 +78,13 @@ export function NotReady({ tab }: { tab: MobilePrTab }) {
   }
   if (state.kind === 'none') {
     return (
-      <MobileStateView
+      <StateView
         title={t('pullRequest.screens.noPullRequest', 'This branch has no pull request now.')}
       />
     )
   }
   return (
-    <MobileStateView loading title={t('components.prSidebar.loading', 'Loading pull request…')} />
+    <StateView loading title={t('components.prSidebar.loading', 'Loading pull request…')} />
   )
 }
 

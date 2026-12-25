@@ -2,7 +2,8 @@ import { ChevronRight, Laptop, Monitor, Server, type LucideIcon } from 'lucide-r
 import { Pressable, Text, View } from 'react-native'
 import type { Translate } from '../i18n/mobile-i18n'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { statusDotColor } from '../components/StatusDot'
+import { statusToneColor } from '@noop-ui/mobile/StatusDot'
+import { connectionStatusTone } from '../transport/connection/connection-status-tone'
 import type { ConnectionVerdict } from '../transport/connection/connection-health'
 import { verdictDisplayLabel } from '../transport/connection/connection-health'
 import { mobileConnectionPathAccessibilityLabel } from '../transport/connection/mobile-connection-path-label'
@@ -11,7 +12,7 @@ import { hostEndpointLabel } from '../transport/hosts/host-endpoint-label'
 import type { MobileConnectionPath } from '../transport/connection/stable-logical-rpc-client'
 import type { ConnectionState } from '../transport/connection/connection-state'
 import type { HostCatalogEntry, HostProfile } from '../host-catalog/host-profile'
-import { colors } from '../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { homeHostWorktreeSummary, type HostWorktreeInfo } from '../worktree/home-worktree-info'
 import { homeListStyles as styles } from './home-list-styles'
@@ -70,7 +71,7 @@ export function MobileHomeDesktopRow(props: {
     : credentialUnavailable
       ? { kind: 'warning', label: statusLabel }
       : props.verdict
-  const dotColor = statusDotColor(props.state, statusVerdict)
+  const dotColor = statusToneColor(connectionStatusTone(props.state, statusVerdict))
   // The words take the dot's severity, so an amber warning never reads red.
   const statusColor = PROBLEM_VERDICTS.has(statusVerdict.kind) ? dotColor : colors.textMuted
   const worktreeSummary = worktreeSummaries(props.worktreeInfo, t)

@@ -4,6 +4,18 @@
     "strict": true,
     "paths": {
       "@/*": ["./src/*"],
+      "@noop-ui/mobile/*": ["../../packages/noop-ui/mobile/src/*"],
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "react-native": ["./node_modules/react-native/types_generated/index.d.ts"],
+      "react-native-reanimated": ["./node_modules/react-native-reanimated"],
+      "react-native-gesture-handler": ["./node_modules/react-native-gesture-handler"],
+      "react-native-safe-area-context": ["./node_modules/react-native-safe-area-context"],
+      "react-native-svg": ["./node_modules/react-native-svg"],
+      "expo-haptics": ["./node_modules/expo-haptics"],
+      "lucide-react-native": ["./node_modules/lucide-react-native"],
+      "react-test-renderer": ["./node_modules/@types/react-test-renderer"],
+      "vitest": ["./node_modules/vitest"],
       "@noble/hashes/*": ["./node_modules/@noble/hashes/*"],
       "smol-toml": ["./node_modules/smol-toml"],
       "tweetnacl": ["./node_modules/tweetnacl"],
@@ -13,6 +25,11 @@
       "@orca/test-host/*": ["./vendor/orca/*"]
     }
   },
-  "include": ["**/*.ts", "**/*.tsx"],
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    "../../packages/noop-ui/mobile/src/**/*.ts",
+    "../../packages/noop-ui/mobile/src/**/*.tsx"
+  ],
   "exclude": ["vendor/**", "**/*.test.ts", "**/*.test.tsx", "**/*.test-fixture.ts"]
 }

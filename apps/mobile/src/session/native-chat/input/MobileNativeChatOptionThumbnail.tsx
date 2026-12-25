@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { Platform, Pressable, Text, View, type TextStyle } from 'react-native'
 import { MobileEdgeFade } from '../../../components/MobileEdgeFade'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
-import { colors, radii, spacing, typography, pressedStyle } from '../../../theme/mobile-theme'
-import { themedStyleSheet } from '../../../theme/themed-styles'
+import { colors, radii, spacing, typography, pressedStyle } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 
 const MAX_HEIGHT = 96 - spacing.sm * 2

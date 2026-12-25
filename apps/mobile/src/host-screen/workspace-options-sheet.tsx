@@ -1,15 +1,15 @@
 import { useMemo, type ReactNode } from 'react'
 import { ActivityIndicator, Text, View } from 'react-native'
 import { ChevronLeft } from 'lucide-react-native'
-import { colors } from '../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { useBackClaim } from '../navigation/use-back-claim'
 import {
-  BottomDrawer,
+  Sheet,
   OptionPager,
   useOptionPager,
   type OptionPagerControls
-} from '../components/bottom-drawer/BottomDrawer'
+} from '@noop-ui/mobile/sheet/Sheet'
 import { NavBarButton } from '../components/nav-bar/NavBarButton'
 import { SheetHeader } from '../components/nav-bar/SheetHeader'
 import {
@@ -29,7 +29,7 @@ import { resolveWorktreeHostId } from '../worktree/worktree-host-context-labels'
 import { withServerHosts } from '../worktree/server-workspaces'
 import { hostScreenStyles as styles } from './host-screen-styles'
 import type { HostScreenController } from './use-host-screen-controller'
-import { ListGroup, SectionHeader } from '../components/list/ListGroup'
+import { ListGroup, SectionHeader } from '@noop-ui/mobile/list/ListGroup'
 import { DrillRow } from './workspace-option-rows'
 import {
   WORKSPACE_OPTION_CONTROLS,
@@ -125,7 +125,7 @@ export function WorkspaceOptionsSheet({ controller }: { controller: HostScreenCo
   const { state } = controller
   const pager = useOptionPager<WorkspaceViewOptionKey>()
   return (
-    <BottomDrawer
+    <Sheet
       visible={state.showWorkspaceOptions}
       onClose={() => state.setShowWorkspaceOptions(false)}
       onAfterClose={pager.forget}
@@ -136,7 +136,7 @@ export function WorkspaceOptionsSheet({ controller }: { controller: HostScreenCo
         pager={pager}
         onDone={() => state.setShowWorkspaceOptions(false)}
       />
-    </BottomDrawer>
+    </Sheet>
   )
 }
 

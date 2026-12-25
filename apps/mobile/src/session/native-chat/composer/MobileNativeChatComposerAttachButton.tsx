@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { ActivityIndicator, Pressable } from 'react-native'
 import { Plus } from 'lucide-react-native'
-import { colors } from '../../../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
-import { ActionSheetModal } from '../../../components/ActionSheetModal'
+import { ActionSheet } from '@noop-ui/mobile/ActionSheet'
 import { mobileNativeChatAttachActions } from './mobile-native-chat-attach-actions'
 import {
   COMPOSER_CONTROL_HIT_SLOP,
   composerInputStyles as inputStyles
-} from '../../../components/composer-input/composer-input-styles'
+} from '@noop-ui/mobile/text-field/composer-input-styles'
 
 /** The composer's + button: the add-to-message sheet in a structured chat, else the photo library. */
 export function MobileNativeChatComposerAttachButton({
@@ -57,7 +57,7 @@ export function MobileNativeChatComposerAttachButton({
         )}
       </Pressable>
       {structured ? (
-        <ActionSheetModal
+        <ActionSheet
           visible={attachOpen}
           onClose={() => setAttachOpen(false)}
           actions={mobileNativeChatAttachActions({

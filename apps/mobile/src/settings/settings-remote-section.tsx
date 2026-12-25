@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Alert } from 'react-native'
-import { ActionSheetModal } from '../components/ActionSheetModal'
-import { ConfirmModal } from '../components/ConfirmModal'
+import { ActionSheet } from '@noop-ui/mobile/ActionSheet'
+import { ConfirmDialog } from '@noop-ui/mobile/ConfirmDialog'
 import { getHostListActionSheetActions } from '../host-list-action-sheet-actions'
 import { removeHostAndCloseClient } from '../host-catalog/host-removal-lifecycle'
 import { loadHostCatalog } from '../host-catalog/host-store'
@@ -11,7 +11,7 @@ import { useOpenMobileHostEdit } from '../host-screen/use-open-mobile-host-edit'
 import { MobileHomeHostList } from '../home/MobileHomeHostList'
 import type { MobileHomeData } from '../home/use-mobile-home-data'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { triggerMediumImpact } from '../platform/haptics'
+import { triggerMediumImpact } from '@noop-ui/mobile/platform/haptics'
 import {
   useDisconnectHostClient,
   useForceReconnect,
@@ -102,7 +102,7 @@ export function SettingsRemoteSection(props: { data: MobileHomeData }) {
         onOpenActions={openHostActions}
         onPairDesktop={pairDesktop}
       />
-      <ActionSheetModal
+      <ActionSheet
         visible={actionTarget != null}
         title={actionTarget?.name}
         message={
@@ -138,7 +138,8 @@ export function SettingsRemoteSection(props: { data: MobileHomeData }) {
         })}
         onClose={() => setActionTarget(null)}
       />
-      <ConfirmModal
+      <ConfirmDialog
+        cancelLabel={t('common.cancel', 'Cancel')}
         visible={confirmRemove != null}
         title={t('home.screen.removeHostTitle', 'Remove Host')}
         message={t('home.screen.removeHostMessage', 'Remove "{{name}}"? You can re-pair later.', {

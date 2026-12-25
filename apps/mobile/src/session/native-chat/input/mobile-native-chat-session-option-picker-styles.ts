@@ -1,6 +1,6 @@
-import { colors, spacing, typography } from '../../../theme/mobile-theme'
-import { themedStyleSheet } from '../../../theme/themed-styles'
-import { LIST_ROW_PADDING } from '../../../components/list/ListGroup'
+import { colors, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
+import { LIST_ROW_PADDING } from '@noop-ui/mobile/list/ListGroup'
 
 export const sessionOptionPickerStyles = themedStyleSheet(() => ({
   // The action row's only shrinkable item: a long label truncates before it pushes Send off.

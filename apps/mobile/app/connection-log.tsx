@@ -23,7 +23,7 @@ import { useMobileColorScheme } from '../src/theme/use-mobile-color-scheme'
 import { NATIVE_APP_LOG_ID } from '../src/diagnostics/native-render-log'
 import type { ConnectionLogEntry } from '../src/diagnostics/connection/connection-log-types'
 import type { HostProfile } from '../src/host-catalog/host-profile'
-import { pressedStyle } from '../src/theme/mobile-theme'
+import { pressedStyle } from '@noop-ui/mobile/theme/theme'
 
 // Keep empty snapshot identity stable or useSyncExternalStore rerenders forever.
 const EMPTY_ENTRIES: readonly ConnectionLogEntry[] = []

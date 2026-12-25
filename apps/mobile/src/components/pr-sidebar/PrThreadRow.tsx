@@ -22,15 +22,15 @@ import {
 } from '../../../vendor/orca/shared/source-control/review-comments/pr-comment-groups'
 import { isBotPRComment } from '../../../vendor/orca/shared/source-control/review-comments/pr-comment-audience'
 import { threadDiffLines } from '../../../vendor/orca/shared/github/pr-comment-diff-hunk'
-import { colors, pressedStyle, radii, spacing, typography } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { colors, pressedStyle, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { openExternalLink } from '../../platform/external-link'
 import { canEditComment, isResolvableComment } from '../../source-control/review/pr-comment-actions'
-import { ConfirmModal } from '../ConfirmModal'
+import { ConfirmDialog } from '@noop-ui/mobile/ConfirmDialog'
 import { PullDownMenu } from '../nav-bar/PullDownMenu'
-import type { ActionSheetAction } from '../ActionSheetModal'
+import type { ActionSheetAction } from '@noop-ui/mobile/ActionSheet'
 import { PrMarkdown } from './PrMarkdown'
 import { PRCommentComposer } from './PRCommentComposer'
 import { PrCommentAvatar } from './PrCommentAvatar'
@@ -223,7 +223,7 @@ export function PrThreadRow({
             {ask ? (
               <PrTextLink
                 accent
-                icon={<Sparkles size={14} color={colors.accentBlue} strokeWidth={2.2} />}
+                icon={<Sparkles size={14} color={colors.accentText} strokeWidth={2.2} />}
                 label={ask.label}
                 onPress={ask.onPress}
                 busy={ask.busy}
@@ -274,7 +274,8 @@ export function PrThreadRow({
         />
       ) : null}
       {canMutate ? (
-        <ConfirmModal
+        <ConfirmDialog
+          cancelLabel={t('common.cancel', 'Cancel')}
           visible={confirmDelete}
           title={t('pullRequest.commentCard.deleteConfirmTitle', 'Delete comment?')}
           message={t(

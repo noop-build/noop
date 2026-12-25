@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native'
-import { colors, spacing, radii, typography } from '../src/theme/mobile-theme'
-import { themedStyleSheet } from '../src/theme/themed-styles'
+import { colors, spacing, radii, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 
 export const pairScanStyles = themedStyleSheet(() => ({
   container: {

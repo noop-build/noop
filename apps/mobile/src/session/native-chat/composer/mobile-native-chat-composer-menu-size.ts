@@ -1,4 +1,4 @@
-import { MESSAGE_MIN_HEIGHT } from '../../../components/composer-input/composer-input-styles'
+import { MESSAGE_MIN_HEIGHT } from '@noop-ui/mobile/text-field/composer-input-styles'
 
 export const COMPOSER_MENU_MAX_HEIGHT = 300
 

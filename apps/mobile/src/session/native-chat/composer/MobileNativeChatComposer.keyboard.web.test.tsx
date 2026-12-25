@@ -12,7 +12,7 @@ vi.mock(
   () => import('./MobileNativeChatComposerAllocation.web')
 )
 vi.mock('./MobileNativeChatComposerField', () => import('./MobileNativeChatComposerField.web'))
-vi.mock('../../../platform/host-os', () => import('../../../platform/host-os.web'))
+vi.mock('@noop-ui/mobile/platform/host-os', () => import('@noop-ui/mobile/platform/host-os.web'))
 vi.mock('../../../platform/keyboard-occlusion', () => ({ useKeyboardOcclusion: () => 0 }))
 vi.mock('lucide-react-native', () => ({
   Plus: () => null,
@@ -23,7 +23,7 @@ vi.mock('lucide-react-native', () => ({
   FileText: () => null,
   Terminal: () => null
 }))
-vi.mock('../../../components/ActionSheetModal', () => ({ ActionSheetModal: () => null }))
+vi.mock('@noop-ui/mobile/ActionSheet', () => ({ ActionSheet: () => null }))
 vi.mock('../input/MobileNativeChatSessionOptionPickers', () => ({
   MobileNativeChatSessionOptionPickers: () => null
 }))

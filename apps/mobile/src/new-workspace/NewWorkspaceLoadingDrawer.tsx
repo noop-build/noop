@@ -10,8 +10,8 @@ import {
   View,
   useWindowDimensions
 } from 'react-native'
-import { BOTTOM_DRAWER_SHOW_DURATION_MS } from '../components/bottom-drawer/bottom-drawer-constants'
-import { bottomDrawerStyles } from '../components/bottom-drawer/bottom-drawer-styles'
+import { SHEET_SHOW_DURATION_MS } from '@noop-ui/mobile/sheet/sheet-constants'
+import { sheetStyles } from '@noop-ui/mobile/sheet/sheet-styles'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useResponsiveLayout } from '../layout/responsive-layout'
 import { useWindowSafeAreaInsets } from '../layout/side-safe-area'
@@ -20,8 +20,8 @@ import {
   downloadedMegabytesCaption
 } from '../mobile-web-shell/DownloadProgressBar'
 import type { ShellOverlayDownload } from '../mobile-web-shell/shell-overlay-load'
-import { colors, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 
 const CANCEL_DRAG_DISTANCE = 40
@@ -62,7 +62,7 @@ export function NewWorkspaceLoadingDrawer({
     const animation = visible
       ? Animated.timing(progress, {
           toValue: 1,
-          duration: BOTTOM_DRAWER_SHOW_DURATION_MS,
+          duration: SHEET_SHOW_DURATION_MS,
           useNativeDriver: true
         })
       : Animated.timing(presence, {
@@ -84,24 +84,24 @@ export function NewWorkspaceLoadingDrawer({
       pointerEvents={visible ? 'auto' : 'none'}
       testID="new-workspace-loading-drawer"
     >
-      <Animated.View style={[bottomDrawerStyles.backdrop, { opacity: progress }]}>
+      <Animated.View style={[sheetStyles.backdrop, { opacity: progress }]}>
         <Pressable
-          style={bottomDrawerStyles.backdropPressable}
+          style={sheetStyles.backdropPressable}
           onPress={onCancel}
           accessibilityLabel={t('common.cancel', 'Cancel')}
         />
       </Animated.View>
       <View
         style={[
-          bottomDrawerStyles.anchor,
-          isWideLayout && bottomDrawerStyles.anchorWide,
+          sheetStyles.anchor,
+          isWideLayout && sheetStyles.anchorWide,
           { paddingLeft: insets.left, paddingRight: insets.right }
         ]}
         pointerEvents="box-none"
       >
         <Animated.View
           style={[
-            bottomDrawerStyles.drawer,
+            sheetStyles.drawer,
             {
               width: '100%',
               maxWidth: isWideLayout ? modalMaxWidth : undefined,
@@ -111,8 +111,8 @@ export function NewWorkspaceLoadingDrawer({
           ]}
           {...dragToCancel.panHandlers}
         >
-          <View style={bottomDrawerStyles.handleHitArea}>
-            <View style={bottomDrawerStyles.handle} />
+          <View style={sheetStyles.handleHitArea}>
+            <View style={sheetStyles.handle} />
           </View>
           <View style={styles.body}>
             {download === null ? (

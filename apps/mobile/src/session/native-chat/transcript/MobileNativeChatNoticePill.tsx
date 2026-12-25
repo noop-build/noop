@@ -1,7 +1,7 @@
 import { Pressable, Text, type StyleProp, type ViewStyle } from 'react-native'
 import type { Play } from 'lucide-react-native'
-import { colors, pressedStyle, spacing } from '../../../theme/mobile-theme'
-import { themedStyleSheet } from '../../../theme/themed-styles'
+import { colors, pressedStyle, spacing } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { styles as chatStyles } from '../mobile-native-chat-view-styles'
 
 // The chat's small secondary action, as its Try Again on earlier messages.

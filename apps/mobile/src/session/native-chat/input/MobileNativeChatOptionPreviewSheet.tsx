@@ -1,12 +1,12 @@
 import { useMemo } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import type { AskQuestion } from '../../../../vendor/orca/shared/native-chat/input/native-chat-ask-types'
-import { KeyedBottomDrawer } from '../../../components/bottom-drawer/keyed-bottom-drawer'
+import { KeyedSheet } from '@noop-ui/mobile/sheet/keyed-sheet'
 import { SheetHeader } from '../../../components/nav-bar/SheetHeader'
-import { SheetPrimaryButton } from '../../../components/SheetPrimaryButton'
+import { Button } from '@noop-ui/mobile/Button'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
-import { colors, radii, spacing, typography, pressedStyle } from '../../../theme/mobile-theme'
-import { themedStyleSheet } from '../../../theme/themed-styles'
+import { colors, radii, spacing, typography, pressedStyle } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 
 const sheetKey = () => 'option-preview'
@@ -35,7 +35,7 @@ export function MobileNativeChatOptionPreviewSheet({
     [options]
   )
   return (
-    <KeyedBottomDrawer
+    <KeyedSheet
       sheet={viewedIndex}
       sheetKey={sheetKey}
       onClose={onClose}
@@ -82,7 +82,7 @@ export function MobileNativeChatOptionPreviewSheet({
                 ))}
               </ScrollView>
             ) : null}
-            <SheetPrimaryButton
+            <Button
               label={
                 selected.includes(index)
                   ? t('chat.ask.chosen', 'Chosen')
@@ -94,7 +94,7 @@ export function MobileNativeChatOptionPreviewSheet({
           </>
         )
       }}
-    </KeyedBottomDrawer>
+    </KeyedSheet>
   )
 }
 

@@ -3,8 +3,8 @@ import { memo, type ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import type { RuntimeWorktreeAgentRow } from '../../vendor/orca/shared/runtime-types'
 import { withoutNativeChatVisualDirectiveLines } from '../../vendor/orca/shared/native-chat/native-chat-visual-directive'
-import { colors, spacing, pressedStyle } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors, spacing, pressedStyle } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import {
   agentDisplayLabel,

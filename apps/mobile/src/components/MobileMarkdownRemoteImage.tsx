@@ -2,7 +2,7 @@ import { useContext, useEffect, useState } from 'react'
 import { Image, Pressable, StyleSheet, Text } from 'react-native'
 import { MarkdownLinkHandlerContext } from './markdown-link-handler'
 import { styles as markdownStyles } from './mobile-markdown-styles'
-import { pressedStyle } from '../theme/mobile-theme'
+import { pressedStyle } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 
 type Size = { width: number; height: number }

@@ -5,10 +5,11 @@ import type { SetupDecision as WorkspaceCreateSetupDecision } from '../../vendor
 import type { WorkspaceSshGate } from '../new-workspace/creation/workspace-ssh-gate'
 import type { useMobileComposerSource } from '../new-workspace/source-selection/use-mobile-composer-source'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
-import { BottomDrawer } from './bottom-drawer/BottomDrawer'
-import { MobileLoadErrorState, MobileStateView } from './MobileStateView'
+import { Sheet } from '@noop-ui/mobile/sheet/Sheet'
+import { StateView } from '@noop-ui/mobile/StateView'
+import { MobileLoadErrorState } from './standard-state-views'
 import { MobileAgentIcon } from './MobileAgentIcon'
-import { LIST_LEADING_INSET, ListGroup, SectionHeader, ListRow } from './list/ListGroup'
+import { LIST_LEADING_INSET, ListGroup, SectionHeader, ListRow } from '@noop-ui/mobile/list/ListGroup'
 import { SheetHeader } from './nav-bar/SheetHeader'
 import type { NewWorktreeAgentOption } from './new-worktree-agent-selection'
 import { newWorktreeFormStyles as styles } from './new-worktree-form-styles'
@@ -16,7 +17,7 @@ import type { SetupRunPolicy } from './new-worktree-modal-types'
 import { NewWorktreeFormOptions } from './NewWorktreeFormOptions'
 import { NewWorktreeProjectTargetFields } from './NewWorktreeProjectTargetFields'
 import { NewWorkspaceSshConnectionField } from './NewWorkspaceSshConnectionField'
-import { SheetPrimaryButton } from './SheetPrimaryButton'
+import { Button } from '@noop-ui/mobile/Button'
 import { SmartWorkspaceSourceField } from './SmartWorkspaceSourceField'
 
 type Composer = ReturnType<typeof useMobileComposerSource>
@@ -73,7 +74,7 @@ export function NewWorktreeFormSheet(props: {
     ? t('components.newWorktreeFormSheet.connectTargetFirst', 'Connect target first')
     : props.selectedAgent.label
   return (
-    <BottomDrawer visible={props.visible} interactive={props.interactive} onClose={props.onClose}>
+    <Sheet visible={props.visible} interactive={props.interactive} onClose={props.onClose}>
       <View style={styles.header}>
         <SheetHeader
           title={title}
@@ -87,7 +88,7 @@ export function NewWorktreeFormSheet(props: {
 
       {props.loading ? (
         <View style={styles.formPlaceholder}>
-          <MobileStateView
+          <StateView
             loading
             title={t('components.newWorktreeFormSheet.loadingProjects', 'Loading projects…')}
           />
@@ -97,7 +98,7 @@ export function NewWorktreeFormSheet(props: {
           <MobileLoadErrorState error={props.loadError} onRetry={props.onRetryLoad} />
         </View>
       ) : !props.hasRepos ? (
-        <MobileStateView
+        <StateView
           icon={FolderGit2}
           title={t('components.newWorktreeFormSheet.noProjectsFound', 'No projects found')}
         />
@@ -168,7 +169,7 @@ export function NewWorktreeFormSheet(props: {
 
           {props.error ? <Text style={styles.error}>{props.error}</Text> : null}
           <View style={styles.footer}>
-            <SheetPrimaryButton
+            <Button
               label={
                 gated ? t('components.newWorktreeFormSheet.connectTarget', 'Connect target') : title
               }
@@ -179,6 +180,6 @@ export function NewWorktreeFormSheet(props: {
           </View>
         </>
       )}
-    </BottomDrawer>
+    </Sheet>
   )
 }

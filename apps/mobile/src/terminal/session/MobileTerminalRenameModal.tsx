@@ -1,5 +1,5 @@
-import { BottomDrawer } from '../../components/bottom-drawer/BottomDrawer'
-import { TextInputSheetContent } from '../../components/TextInputModal'
+import { Sheet } from '@noop-ui/mobile/sheet/Sheet'
+import { TextPromptContent } from '@noop-ui/mobile/TextPrompt'
 import { useDraftRenameSheet } from '../../components/use-draft-rename-sheet'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useHostDisplay } from '../../host-descriptors/use-host-display'
@@ -31,14 +31,15 @@ export function MobileTerminalRenameModal({
   })
 
   return (
-    <BottomDrawer visible={renameTarget != null} onClose={() => setRenameTarget(null)}>
-      <TextInputSheetContent
+    <Sheet visible={renameTarget != null} onClose={() => setRenameTarget(null)}>
+      <TextPromptContent
+        cancelLabel={t('common.cancel', 'Cancel')}
         title={t('session.sheets.renameTerminal', 'Rename Terminal')}
         placeholder={t('session.sheets.terminalName', 'Terminal name')}
         {...sheet.sheetProps}
         onSubmit={(title) => void sheet.submit(title)}
         onCancel={() => setRenameTarget(null)}
       />
-    </BottomDrawer>
+    </Sheet>
   )
 }

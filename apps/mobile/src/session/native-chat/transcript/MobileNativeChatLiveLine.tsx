@@ -5,9 +5,9 @@ import { nativeChatReasoningDisclosureKey } from '../../../../vendor/orca/shared
 import { formatMobileNativeChatActiveTurnLabel } from './native-chat-turn-status-copy'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { INLINE_TEXT_SELECTION } from '../../../components/inline-text-selection'
-import { LoadingSpinner } from '../../../components/LoadingSpinner'
-import { colors, spacing, typography } from '../../../theme/mobile-theme'
-import { themedStyleSheet } from '../../../theme/themed-styles'
+import { Spinner } from '@noop-ui/mobile/Spinner'
+import { colors, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 import { MobileNativeChatReasoningBody } from './MobileNativeChatReasoningRow'
 import { MobileNativeChatRowOverlaysContext } from './mobile-native-chat-row-overlays'
@@ -49,7 +49,7 @@ export function MobileNativeChatLiveLine({
         accessibilityLiveRegion="polite"
       >
         <View style={styles.glyph}>
-          <LoadingSpinner size={15} color={colors.textMuted} />
+          <Spinner size={15} color={colors.textMuted} />
         </View>
         <Text style={styles.label} numberOfLines={1}>
           {label}

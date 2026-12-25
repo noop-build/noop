@@ -5,12 +5,12 @@ import { X } from 'lucide-react-native'
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useKeyboardOcclusion } from '../../platform/keyboard-occlusion'
-import { useReducedMotionEnabled } from '../../platform/use-reduced-motion'
-import { colors, feedback, radii, spacing } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { useReducedMotionEnabled } from '@noop-ui/mobile/platform/use-reduced-motion'
+import { colors, feedback, radii, spacing } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
-import { BOTTOM_DRAWER_EASING } from '../bottom-drawer/bottom-drawer-constants'
-import { MobileSearchField } from '../MobileSearchField'
+import { SHEET_EASING } from '@noop-ui/mobile/sheet/sheet-constants'
+import { SearchField } from '@noop-ui/mobile/text-field/SearchField'
 import { useMobileDictationClearance } from '../../dictation/mobile-dictation-host-context'
 
 const FADE_ID = 'bottom-search-bar-fade'
@@ -115,7 +115,8 @@ export function BottomSearchBar({
       <View style={styles.row}>
         {leading ? <LeadingSlot button={leading} hidden={searching} /> : null}
         <View style={styles.search}>
-          <MobileSearchField
+          <SearchField
+            clearLabel={t('components.searchField.clearSearch', 'Clear search')}
             value={value}
             onChangeText={onChangeText}
             placeholder={placeholder}
@@ -155,7 +156,7 @@ function LeadingSlot({ button, hidden }: { button: BarButton; hidden: boolean })
   useEffect(() => {
     shown.value = withTiming(hidden ? 0 : 1, {
       duration: reducedMotion === true ? 0 : LEADING_SLIDE_MS,
-      easing: BOTTOM_DRAWER_EASING
+      easing: SHEET_EASING
     })
   }, [hidden, reducedMotion, shown])
   // The page bundle has no worklet plugin, so web mappers read only the dependency list.
@@ -197,7 +198,7 @@ function RoundButton({ button, emphasis = false }: { button: BarButton; emphasis
     >
       <Icon
         size={20}
-        color={emphasis ? colors.onCreateActionFill : colors.textPrimary}
+        color={emphasis ? colors.bgBase : colors.textPrimary}
         strokeWidth={2.2}
       />
       {lit ? (
@@ -256,7 +257,7 @@ const styles = themedStyleSheet(() => ({
     elevation: 6
   },
   buttonEmphasis: {
-    backgroundColor: colors.createActionFill,
+    backgroundColor: colors.textPrimary,
     borderColor: 'transparent'
   },
   buttonLit: {
@@ -278,7 +279,7 @@ const styles = themedStyleSheet(() => ({
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.accentBlue
+    backgroundColor: colors.accent
   },
   badgeText: {
     color: colors.onAccent,

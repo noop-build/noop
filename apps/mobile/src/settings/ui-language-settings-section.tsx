@@ -1,4 +1,4 @@
-import { ListRow } from '../components/list/ListGroup'
+import { ListRow } from '@noop-ui/mobile/list/ListGroup'
 import { SUPPORTED_UI_LOCALES } from '../../vendor/orca/shared/ui-locale'
 import { UI_LANGUAGE_NATIVE_NAMES, UI_LANGUAGE_SYSTEM } from '../../vendor/orca/shared/ui-language'
 import { isMobilePseudoLocalizationEnabled, setMobilePseudoLocalization } from '../i18n/mobile-i18n'

@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native'
-import { colors, radii, spacing, typography } from '../../../theme/mobile-theme'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
 import { COMPOSER_INSET_TOP, COMPOSER_TUCK } from '../composer/mobile-native-chat-composer-styles'
-import { themedStyleSheet } from '../../../theme/themed-styles'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 
 // Keep 44pt targets inside the parent row because Android drops outside touches.
 const MIN_TOUCH_TARGET = 44

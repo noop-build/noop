@@ -2,11 +2,11 @@ import { useState, useCallback, useEffect, useRef, type ReactNode } from 'react'
 import { AppState } from 'react-native'
 import { useFocusEffect } from 'expo-router'
 import type { NotificationSettingsOperations } from './notification-settings-operations'
-import { ListRow } from '../components/list/ListGroup'
+import { ListRow } from '@noop-ui/mobile/list/ListGroup'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import type { NotificationPermissionState } from '../notifications/delivery-policy/notification-permissions'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { MobileSwitch } from '../components/MobileSwitch'
+import { Switch } from '@noop-ui/mobile/Switch'
 import { SettingsNote, SettingsScreen, SettingsSection } from './settings-screen-frame'
 
 const DEFAULT_PERMISSION_STATE: NotificationPermissionState = {
@@ -146,7 +146,7 @@ export default function NotificationsScreen({
             'Enable notifications'
           )}
           accessory={
-            <MobileSwitch
+            <Switch
               value={switchEnabled}
               testID="notification-enabled"
               accessibilityLabel={t(

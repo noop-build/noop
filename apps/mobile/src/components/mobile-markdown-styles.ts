@@ -1,6 +1,6 @@
 import { StyleSheet, type TextStyle } from 'react-native'
-import { colors, radii, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet, themedStyles } from '../theme/themed-styles'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet, themedStyles } from '@noop-ui/mobile/theme/themed-styles'
 
 /** Lifts the 13pt base to 14pt body text for documents (file preview, PR bodies); headings scale with it. */
 export const MOBILE_MARKDOWN_DOCUMENT_SCALE = 14 / 13
@@ -39,7 +39,7 @@ export const styles = themedStyleSheet(() => ({
     textDecorationLine: 'line-through'
   },
   link: {
-    color: colors.accentBlue,
+    color: colors.accentText,
     textDecorationLine: 'underline'
   },
   inlineCode: {
@@ -58,7 +58,7 @@ export const styles = themedStyleSheet(() => ({
   kbd: { borderWidth: 1, borderColor: colors.borderSubtle },
   ins: { textDecorationLine: 'underline' },
   inlineCodeLink: {
-    color: colors.accentBlue,
+    color: colors.accentText,
     textDecorationLine: 'underline'
   },
   callout: {
@@ -242,7 +242,7 @@ export const styles = themedStyleSheet(() => ({
     color: colors.textPrimary
   },
   footnoteReference: {
-    color: colors.accentBlue
+    color: colors.accentText
   },
   rule: {
     marginVertical: spacing.xs,

@@ -10,17 +10,17 @@ import {
   Sparkles,
   type LucideIcon
 } from 'lucide-react-native'
-import { colors, feedback, radii, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors, feedback, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { MessageBox } from '../components/composer-input/MessageBox'
-import { composerInputStyles } from '../components/composer-input/composer-input-styles'
+import { composerInputStyles } from '@noop-ui/mobile/text-field/composer-input-styles'
 import { KEYBOARD_COMMIT_BAR_CLEARANCE } from './mobile-source-control-screen-state'
 import type { MobileSourceControlState } from './use-mobile-source-control-state'
 import type { MobileSourceControlPrimaryAction } from './mobile-source-control-primary-action'
 import { AgentLaunchNotice } from '../components/AgentLaunchNotice'
-import { ConfirmModal } from '../components/ConfirmModal'
+import { ConfirmDialog } from '@noop-ui/mobile/ConfirmDialog'
 import type { MobileMergeConfirm } from './use-mobile-source-control-next-step'
 import type { MobileAgentLaunchAvailability } from '../session/agent-launch/mobile-agent-launch-availability'
 import type { PrAiTriageLaunchNotice } from './review/use-mobile-pr-ai-triage'
@@ -167,7 +167,8 @@ export function MobileSourceControlNextStepBar({
           </Text>
         </View>
       ) : null}
-      <ConfirmModal
+      <ConfirmDialog
+        cancelLabel={t('common.cancel', 'Cancel')}
         visible={mergeConfirm !== null}
         title={mergeConfirm?.title ?? ''}
         message={mergeConfirm?.message}

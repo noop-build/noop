@@ -2784,6 +2784,16 @@
       "updateToVersion": "Noop {{version}} に更新"
     },
     "appearance": {
+      "accent": {
+        "area": "彩度と明度",
+        "blue": "ブルー",
+        "coral": "コーラル",
+        "custom": "カスタム",
+        "customDescription": "ライトとダークのどちらでも文字が読みやすいよう、Noop が明るさを調整することがあります。",
+        "heading": "アクセントカラー",
+        "hex": "16進数カラー",
+        "hue": "色相"
+      },
       "language": {
         "description": "「システム」はこのデバイスの言語に従います。権限の確認画面には常にデバイスの言語が使われます。",
         "heading": "言語",

@@ -2,7 +2,7 @@ import { Plus } from 'lucide-react-native'
 import { Fragment, memo, useCallback } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { colors } from '../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { classifyConnection } from '../transport/connection/connection-health'
 import { resolveHomeHostConnectionState } from '../transport/hosts/home-host-auto-connect'
@@ -66,7 +66,7 @@ export function MobileHomeHostList(props: MobileHomeHostListProps) {
           style={({ pressed }) => [homeListStyles.actionRow, pressed && homeListStyles.rowPressed]}
           onPress={props.onPairDesktop}
         >
-          <Plus size={18} color={colors.accentBlue} />
+          <Plus size={18} color={colors.accentText} />
           <Text style={homeListStyles.actionLabel}>
             {t('home.desktops.pairDesktop', 'Pair a Desktop')}
           </Text>

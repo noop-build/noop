@@ -10,14 +10,14 @@ import {
 } from 'react-native'
 import { X } from 'lucide-react-native'
 import { useWindowSafeAreaInsets } from '../../../layout/side-safe-area'
-import { colors, feedback, radii, spacing } from '../../../theme/mobile-theme'
-import { themedStyleSheet } from '../../../theme/themed-styles'
+import { colors, feedback, radii, spacing } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import type { PanZoomSize } from '../../../../vendor/orca/shared/pan-zoom-view'
 import { MobilePanZoomImage } from '../../../components/MobilePanZoomImage'
-import { REDUCED_MOTION_FADE_MS, SHEET_CURVE } from '../../../components/sheet-motion-values'
-import { useReducedMotionEnabled } from '../../../platform/use-reduced-motion'
+import { REDUCED_MOTION_FADE_MS, SHEET_CURVE } from '@noop-ui/mobile/motion/sheet-motion-values'
+import { useReducedMotionEnabled } from '@noop-ui/mobile/platform/use-reduced-motion'
 
 const VIEWER_EASING = Easing.bezier(...SHEET_CURVE)
 const VIEWER_OPEN_MS = 250

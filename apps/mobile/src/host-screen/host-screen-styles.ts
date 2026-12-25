@@ -1,4 +1,4 @@
-import { themedStyles } from '../theme/themed-styles'
+import { themedStyles } from '@noop-ui/mobile/theme/themed-styles'
 import { hostScreenPrimaryStyles } from './host-screen-primary-styles'
 import { hostScreenSecondaryStyles } from './host-screen-secondary-styles'
 

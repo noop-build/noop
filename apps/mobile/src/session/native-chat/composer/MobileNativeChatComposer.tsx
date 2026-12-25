@@ -14,7 +14,7 @@ import { MobileNativeChatComposerAllocation } from './MobileNativeChatComposerAl
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Keyboard, View, type HostInstance, type TextInputInstance } from 'react-native'
 import type { NativeChatContextUsageSummary } from '../../../../vendor/orca/shared/native-chat/native-chat-context-usage-summary'
-import { colors } from '../../../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { MobileNativeChatComposerSuggestions } from './MobileNativeChatComposerMenu'
@@ -35,7 +35,7 @@ import {
 } from './mobile-native-chat-composer-paste'
 import { useMobileNativeChatComposerMenu } from './use-mobile-native-chat-composer-menu'
 import { mobileNativeChatComposerStyles as styles } from './mobile-native-chat-composer-styles'
-import { composerInputStyles as inputStyles } from '../../../components/composer-input/composer-input-styles'
+import { composerInputStyles as inputStyles } from '@noop-ui/mobile/text-field/composer-input-styles'
 import { MobileNativeChatComposerSendSlot } from './MobileNativeChatComposerSendSlot'
 import { MobileNativeChatEditActions } from './MobileNativeChatEditActions'
 import { useMobileNativeChatContextRing } from './MobileNativeChatContextUsageRing'
@@ -333,7 +333,7 @@ export function MobileNativeChatComposer({
               t('chat.composer.placeholder', 'Ask anything, @ to mention files, / for commands')
             }
             placeholderTextColor={colors.textMuted}
-            selectionColor={colors.accentBlue}
+            selectionColor={colors.accent}
             multiline
             editable={!editSession?.locked}
             // Why: never revoke `editable` — iOS resigns first responder on a focused

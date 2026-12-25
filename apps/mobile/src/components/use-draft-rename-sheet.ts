@@ -151,7 +151,7 @@ export function useDraftRenameSheet({
         ? t('common.retry', 'Retry')
         : unconfirmed
           ? t('hostMutation.saving', 'Saving')
-          : undefined
+          : t('common.save', 'Save')
     }
   }
 }

@@ -2788,6 +2788,16 @@
       "updateToVersion": "Noop {{version}} sürümüne güncelle"
     },
     "appearance": {
+      "accent": {
+        "area": "Doygunluk ve parlaklık",
+        "blue": "Mavi",
+        "coral": "Mercan",
+        "custom": "Özel",
+        "customDescription": "Noop, metnin açık ve koyu temada okunabilir kalması için tonu ayarlayabilir.",
+        "heading": "VURGU RENGİ",
+        "hex": "Hex renk",
+        "hue": "Ton"
+      },
       "language": {
         "description": "Sistem seçeneği bu cihazın dilini kullanır. İzin istekleri her zaman cihazın dilinde gösterilir.",
         "heading": "DİL",

@@ -17,7 +17,7 @@ import {
   triggerSuccess,
   triggerError,
   triggerEdgeBump
-} from '../../platform/haptics'
+} from '@noop-ui/mobile/platform/haptics'
 import {
   sameTerminalKeyboardAvoidanceMetrics,
   type TerminalKeyboardAvoidanceMetrics,

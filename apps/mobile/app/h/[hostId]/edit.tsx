@@ -13,10 +13,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Check, ChevronLeft } from 'lucide-react-native'
-import { colors, radii, spacing, typography, pressedStyle } from '../../../src/theme/mobile-theme'
+import { colors, radii, spacing, typography, pressedStyle } from '@noop-ui/mobile/theme/theme'
 import { NavBar } from '../../../src/components/nav-bar/NavBar'
 import { NavBarButton } from '../../../src/components/nav-bar/NavBarButton'
-import { themedStyleSheet } from '../../../src/theme/themed-styles'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../../src/theme/use-mobile-color-scheme'
 import { loadHosts, updateHostNameAndEndpoint } from '../../../src/host-catalog/host-store'
 import { displayHostEndpoint } from '../../../src/transport/hosts/host-endpoint'
@@ -29,13 +29,13 @@ import {
 import { removeHostAndCloseClient } from '../../../src/host-catalog/host-removal-lifecycle'
 import { useHostDisplay } from '../../../src/host-descriptors/use-host-display'
 import { leaveHostRoute } from '../../../src/host-route-exit'
-import { ConfirmModal } from '../../../src/components/ConfirmModal'
-import { ListGroup, ListRow } from '../../../src/components/list/ListGroup'
+import { ConfirmDialog } from '@noop-ui/mobile/ConfirmDialog'
+import { ListGroup, ListRow } from '@noop-ui/mobile/list/ListGroup'
 import type { HostProfile } from '../../../src/host-catalog/host-profile'
-import { hostOs } from '../../../src/platform/host-os'
+import { hostOs } from '@noop-ui/mobile/platform/host-os'
 import { translate } from '../../../src/i18n/mobile-i18n'
 import { useMobileTranslation } from '../../../src/i18n/use-mobile-translation'
-import { TextField } from '../../../src/components/composer-input/TextField'
+import { TextField } from '@noop-ui/mobile/text-field/TextField'
 
 export default function EditHostScreen() {
   useMobileColorScheme()
@@ -321,7 +321,8 @@ export default function EditHostScreen() {
           </ScrollView>
         </KeyboardAvoidingView>
       )}
-      <ConfirmModal
+      <ConfirmDialog
+        cancelLabel={t('common.cancel', 'Cancel')}
         visible={confirmRemove}
         title={t('home.screen.removeHostTitle', 'Remove Host')}
         message={t('home.screen.removeHostMessage', 'Remove "{{name}}"? You can re-pair later.', {

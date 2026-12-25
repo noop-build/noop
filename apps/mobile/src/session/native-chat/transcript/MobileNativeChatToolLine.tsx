@@ -22,7 +22,7 @@ import { MobileSourceCopyButton } from '../../../components/MobileSourceCopyButt
 import { MobileSyntaxSegments } from '../../../components/MobileSyntaxSegments'
 import { MarkdownLinkHandlerContext } from '../../../components/markdown-link-handler'
 import { INLINE_TEXT_SELECTION } from '../../../components/inline-text-selection'
-import { colors, pressedStyle } from '../../../theme/mobile-theme'
+import { colors, pressedStyle } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 import { highlightMobileCode } from '../../../files/session-documents/mobile-file-syntax'
 import { MobileNativeChatToolGlyph } from './MobileNativeChatToolIcon'

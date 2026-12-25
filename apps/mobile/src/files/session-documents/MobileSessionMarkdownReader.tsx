@@ -4,12 +4,13 @@ import { RefreshCw } from 'lucide-react-native'
 import { MobileRichMarkdownEditor } from '../../components/MobileRichMarkdownEditor'
 import { resolveMarkdownFloatingActionsBottom } from './markdown-floating-actions-layout'
 import { markdownReaderStatusText } from './mobile-markdown-reader-status'
-import { colors, spacing, pressedStyle } from '../../theme/mobile-theme'
+import { colors, spacing, pressedStyle } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { styles } from '../../session/mobile-session-styles'
 import type { MarkdownDocState } from './session-document-state'
-import { MobileLoadErrorState, MobileStateView } from '../../components/MobileStateView'
+import { StateView } from '@noop-ui/mobile/StateView'
+import { MobileLoadErrorState } from '../../components/standard-state-views'
 import { useDocumentEditDraft } from '../../drafts/use-document-edit-draft'
 import { DocumentEditDraftOfferBar } from '../../drafts/DocumentEditDraftOfferBar'
 
@@ -53,7 +54,7 @@ export function MarkdownReader({
   })
   if (!doc || doc.status === 'loading') {
     return (
-      <MobileStateView loading title={t('session.markdownReader.loading', 'Loading document…')} />
+      <StateView loading title={t('session.markdownReader.loading', 'Loading document…')} />
     )
   }
   if (doc.status === 'error') {

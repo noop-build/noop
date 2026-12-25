@@ -11,7 +11,7 @@ import {
   type ScrollViewInstance
 } from 'react-native'
 import { Check } from 'lucide-react-native'
-import { useWorkingPulse } from '../../../components/use-working-motion'
+import { useWorkingPulse } from '@noop-ui/mobile/motion/use-working-motion'
 import { MobileNativeChatReplyRevealsContext } from './mobile-native-chat-reply-reveals'
 import {
   nativeChatToolActivityCopy,
@@ -29,7 +29,7 @@ import type {
   NativeChatToolCallBlock
 } from '../../../../vendor/orca/shared/native-chat/native-chat-types'
 import { buildNativeChatTaskListRows } from '../../../../vendor/orca/shared/native-chat/input/native-chat-task-list-history'
-import { colors, pressedStyle } from '../../../theme/mobile-theme'
+import { colors, pressedStyle } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 import { MobileNativeChatToolGlyph } from './MobileNativeChatToolIcon'
 import { MobileNativeChatToolLine } from './MobileNativeChatToolLine'

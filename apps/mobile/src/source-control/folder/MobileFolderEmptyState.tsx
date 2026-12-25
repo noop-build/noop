@@ -5,12 +5,12 @@ import type { Repo } from '../../../vendor/orca/shared/repo-types'
 import { projectGroupIdFromRepoId } from '../../../vendor/orca/shared/folder-workspaces/folder-workspace-worktree'
 import { getRepoExecutionHostId } from '../../../vendor/orca/shared/execution-host'
 import { WORKTREE_CREATE_EXACT_NAME_RUNTIME_CAPABILITY } from '../../../vendor/orca/shared/worktree-runtime-capabilities'
-import { ListGroup, ListRow, SectionHeader } from '../../components/list/ListGroup'
-import { MobileStateView } from '../../components/MobileStateView'
+import { ListGroup, ListRow, SectionHeader } from '@noop-ui/mobile/list/ListGroup'
+import { StateView } from '@noop-ui/mobile/StateView'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useHostQuery } from '../../query/host-query'
-import { colors, spacing } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { colors, spacing } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useHostClient } from '../../transport/connection/host-client-hooks'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import {
@@ -98,7 +98,7 @@ export function MobileFolderEmptyState(props: Props) {
 
   return (
     <ScrollView contentContainerStyle={styles.scroll}>
-      <MobileStateView
+      <StateView
         icon={GitBranch}
         title={t('sourceControl.folder.emptyTitle', 'No attached worktrees yet')}
         message={t(
@@ -138,7 +138,7 @@ export function MobileFolderEmptyState(props: Props) {
             </View>
           </View>
         ) : null}
-      </MobileStateView>
+      </StateView>
     </ScrollView>
   )
 }

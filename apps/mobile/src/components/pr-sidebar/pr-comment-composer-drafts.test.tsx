@@ -11,7 +11,7 @@ vi.mock('react-native', () => ({ Pressable: () => null }))
 vi.mock('lucide-react-native', () => ({ X: () => null }))
 vi.mock('../../theme/use-mobile-color-scheme', () => ({ useMobileColorScheme: () => 'light' }))
 vi.mock('../composer-input/MessageBox', () => ({ MessageBox: hosts.Box }))
-vi.mock('../composer-input/composer-input-styles', () => ({ composerInputStyles: {} }))
+vi.mock('@noop-ui/mobile/text-field/composer-input-styles', () => ({ composerInputStyles: {} }))
 
 import { publishPageDeviceStore } from '../../mobile-web-shell/bridge/page-device-store'
 import { resetDurableDraftFieldsForTests } from '../../drafts/durable-draft-fields'

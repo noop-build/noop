@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { getResponsiveLayoutMetrics } from './responsive-layout-metrics'
-import { spacing } from '../theme/mobile-theme'
+import { spacing } from '@noop-ui/mobile/theme/theme'
 
 describe('responsive layout metrics', () => {
   it('uses capped tablet layout for iPad portrait and landscape windows', () => {

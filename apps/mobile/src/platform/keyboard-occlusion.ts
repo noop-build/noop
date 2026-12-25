@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Dimensions, Keyboard } from 'react-native'
 import { subscribeReservedRegionChanges } from '../layout/reserved-regions'
-import { hostOs } from './host-os'
+import { hostOs } from '@noop-ui/mobile/platform/host-os'
 
 export type SoftKeyboardState = { readonly height: number; readonly visible: boolean }
 

@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Copy, ExternalLink, Globe } from 'lucide-react-native'
-import { ActionSheetModal, type ActionSheetAction } from '../../../components/ActionSheetModal'
+import { ActionSheet, type ActionSheetAction } from '@noop-ui/mobile/ActionSheet'
 import { openExternalLink } from '../../../platform/external-link'
 import { useClipboardWriter } from '../../../platform/clipboard'
-import { triggerError, triggerSuccess } from '../../../platform/haptics'
+import { triggerError, triggerSuccess } from '@noop-ui/mobile/platform/haptics'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 
 // Choices for a tapped chat link: Noop's browser on the host, the phone's browser, or the clipboard.
@@ -56,7 +56,7 @@ export function MobileLinkActionSheet(props: {
     }
   )
   return (
-    <ActionSheetModal
+    <ActionSheet
       visible={visible}
       title={url}
       actions={actions}

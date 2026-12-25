@@ -3,11 +3,8 @@ import { useHostConnectionInputs } from '../transport/connection/client-context-
 import { View } from 'react-native'
 import { GitBranch, RefreshCw } from 'lucide-react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import {
-  MobileLoadErrorState,
-  MobileOfflineState,
-  MobileStateView
-} from '../components/MobileStateView'
+import { StateView } from '@noop-ui/mobile/StateView'
+import { MobileLoadErrorState, MobileOfflineState } from '../components/standard-state-views'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { connectionRetryAction } from '../transport/connection/connection-retry-action'
@@ -21,11 +18,11 @@ import {
   resolveMobileSourceControlReviewInputs
 } from './mobile-source-control-primary-action'
 import { MobileSourceControlModals } from './MobileSourceControlModals'
-import { MobileSegmentedControl } from '../components/MobileSegmentedControl'
+import { SegmentedControl } from '@noop-ui/mobile/SegmentedControl'
 import { MobileSourceControlHubCommitsPage } from './MobileSourceControlHubCommitsPage'
 import { MobileSourceControlNextStepBar } from './MobileSourceControlNextStepBar'
 import { useMobileSourceControlNextStep } from './use-mobile-source-control-next-step'
-import { OptionPager } from '../components/bottom-drawer/BottomDrawer'
+import { OptionPager } from '@noop-ui/mobile/sheet/Sheet'
 import { useSourceControlHubNavigation } from './use-source-control-hub-navigation'
 import { styles } from './mobile-source-control-styles'
 import { hubStyles } from './mobile-source-control-hub-styles'
@@ -267,7 +264,7 @@ export function MobileSourceControlPanel({
       onOpenPrWeb={prWebUrl ? () => openMobilePrUrl(prWebUrl) : undefined}
       prNumber={prWebNumber}
       accessory={
-        <MobileSegmentedControl
+        <SegmentedControl
           segments={SOURCE_CONTROL_HUB_TABS.map((tab) => ({
             value: tab,
             label: SOURCE_CONTROL_HUB_TAB_LABELS[tab]
@@ -291,9 +288,9 @@ export function MobileSourceControlPanel({
   })
   const statusGate =
     screenState.kind === 'loading' ? (
-      <MobileStateView loading title={t('sourceControl.panel.loading', 'Loading changes…')} />
+      <StateView loading title={t('sourceControl.panel.loading', 'Loading changes…')} />
     ) : screenState.kind === 'unavailable' ? (
-      <MobileStateView
+      <StateView
         icon={GitBranch}
         title={t('sourceControl.panel.unavailableTitle', 'Source Control Unavailable')}
         message={screenState.message}

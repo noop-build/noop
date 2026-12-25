@@ -1,8 +1,8 @@
 import { ActivityIndicator, Pressable } from 'react-native'
 import { ArrowUp } from 'lucide-react-native'
-import { colors } from '../../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
-import { COMPOSER_CONTROL_HIT_SLOP, composerInputStyles as styles } from './composer-input-styles'
+import { COMPOSER_CONTROL_HIT_SLOP, composerInputStyles as styles } from '@noop-ui/mobile/text-field/composer-input-styles'
 
 export function ComposerSendButton({
   onPress,

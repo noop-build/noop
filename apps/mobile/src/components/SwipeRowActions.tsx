@@ -9,11 +9,11 @@ import Animated, {
   useSharedValue,
   withTiming
 } from 'react-native-reanimated'
-import { feedback, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { feedback, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
-import { useDrawerReducedMotion } from './bottom-drawer/bottom-drawer-constants'
-import { SHEET_CURVE } from './sheet-motion-values'
+import { useSheetReducedMotion } from '@noop-ui/mobile/sheet/sheet-constants'
+import { SHEET_CURVE } from '@noop-ui/mobile/motion/sheet-motion-values'
 
 // The width an action uncovers; a swipe past half of it settles open.
 const ACTION_WIDTH = 84
@@ -47,7 +47,7 @@ export function SwipeRowActions({
   children: (guardPress: (onPress: () => void) => () => void) => ReactNode
 }) {
   useMobileColorScheme()
-  const reducedMotion = useDrawerReducedMotion()
+  const reducedMotion = useSheetReducedMotion()
   const offset = useSharedValue(0)
   const start = useSharedValue(0)
   // When the last drag ended: on the web, releasing a mouse drag also clicks the row.

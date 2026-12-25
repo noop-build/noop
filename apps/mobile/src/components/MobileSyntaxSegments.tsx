@@ -3,8 +3,8 @@ import type {
   MobileSyntaxSegment,
   MobileSyntaxTokenKind
 } from '../files/session-documents/mobile-file-syntax'
-import { colors } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 
 export function MobileSyntaxSegments({ segments }: { segments: MobileSyntaxSegment[] }) {

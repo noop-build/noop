@@ -28,7 +28,7 @@ import type { MobileNativeChatVisualRender } from '../visual/mobile-native-chat-
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import { nativeChatHostStatusCopy } from './native-chat-notice-copy'
-import { pressedStyle } from '../../../theme/mobile-theme'
+import { pressedStyle } from '@noop-ui/mobile/theme/theme'
 
 export function Prose({
   rowKey,

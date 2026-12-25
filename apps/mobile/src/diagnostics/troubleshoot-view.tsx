@@ -17,13 +17,13 @@ import {
   XCircle,
   AlertTriangle
 } from 'lucide-react-native'
-import { colors, spacing } from '../theme/mobile-theme'
+import { colors, spacing } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { troubleshootCommonIssues } from './troubleshoot-common-issues'
 import { troubleshootScreenStyles as styles } from './troubleshoot-screen-styles'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { SettingsNavBar, settingsScreenStyles } from '../settings/settings-screen-frame'
-import { LIST_LEADING_INSET, ListGroup, SectionHeader, ListRow } from '../components/list/ListGroup'
+import { LIST_LEADING_INSET, ListGroup, SectionHeader, ListRow } from '@noop-ui/mobile/list/ListGroup'
 export type DiagnosticStatus = 'idle' | 'running' | 'done'
 
 export type CheckResult = {

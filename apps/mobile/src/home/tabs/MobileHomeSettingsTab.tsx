@@ -6,8 +6,8 @@ import { PendingCredentialCleanupCard } from '../../settings/pending-credential-
 import { SettingsAppUpdateSection } from '../../settings/settings-app-update-section'
 import { SettingsMenuSections } from '../../settings/settings-menu-screen'
 import { SettingsRemoteSection } from '../../settings/settings-remote-section'
-import { spacing } from '../../theme/mobile-theme'
-import { themedStyleSheet } from '../../theme/themed-styles'
+import { spacing } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import type { MobileHomeData } from '../use-mobile-home-data'
 import { MobileHomeTabHeader } from './MobileHomeTabHeader'
 

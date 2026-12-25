@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { ActivityIndicator, Pressable, SectionList, Text, View } from 'react-native'
-import { SectionHeader } from '../components/list/ListGroup'
-import { colors } from '../theme/mobile-theme'
+import { SectionHeader } from '@noop-ui/mobile/list/ListGroup'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { BranchFileRow, ChangeFileRow, type FileRowState } from './MobileSourceControlFileRows'
 import type {
   MobileBranchEntryView,
@@ -9,6 +9,7 @@ import type {
 } from './mobile-source-control-screen-state'
 import type { MobileSourceControlState } from './use-mobile-source-control-state'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
+import { useTheme } from '@noop-ui/mobile/theme/use-theme'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { styles } from './mobile-source-control-styles'
 import { hubStyles } from './mobile-source-control-hub-styles'
@@ -53,7 +54,8 @@ export function MobileSourceControlFileList({
   bottomInset: number
   stageAllInBar?: boolean
 }) {
-  const colorScheme = useMobileColorScheme()
+  useMobileColorScheme()
+  const theme = useTheme()
   const t = useMobileTranslation()
   const busy = state.busyAction !== null
   const merging = state.status?.conflictOperation === 'merge'
@@ -135,7 +137,7 @@ export function MobileSourceControlFileList({
     <SectionList<FileEntry, FileSection>
       style={hubStyles.tabBody}
       sections={sections}
-      extraData={colorScheme}
+      extraData={theme}
       ListHeaderComponent={<>{header}</>}
       renderItem={({ item }) =>
         isWorkingTreeEntry(item) ? (

@@ -1,12 +1,12 @@
 import { ActivityIndicator, Pressable } from 'react-native'
 import { Square } from 'lucide-react-native'
-import { colors } from '../../../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import {
   COMPOSER_CONTROL_HIT_SLOP,
   composerInputStyles as styles
-} from '../../../components/composer-input/composer-input-styles'
+} from '@noop-ui/mobile/text-field/composer-input-styles'
 import { MobileNativeChatControlSwap } from './mobile-native-chat-control-swap'
 
 // held tracks this phone’s in-flight Stop request, not the host’s stopping status.

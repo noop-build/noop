@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
-import { colors, spacing } from '../theme/mobile-theme'
+import { colors, spacing } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 
 export function MobileEdgeFade({

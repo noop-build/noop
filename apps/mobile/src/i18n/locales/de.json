@@ -2788,6 +2788,16 @@
       "updateToVersion": "Auf Noop {{version}} aktualisieren"
     },
     "appearance": {
+      "accent": {
+        "area": "Sättigung und Helligkeit",
+        "blue": "Blau",
+        "coral": "Koralle",
+        "custom": "Benutzerdefiniert",
+        "customDescription": "Noop passt den Farbton eventuell an, damit Text im hellen und dunklen Modus lesbar bleibt.",
+        "heading": "AKZENTFARBE",
+        "hex": "Hex-Farbe",
+        "hue": "Farbton"
+      },
       "language": {
         "description": "„System“ übernimmt die Gerätesprache. Berechtigungsabfragen verwenden immer die Gerätesprache.",
         "heading": "SPRACHE",

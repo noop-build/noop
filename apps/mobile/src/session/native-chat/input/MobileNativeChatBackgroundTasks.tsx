@@ -35,8 +35,8 @@ import {
 } from '../../../../vendor/orca/shared/background-task-roster'
 import { AGENT_WORKING_COLOR, AgentStateDot } from '../../../components/AgentStateDot'
 import { useNow } from '../../../hooks/use-now'
-import { colors, radii, spacing, typography } from '../../../theme/mobile-theme'
-import { themedStyleSheet } from '../../../theme/themed-styles'
+import { colors, radii, spacing, typography } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 import type { MobileStructuredBackgroundTasks } from './use-mobile-structured-background-tasks'
 import {

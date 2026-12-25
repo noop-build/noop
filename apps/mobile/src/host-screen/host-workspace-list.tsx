@@ -10,8 +10,8 @@ import {
 } from 'react-native'
 import { ChevronRight, FolderTree, Pin } from 'lucide-react-native'
 import { AuthFailedBanner } from '../components/AuthFailedBanner'
-import { Presence } from '../components/AutoHeight'
-import { DisclosureChevron } from '../components/DisclosureChevron'
+import { Presence } from '@noop-ui/mobile/AutoHeight'
+import { Disclosure } from '@noop-ui/mobile/Disclosure'
 import { HostDiagnosticsLink } from '../components/HostDiagnosticsLink'
 import { HostOfflineBanner, useHostOfflineBanner } from '../components/HostOfflineBanner'
 import { isConnectionOutage } from '../transport/connection/connection-health'
@@ -20,8 +20,9 @@ import { MobileRepoIcon } from '../components/MobileRepoIcon'
 import type { CollapsingTitle } from '../components/nav-bar/PageTitle'
 import { WorktreeListRow } from '../components/WorktreeListRow'
 import { WORKTREE_ROW_LAYOUT } from '../components/worktree-list-row-layout'
-import { colors, spacing } from '../theme/mobile-theme'
+import { colors, spacing } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
+import { useTheme } from '@noop-ui/mobile/theme/use-theme'
 import { getWorktreeRowIdentity } from '../worktree/worktree-host-row-identity'
 import {
   HostWorkspaceListReopen,
@@ -51,7 +52,8 @@ export function HostWorkspaceList({
   /** The host name at the top of the list, folding into the bar as it scrolls. */
   pageTitle?: { element: ReactElement; collapsing: CollapsingTitle }
 }) {
-  const colorScheme = useMobileColorScheme()
+  useMobileColorScheme()
+  const theme = useTheme()
   const {
     actions,
     activeWorktreeScroll,
@@ -284,7 +286,7 @@ export function HostWorkspaceList({
           {...pageTitle?.collapsing.touchHandlers}
           scrollEventThrottle={16}
           sections={sections}
-          extraData={colorScheme}
+          extraData={theme}
           keyExtractor={({ row, view }) => view.sectionListKey ?? getWorktreeRowIdentity(row)}
           stickySectionHeadersEnabled={false}
           // Why: keep the search IME up while tapping clear.
@@ -366,9 +368,9 @@ const HostSectionHeader = memo(function HostSectionHeader(props: {
         onPress={() => props.onToggle(props.collapseKey)}
       >
         <View style={styles.sectionChevron}>
-          <DisclosureChevron expanded={!props.collapsed} collapsedDeg={0} expandedDeg={90}>
+          <Disclosure expanded={!props.collapsed} collapsedDeg={0} expandedDeg={90}>
             <ChevronRight size={12} color={colors.textMuted} />
-          </DisclosureChevron>
+          </Disclosure>
         </View>
         {props.icon === 'pin' && (
           <Pin size={12} color={colors.textMuted} style={styles.sectionIcon} />

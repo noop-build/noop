@@ -2,7 +2,7 @@ import { createElement, type ReactNode } from 'react'
 import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NotificationOnboardingPreview } from './NotificationOnboardingPreview'
-import { findAllByHostType } from '../test-support/react-test-renderer-host-nodes'
+import { findAllByHostType } from '@noop-ui/mobile/test-support/react-test-renderer-host-nodes'
 
 const mocks = vi.hoisted(() => {
   const anim = () => ({ start: vi.fn(), stop: vi.fn() })

@@ -11,8 +11,8 @@ import {
   View
 } from 'react-native'
 import { FileText, Image as ImageIcon, X } from 'lucide-react-native'
-import { colors, concentricRadius, radii, spacing, pressedStyle } from '../../../theme/mobile-theme'
-import { themedStyleSheet } from '../../../theme/themed-styles'
+import { colors, concentricRadius, radii, spacing, pressedStyle } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../../../theme/use-mobile-color-scheme'
 import { formatPreviewByteLength } from '../../../files/mobile-file-preview-response'
 import type { PendingNativeChatImage } from './mobile-native-chat-image-attachment'
@@ -118,7 +118,7 @@ export function MobileNativeChatComposerAttachments({
                 { name: chatTextAttachmentName(file.name, pastedText) }
               )}
             >
-              <ActivityIndicator size="small" color={colors.onAccent} />
+              <ActivityIndicator size="small" color="#ffffff" />
             </View>
           ) : null}
           {onRemoveFile ? (

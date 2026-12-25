@@ -1,5 +1,5 @@
-import { ListRow } from './list/ListGroup'
-import { MobileSwitch } from './MobileSwitch'
+import { ListRow } from '@noop-ui/mobile/list/ListGroup'
+import { Switch } from '@noop-ui/mobile/Switch'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 
 /** The Smart rail setting: keys for what the terminal's agent is doing, at the front of the key row. */
@@ -17,7 +17,7 @@ export function SmartRailRow({
       title={title}
       subtitle={t('components.smartRailRow.subtitle', 'Shows keys for what your agent is doing')}
       accessory={
-        <MobileSwitch accessibilityLabel={title} value={enabled} onValueChange={onChange} />
+        <Switch accessibilityLabel={title} value={enabled} onValueChange={onChange} />
       }
     />
   )

@@ -11,7 +11,7 @@ import { MobileNativeChatComposer as NativeChatComposer } from './MobileNativeCh
 import {
   findAllByHostType,
   findByHostType
-} from '../../../test-support/react-test-renderer-host-nodes'
+} from '@noop-ui/mobile/test-support/react-test-renderer-host-nodes'
 
 import { captureMobileNativeChatTextDestination } from './mobile-native-chat-draft-inputs'
 
@@ -26,13 +26,13 @@ function MobileNativeChatComposer({
   return createElement(NativeChatComposer, { ...props, getComposerEditGeneration })
 }
 
-vi.mock('../../../components/MobileSwitch', () => ({ MobileSwitch: 'Switch' }))
+vi.mock('@noop-ui/mobile/Switch', () => ({ Switch: 'Switch' }))
 vi.mock('./MobileNativeChatContextUsageRing', () => ({
   useMobileNativeChatContextRing: () => ({ barProps: {}, ring: null })
 }))
 // BottomDrawer also carries the option pager, which loads Reanimated at import.
 vi.mock('react-native-reanimated', async () =>
-  (await import('../../../test-support/reanimated-pager-stub')).reanimatedPagerStub()
+  (await import('@noop-ui/mobile/test-support/reanimated-pager-stub')).reanimatedPagerStub()
 )
 vi.mock('react-native', async () => {
   const React = await import('react')
@@ -70,11 +70,11 @@ vi.mock('lucide-react-native', () => ({
   X: 'X'
 }))
 
-vi.mock('../../../components/bottom-drawer/mounted-bottom-drawer', () => ({
-  MountedBottomDrawer: 'BottomDrawer'
+vi.mock('@noop-ui/mobile/sheet/mounted-sheet', () => ({
+  MountedSheet: 'BottomDrawer'
 }))
-vi.mock('../../../components/bottom-drawer/bottom-drawer-modal-host-scope', () => ({
-  useBottomDrawerModalHost: () => null
+vi.mock('@noop-ui/mobile/sheet/sheet-modal-host-scope', () => ({
+  useSheetModalHost: () => null
 }))
 
 describe('MobileNativeChatComposer', () => {

@@ -1,4 +1,4 @@
-import { ConfirmModal } from '../../../components/ConfirmModal'
+import { ConfirmDialog } from '@noop-ui/mobile/ConfirmDialog'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
 import type { MobileNativeChatRewindDialogState } from './use-mobile-native-chat-rewind-dialog'
 
@@ -12,7 +12,7 @@ export function MobileNativeChatRewindDialog({
 }): React.JSX.Element {
   const t = useMobileTranslation()
   return dialog.kind === 'notice' ? (
-    <ConfirmModal
+    <ConfirmDialog
       visible
       title={t('chat.messageActionsSheet.rewind', 'Rewind to here')}
       message={dialog.message}
@@ -22,7 +22,8 @@ export function MobileNativeChatRewindDialog({
       onCancel={() => onClose(false)}
     />
   ) : (
-    <ConfirmModal
+    <ConfirmDialog
+      cancelLabel={t('common.cancel', 'Cancel')}
       visible
       destructive
       title={t('chat.rewind.title', 'Rewind to here?')}

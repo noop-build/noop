@@ -5,7 +5,7 @@ import {
   svgMarkupDataUri
 } from '../../vendor/orca/shared/file-preview/svg-document'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { MobileLoadErrorState } from './MobileStateView'
+import { MobileLoadErrorState } from './standard-state-views'
 import { MobilePanZoomImage } from './MobilePanZoomImage'
 import { MobilePreviewSourceTabs, type MobilePreviewMode } from './MobilePreviewSourceTabs'
 

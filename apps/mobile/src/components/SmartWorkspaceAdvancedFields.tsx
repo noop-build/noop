@@ -1,12 +1,12 @@
 import { Text, View } from 'react-native'
 import type { MobileComposerSource } from '../new-workspace/source-selection/use-mobile-composer-source'
-import { colors, spacing } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { colors, spacing } from '@noop-ui/mobile/theme/theme'
+import { themedStyleSheet } from '@noop-ui/mobile/theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { MobileSwitch } from './MobileSwitch'
-import { TextField } from './composer-input/TextField'
-import { LIST_ROW_PADDING, ListGroup, ListRow } from './list/ListGroup'
+import { Switch } from '@noop-ui/mobile/Switch'
+import { TextField } from '@noop-ui/mobile/text-field/TextField'
+import { LIST_ROW_PADDING, ListGroup, ListRow } from '@noop-ui/mobile/list/ListGroup'
 import { newWorktreeFormStyles } from './new-worktree-form-styles'
 
 type Props = {
@@ -70,7 +70,7 @@ export function SmartWorkspaceAdvancedFields({ composer, selectedRepoIsGit }: Pr
               title={reuseTitle}
               subtitle={composer.reuseEligibleBranch}
               accessory={
-                <MobileSwitch
+                <Switch
                   value={composer.reuseSelectedBranch}
                   onValueChange={composer.setReuseSelectedBranch}
                   accessibilityLabel={reuseTitle}

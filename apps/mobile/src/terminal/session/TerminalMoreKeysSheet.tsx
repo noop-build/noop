@@ -2,13 +2,13 @@ import { useRef } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { ClipboardPaste, FileUp, ImagePlus, Monitor, Plus, Smartphone } from 'lucide-react-native'
 import type { LucideIcon } from 'lucide-react-native'
-import { BottomDrawer } from '../../components/bottom-drawer/BottomDrawer'
-import { SectionHeader } from '../../components/list/ListGroup'
-import { triggerMediumImpact } from '../../platform/haptics'
+import { Sheet } from '@noop-ui/mobile/sheet/Sheet'
+import { SectionHeader } from '@noop-ui/mobile/list/ListGroup'
+import { triggerMediumImpact } from '@noop-ui/mobile/platform/haptics'
 import type { TerminalAccessoryKey } from '../terminal-accessory-keys'
 import { TERMINAL_SHORTCUT_SPECIAL_KEYS } from '../terminal-accessory-keys'
 import type { CustomKey } from '../terminal-custom-keys'
-import { colors } from '../../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { terminalDockStyles as styles } from './terminal-dock-styles'
@@ -131,7 +131,7 @@ export function TerminalMoreKeysSheet({
   )
 
   return (
-    <BottomDrawer
+    <Sheet
       visible={visible}
       onClose={onClose}
       onAfterClose={() => {
@@ -239,6 +239,6 @@ export function TerminalMoreKeysSheet({
           </View>
         </View>
       </View>
-    </BottomDrawer>
+    </Sheet>
   )
 }

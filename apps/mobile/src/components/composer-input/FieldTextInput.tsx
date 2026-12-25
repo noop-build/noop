@@ -6,10 +6,10 @@ import {
   type TextStyle,
   type TextInputInstance
 } from 'react-native'
-import { colors } from '../../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../../theme/use-mobile-color-scheme'
-import { composerInputStyles as styles } from './composer-input-styles'
-import { useInputFocus } from './use-input-focus'
+import { composerInputStyles as styles } from '@noop-ui/mobile/text-field/composer-input-styles'
+import { useInputFocus } from '@noop-ui/mobile/text-field/use-input-focus'
 
 type FieldTextInputProps = Omit<
   TextInputProps,
@@ -32,7 +32,7 @@ export function FieldTextInput({
   return (
     <TextInput
       placeholderTextColor={colors.textMuted}
-      selectionColor={colors.accentBlue}
+      selectionColor={colors.accent}
       {...inputProps}
       onFocus={focus.onFocus}
       onBlur={focus.onBlur}

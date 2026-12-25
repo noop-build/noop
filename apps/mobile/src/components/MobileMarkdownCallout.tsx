@@ -10,13 +10,13 @@ import {
 import type { GitHubCalloutKind } from '../../vendor/orca/shared/github/github-callouts'
 import { translate } from '../i18n/mobile-i18n'
 import { styles } from './mobile-markdown-styles'
-import { colors } from '../theme/mobile-theme'
+import { colors } from '@noop-ui/mobile/theme/theme'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
 
 // Desktop's markdown-github-callout.tsx in the phone's tokens.
 const CALLOUTS: Record<GitHubCalloutKind, { color: () => string; label: () => string }> = {
   note: {
-    color: () => colors.accentBlue,
+    color: () => colors.statusBlue,
     label: () => translate('components.markdownCallout.note', 'Note')
   },
   tip: {
